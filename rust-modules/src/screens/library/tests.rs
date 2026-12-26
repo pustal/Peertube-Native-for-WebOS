@@ -1,0 +1,1771 @@
+use super::*;
+use crate::ui::fixture::FixtureMeasure;
+use crate::ui::focus::{FocusEngine, Outcome};
+use nj_machine::machine::{Host, InputOwner, FocusRead, PressRead, Tick};
+use crate::ui::screen::ScreenArg;
+
+#[derive(Clone)]
+pub(super) struct Arg;
+impl LogicalState for Arg {
+    fn write(&self, _: &mut Canon) {}
+    fn probe(&self, _: &mut String) {}
+}
+impl ScreenArg for Arg {
+    fn chrome(&self) -> nj_machine::machine::Chrome { nj_machine::machine::Chrome::None }
+    fn id(&self) -> nj_machine::machine::ScreenId { nj_machine::machine::ScreenId(1) }
+    fn title(&self) -> Option<&str> { None }
+    fn same_instance(&self, _: &Self) -> bool { true }
+}
+pub(super) struct HostFixture;
+#[derive(Clone, Copy)]
+pub(super) struct Views<'a> {
+    listing: crate::stores::browse::ListingView<'a>,
+    directory: crate::stores::browse::DirectoryView<'a>,
+    hubs: crate::stores::browse::HubsView<'a>,
+}
+impl Host for HostFixture {
+    type Arg = Arg;
+    type Fx = AppFx;
+    type Msg = AppMsg;
+    type Elem = u32;
+    type Views<'a> = Views<'a>;
+    type Init = Arg;
+    type Memory = PageMemory;
+}
+impl LibraryLike for HostFixture {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> crate::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> crate::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> crate::stores::browse::HubsView<'a> { cx.views.hubs }
+}
+const ENTRY: EntryId = EntryId(81);
+const OWNER: InputOwner = InputOwner::Entry(ENTRY);
+
+/// Return memory is captured several times per frame. A 1,200-item catalog must share its
+/// unchanged keys across those snapshots, while later reconciliation cannot mutate a saved
+/// return position or its canonical state.
+#[test]
+fn page_memory_shares_1200_keys_and_preserves_older_snapshots() {
+    let _guard = nj_base::testlock::serial();
+    let sid = crate::catalog::ServerId::from_raw(1);
+    let section = LibrarySectionIdentity { sid, key: 7 };
+    let mut page = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+    for index in 0..1200 {
+        page.keys.register(LibraryIdentity::Grid {
+            section: section.clone(), sid, rk: format!("fixture-{index}"),
+        }, GRID_GROUP, index);
+    }
+    let original = page.page_memory();
+    let original_hash = PageMemory::Library(original.clone()).hash();
+    assert_eq!(original.keys.len(), 1200);
+    for frame in 0..60 {
+        page.scroll.jump(frame as f32);
+        let next = page.page_memory();
+        assert_eq!(original.keys.as_ptr(), next.keys.as_ptr(),
+            "scroll frame {frame} must not copy the unchanged catalog into return memory");
+        let forwarded = next.clone();
+        assert_eq!(next.keys.as_ptr(), forwarded.keys.as_ptr(),
+            "forwarding return memory must not copy the catalog either");
+    }
+
+    let key = &original.keys[17];
+    let elem = key.elem;
+    let identity = key.identity.clone();
+    assert_eq!(page.keys.register(identity.clone(), GRID_GROUP, 17), elem);
+    page.keys.update_last_place(elem, GRID_GROUP, 17);
+    assert_eq!(page.page_memory().keys.as_ptr(), original.keys.as_ptr(),
+        "unchanged reconciliation must not detach the shared snapshot");
+
+    assert_eq!(page.keys.register(identity, GroupId(90), 23), elem);
+    let moved = page.page_memory();
+    assert_ne!(moved.keys.as_ptr(), original.keys.as_ptr());
+    assert_eq!(moved.keys[17].last_index, 23);
+    assert_eq!(original.keys[17].last_index, 17);
+    page.keys.update_last_place(elem, GroupId(91), 31);
+    let moved_again = page.page_memory();
+    assert_eq!(moved_again.keys[17].last_index, 31);
+    assert_eq!(moved.keys[17].last_index, 23, "a previous reconciliation stays immutable");
+
+    let added = page.keys.register(LibraryIdentity::Grid {
+        section: section.clone(), sid, rk: "fixture-new".into(),
+    }, GRID_GROUP, 1200);
+    let grown = page.page_memory();
+    assert_eq!(grown.keys.len(), 1201);
+    assert_eq!(moved_again.keys.len(), 1200, "appending must not grow an older snapshot");
+    assert_ne!(added, elem);
+
+    let mut restored = KeyRegistry::restore(&original);
+    let restored_memory = restored.remember(original.section.clone(), original.scroll, Vec::new());
+    assert_eq!(restored_memory.keys.as_ptr(), original.keys.as_ptr(),
+        "remounting reuses the immutable key snapshot");
+    assert_eq!(restored.last_place(elem), Some((GRID_GROUP, 17)));
+    restored.update_last_place(elem, GroupId(92), 41);
+    assert_eq!(restored.last_place(elem), Some((GroupId(92), 41)));
+    assert_eq!(original.keys[17].last_index, 17);
+    assert_eq!(PageMemory::Library(original.clone()).hash(), original_hash,
+        "neither live reconciliation nor remount mutation may change saved canonical memory");
+}
+
+#[test]
+fn all_grid_caption_band_restores_with_the_saved_viewport() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    let key = page.key(page.pair.detail.elem_at(35).unwrap());
+    page.relayout(Some(key));
+    page.scroll_target = page.target_layout.row_reveal(5);
+    page.scroll.jump(page.scroll_target);
+    page.relayout(Some(key));
+    let before = page.place(&key.elem, &fixture.cx(Some(key)), At::Drawn).unwrap();
+    let PageMemory::Library(memory) = <LibraryScreen as Screen<HostFixture>>::memory(&page) else { panic!() };
+    let mut restored = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+    restored.restore(&memory);
+    restored.sync(&fixture.cx(Some(key)));
+    let after = restored.place(&key.elem, &fixture.cx(Some(key)), At::Drawn).unwrap();
+    assert_eq!(restored.layout.row_expansion(5), 1.0);
+    assert_eq!(restored.layout.row_expansion(4), 0.0);
+    assert_eq!(restored.scroll.pos, page.scroll.pos);
+    assert_eq!([after.rect.x, after.rect.y, after.rect.w, after.rect.h],
+        [before.rect.x, before.rect.y, before.rect.w, before.rect.h]);
+    assert_eq!(restored.layout.doc_h(), page.layout.doc_h());
+}
+
+#[test]
+fn saved_last_all_row_opens_before_the_bookmark_scroll_is_clamped() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let saved_scroll = fixture.screen().layout.with_grid_focus(Some(5)).max_scroll();
+    fixture.listing = fixture.listing.clone().with_cursor(crate::stores::browse::Cursor {
+        at: crate::stores::browse::CursorAt::SlotIndex(35), scroll: saved_scroll,
+    });
+    let mut page = fixture.screen();
+    let mut output = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    assert!(page.seed_cursor(&fixture.cx(None),
+        &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present)));
+    assert_eq!(page.scroll.pos, saved_scroll);
+    assert_eq!(page.target_layout.row_expansion(5), 1.0);
+    assert_eq!(page.layout.row_expansion(5), 1.0);
+    assert_eq!(page.restore_scroll, Some(saved_scroll));
+}
+
+#[test]
+fn all_grid_moves_open_only_the_destination_band_and_use_settled_reveal() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.initial = false;
+    let mut engine = FocusEngine::new();
+    let first = page.key(page.pair.detail.elem_at(12).unwrap());
+    page.relayout(Some(first));
+    engine.set(OWNER, first, Some(page.pair.groups_config().detail), By::Restore);
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    let next = engine.current(OWNER).unwrap();
+    assert_eq!(page.grid_position(Some(next)), Some((3, 0)));
+    assert_eq!(page.layout.row_expansion(2), 1.0, "outgoing row starts closing from its live size");
+    assert_eq!(page.layout.row_expansion(3), 0.0, "incoming row starts compact");
+    assert_eq!(page.target_layout.row_expansion(2), 0.0);
+    assert_eq!(page.target_layout.row_expansion(3), 1.0);
+    assert_eq!(page.scroll_target, page.target_layout.row_reveal(3));
+    let target = page.place(&next.elem, &fixture.cx(Some(next)), At::SpringTarget).unwrap();
+    assert_eq!(target.rest_rect.cy(), page.target_layout.row_y(3, page.scroll_target)
+        + page.target_layout.card_h() * 0.5);
+    let (lo, hi) = page.target_layout.visible_rows(page.scroll_target);
+    assert!((lo..hi).contains(&3));
+}
+
+#[test]
+fn grid_paint_window_keeps_cards_above_the_centered_tab_track() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    let layout = page.layout;
+    let index = 2 * COLS;
+    let y = crate::ui::widgets::TOP_BAR_BOTTOM - crate::ui::consts::CARD_H - 8.0;
+    let scroll = layout.row_y(2, 0.0) - y;
+    page.pair.detail.set_geometry(layout, scroll, layout, scroll);
+    let rect = page.pair.detail.rect_at(index, false, 1.0);
+    assert!(rect.y + rect.h > 0.0 && rect.y + rect.h < crate::ui::widgets::TOP_BAR_BOTTOM);
+    let (lo, hi) = page.pair.detail.visible_window();
+    assert!((lo..hi).contains(&index), "the real paint iterator must include this visible card");
+
+    // The paint iterator conservatively retains overscan rows, but never the entire catalog.
+    // Far outside that window, the same card must be excluded on either side of the screen.
+    for y in [-2.0 * SCR_H, 2.0 * SCR_H] {
+        let scroll = layout.row_y(2, 0.0) - y;
+        page.pair.detail.set_geometry(layout, scroll, layout, scroll);
+        let (lo, hi) = page.pair.detail.visible_window();
+        assert!(!(lo..hi).contains(&index), "far-offscreen card at {y} must not enter paint iteration");
+    }
+}
+
+#[test]
+fn duplicate_across_pages_keeps_full_projection_recovery_metadata() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    let movie = |i| crate::catalog_fetch::PmsMovie { sid, rk: format!("duplicate-test-{i}"), ..Default::default() };
+    let mut items = (0..120).map(movie).collect::<Vec<_>>();
+    items[85] = items[5].clone();
+    fixture.listing = crate::browse::view::ListingSnapshot::fixture(sid,
+        items.iter().cloned().map(Some).collect()).with_total(10_000);
+    let mut partial = fixture.screen();
+    let mut full = fixture.screen();
+    let duplicate = partial.pair.detail.elem_at(5).unwrap();
+    let group = partial.pair.groups_config().detail;
+    let mut observations = Vec::new();
+    let grid_hash = |page: &LibraryScreen| {
+        let mut canon = Canon::new();
+        page.pair.detail.write(&mut canon);
+        canon.finish()
+    };
+    let mut canonical = Vec::new();
+    // First change only unrelated data on the lower page; then remove both copies together.
+    // A second pass removes only the higher copy, leaving the lower unchanged.
+    for remove_high_only in [false, true] {
+        fixture.listing = fixture.listing.clone().with_page(0, items[..60].to_vec())
+            .with_page(60, items[60..].to_vec());
+        partial.sync(&fixture.cx(None));
+        full.pair.detail.clear_projection();
+        full.sync(&fixture.cx(None));
+        fixture.listing = fixture.listing.clone().with_page(0, vec![movie(1000)]);
+        partial.pair.detail.reset_publication_ops();
+        partial.sync(&fixture.cx(None));
+        full.pair.detail.clear_projection();
+        full.sync(&fixture.cx(None));
+        assert_eq!(partial.pair.detail.publication_ops().0, 60);
+        assert!(partial.pair.detail.publication_ops().1 <= 120);
+        canonical.push((grid_hash(&partial), grid_hash(&full)));
+        observations.push((partial.keys.last_place(duplicate), full.keys.last_place(duplicate)));
+        assert_eq!(partial.pair.detail.index_of(duplicate), Some(5));
+        if remove_high_only {
+            fixture.listing = fixture.listing.clone().with_page(85, vec![movie(85)]);
+        } else {
+            fixture.listing = fixture.listing.clone().with_page(5, vec![movie(1005)])
+                .with_page(85, vec![movie(85)]);
+        }
+        partial.sync(&fixture.cx(None));
+        full.pair.detail.clear_projection();
+        full.sync(&fixture.cx(None));
+        canonical.push((grid_hash(&partial), grid_hash(&full)));
+        observations.push((partial.keys.last_place(duplicate), full.keys.last_place(duplicate)));
+        observations.push((partial.pair.detail.fallback_for(duplicate).map(|e| (group, e as usize)),
+            full.pair.detail.fallback_for(duplicate).map(|e| (group, e as usize))));
+        if remove_high_only {
+            fixture.listing = fixture.listing.clone().with_page(5, vec![movie(1005)]);
+            partial.sync(&fixture.cx(None));
+            full.pair.detail.clear_projection();
+            full.sync(&fixture.cx(None));
+            canonical.push((grid_hash(&partial), grid_hash(&full)));
+            assert_eq!(partial.keys.last_place(duplicate), Some((group, 5)));
+            assert_eq!(partial.pair.detail.fallback_for(duplicate), partial.pair.detail.elem_at(5));
+        }
+    }
+    eprintln!("duplicate recovery partial/full: {observations:?}");
+    assert!(observations.iter().all(|(partial, full)| partial == full),
+        "partial publication must preserve full projection's last occurrence and tombstone fallback: {observations:?}");
+    assert!(canonical.iter().all(|(partial, full)| partial == full),
+        "ordered projection and known metadata must equal full projection: {canonical:?}");
+}
+
+#[test]
+fn large_listing_publication_work_is_bounded_by_initial_slots_then_changed_page() {
+    let _guard = nj_base::testlock::serial();
+    const TOTAL: usize = 10_000;
+    const PAGE: usize = 60;
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    let movies = |start: usize| (start..start + PAGE).map(|i| crate::catalog_fetch::PmsMovie {
+        sid, rk: format!("large-{i}"), title: format!("Large {i}"), ..Default::default()
+    }).collect::<Vec<_>>();
+    fixture.listing = crate::browse::view::ListingSnapshot::fixture(
+        sid, movies(0).into_iter().map(Some).collect()).with_total(TOTAL);
+
+    let mut page = fixture.screen();
+    let (initial_slots, initial_known) = page.pair.detail.publication_ops();
+    let initial_registry = page.keys.register_probes();
+    page.pair.detail.reset_publication_ops();
+    page.keys.reset_register_probes();
+
+    fixture.listing = fixture.listing.clone().with_page(PAGE, movies(PAGE));
+    page.sync(&fixture.cx(None));
+    let (next_slots, next_known) = page.pair.detail.publication_ops();
+    let next_registry = page.keys.register_probes();
+    eprintln!("publication-ops initial slots={initial_slots} known={initial_known} registry={initial_registry}; next slots={next_slots} known={next_known} registry={next_registry}");
+
+    assert!(initial_slots == TOTAL && initial_known <= TOTAL && initial_registry <= TOTAL + 128
+        && next_slots == PAGE && next_known <= PAGE && next_registry <= PAGE + 128,
+        "publication work must be linear initially and page-bounded later: initial slots={initial_slots} known={initial_known} registry={initial_registry}; next slots={next_slots} known={next_known} registry={next_registry}");
+}
+
+#[test]
+fn derived_grid_indexes_survive_reorder_truncation_clear_and_restore() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let original = fixture.listing.clone();
+    let mut page = fixture.screen();
+    let stable = page.pair.detail.elem_at(5).unwrap();
+    let removed = page.pair.detail.elem_at(30).unwrap();
+
+    let mut reordered = (0..36).map(|i| original.view().item(i).unwrap().clone()).collect::<Vec<_>>();
+    reordered.swap(5, 17);
+    fixture.listing = fixture.listing.clone().with_page(0, reordered);
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.pair.detail.elem_at(17), Some(stable));
+    assert_eq!(page.pair.detail.index_of(stable), Some(17), "a same-query reorder follows the stable item key");
+
+    fixture.listing = fixture.listing.clone().with_total(10);
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.pair.detail.index_of(stable), None);
+    assert_eq!(page.pair.detail.index_of(removed), None);
+    assert_eq!(page.pair.detail.fallback_for(stable), page.pair.detail.elem_at(9));
+    assert_eq!(page.pair.detail.fallback_for(removed), page.pair.detail.elem_at(9),
+        "a truncated item falls back through its last published slot");
+
+    let memory = page.page_memory();
+    fixture.listing = crate::browse::view::ListingSnapshot::absent();
+    page.sync(&fixture.cx(None));
+    assert!(page.pair.detail.elems.is_empty());
+    assert_eq!(page.pair.detail.index_of(stable), None);
+
+    fixture.listing = original.with_total(10);
+    let mut restored = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+    restored.restore(&memory);
+    restored.sync(&fixture.cx(None));
+    assert_eq!(restored.pair.detail.elem_at(5), Some(stable),
+        "restore rebuilds lookup indexes and reuses the stable item key");
+    assert_eq!(restored.pair.detail.index_of(stable), Some(5));
+    assert_eq!(restored.pair.detail.fallback_for(removed), restored.pair.detail.elem_at(9));
+}
+
+#[test]
+fn down_from_a_missing_final_row_column_clamps_to_the_last_item() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    fixture.listing = crate::browse::view::ListingSnapshot::fixture(sid,
+        (0..8).map(|i| Some(crate::catalog_fetch::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect());
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let key = page.key(page.pair.detail.elems[5]);
+    engine.set(OWNER, key, Some(page.pair.groups_config().detail), By::Restore);
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    assert_eq!(engine.current(OWNER), Some(page.key(page.pair.detail.elems[7])));
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    assert_eq!(engine.current(OWNER), Some(page.key(page.pair.detail.elems[7])), "the last row remains an edge");
+}
+
+#[test]
+fn rail_eligibility_and_last_producer_hold_over_a_long_shelf() {
+    let _guard = nj_base::testlock::serial();
+    let session = crate::catalog::session::TempSession::new("library-rail-layer");
+    session.watching("u-library-rail-layer");
+    let mut fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1"], 12);
+    let view = fixture.listing.view();
+    let id = view.id().unwrap();
+    let items = (0..view.total() as usize).map(|i| view.item(i).cloned()).collect();
+    fixture.listing = crate::browse::view::ListingSnapshot::fixture(id.sid, items).with_section(id.epoch, id.section);
+    let mut page = fixture.screen();
+    assert!(page.layout.row_y(0, page.scroll.pos) > SCR_H, "the fixture grid starts below the viewport");
+    let shelf = page.key(*page.shelves[0].elems.last().unwrap());
+    let mut engine = FocusEngine::new();
+    engine.set(OWNER, shelf, Some(page.shelves[0].group), By::Restore);
+    let mut groups = Vec::new();
+    page.groups(&fixture.cx(Some(shelf)), &mut groups);
+    assert!(!groups.iter().any(|group| group.id == page.pair.groups_config().master));
+    direction(&mut page, &mut engine, &fixture, Dir::Right);
+    assert_eq!(engine.current(OWNER), Some(shelf), "the shelf edge cannot enter an ineligible rail");
+
+    let grid = page.key(page.pair.detail.elems[0]);
+    engine.set(OWNER, grid, Some(page.pair.groups_config().detail), By::Restore);
+    let cx = fixture.cx(Some(grid));
+    page.pair.master.advance(&cx, Some(0), true, 0.05);
+    let rail = page.key(page.pair.master.elems[0]);
+    let placed = page.place(&rail.elem, &cx, At::Drawn).unwrap();
+    assert!(placed.clip.h > 0.0);
+    let mut draw = DrawFrame::new(&cx, crate::ui::Painter::root());
+    page.record_stops(&mut draw);
+    let stops = draw.into_stops();
+    assert!(stops.iter().any(|stop| region_of_elem(stop.key.elem) == Some(KeyRegion::Shelf)
+        && stop.rect.intersect(stop.clip).contains(placed.rect.cx(), placed.rect.cy())), "the producer-order assertion needs actual overlap");
+    let mut hit = crate::ui::hit::HitMap::new();
+    hit.fill(stops); hit.swap();
+    assert_eq!(hit.top_at(placed.rect.cx(), placed.rect.cy()).map(|stop| stop.key), Some(rail),
+        "the eligible rail must paint and register after the document's wide shelf");
+}
+
+#[test]
+fn owned_rail_keeps_the_fixed_origin_and_is_absent_when_the_grid_fits_one_screen() {
+    let _guard = nj_base::testlock::serial();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    for (total, shown) in [(12, false), (13, true)] {
+        let mut fixture = Fixture::new();
+        fixture.listing = crate::browse::view::ListingSnapshot::fixture(sid,
+            (0..total).map(|i| Some(crate::catalog_fetch::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect());
+        let page = fixture.screen();
+        let mut groups = Vec::new();
+        page.pair.master.groups(&fixture.cx(Some(page.key(page.pair.detail.elems[0]))), &mut groups);
+        assert_eq!(!groups.is_empty(), shown, "{total} items");
+        if let Some(rail) = groups.first() {
+            assert_eq!(rail.extent.y, 240.0, "the rail is not attached to the scrolling first grid row");
+            assert_eq!(rail.len, 27, "the same entries for every listing");
+            assert!(rail.extent.h < 27.0 * layout::RAIL_PITCH, "they scroll at the same pitch");
+        }
+    }
+}
+
+#[test]
+fn season_and_episode_listings_have_no_strip() {
+    let _guard = nj_base::testlock::serial();
+    use crate::browse::LibraryType;
+    for (kind, shown) in [(LibraryType::Primary, true), (LibraryType::Collections, true),
+        (LibraryType::Seasons, false), (LibraryType::Episodes, false)] {
+        let mut fixture = Fixture::new();
+        fixture.listing = fixture.listing.clone().with_library_type(kind);
+        let page = fixture.screen();
+        assert_eq!(!page.pair.master.elems.is_empty(), shown, "{kind:?}");
+    }
+}
+
+#[test]
+fn retry_stop_matches_the_shared_measured_status_action_with_and_without_reason() {
+    let _guard = nj_base::testlock::serial();
+    for owner in ["", "friend"] {
+        let mut fixture = Fixture::new();
+        fixture.listing = crate::stores::browse::ListingSnapshot::empty_for_test();
+        fixture.directory = crate::browse::view::DirectorySnapshot::fixture_source(4, crate::catalog::ServerId::from_raw(7),
+            crate::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
+                state: crate::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+        let page = fixture.screen();
+        let cx = fixture.cx(Some(page.key(RETRY)));
+        let (caption, reason) = page.status_text(&cx);
+        assert_eq!(reason.is_some(), !owner.is_empty());
+        let mut overlay = crate::ui::widgets::StatusOverlay::new(page.status_frame(), &caption,
+            crate::ui::widgets::StatusKind::Failed).page(crate::ui::icons::Icon::ServerBadgeMinus).action(c"Try again");
+        if let Some(reason) = &reason { overlay = overlay.reason(reason); }
+        let expected = overlay.action_frame_measured(cx.measure).unwrap();
+        for at in [At::Drawn, At::SpringTarget] {
+            let actual = page.place(&RETRY, &cx, at).unwrap().rect;
+            assert_eq!([actual.x, actual.y, actual.w, actual.h], [expected.x, expected.y, expected.w, expected.h],
+                "reason={owner:?}, at={at:?}");
+        }
+    }
+}
+
+/// **A failed Library section and a failed Home stand on ONE line** (owner, 2026-09-19: the
+/// Library's read-out sat ~y 830 while Home's was near the centre). The Library's verdict hangs
+/// from `StatusOverlay::FULL_ANCHOR_TOP` exactly where Home's failed hub read-out puts its own
+/// (`screens/home`'s `status_overlay`: the full frame, `.page()`, *Try again*, no reason); its own
+/// server's read-out carries no reason, so its *Try again* is Home's too, word for word, while a
+/// borrowed source's reason stacks the row lower by the reason slot and the read-out's drop, on the same column.
+#[test]
+fn a_failed_library_section_and_a_failed_home_share_the_verdict_and_the_row() {
+    use crate::ui::widgets::{StatusKind, StatusOverlay};
+    let _guard = nj_base::testlock::serial();
+    let home = StatusOverlay::new(Rect::FULL, c"Can\u{2019}t reach your Stash server", StatusKind::Failed)
+        .page(crate::ui::icons::Icon::ServerBadgeMinus)
+        .action(c"Try again");
+    for owner in ["", "friend"] {
+        let mut fixture = Fixture::new();
+        fixture.listing = crate::stores::browse::ListingSnapshot::empty_for_test();
+        fixture.directory = crate::browse::view::DirectorySnapshot::fixture_source(4, crate::catalog::ServerId::from_raw(7),
+            crate::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
+                state: crate::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+        let page = fixture.screen();
+        let cx = fixture.cx(Some(page.key(RETRY)));
+        let (caption, reason) = page.status_text(&cx);
+        if owner.is_empty() {
+            assert_eq!(caption.to_str().unwrap(), "Can\u{2019}t reach your Stash server");
+        }
+        let library = page.status_overlay(&cx, &caption, reason.as_deref());
+        let (lv, hv) = (library.verdict_band_measured(cx.measure), home.verdict_band_measured(cx.measure));
+        assert_eq!(lv.y, hv.y, "owner={owner:?}: the verdicts share a line");
+        assert_eq!(lv.y, StatusOverlay::FULL_ANCHOR_TOP);
+        let lr = page.place(&RETRY, &cx, At::Drawn).unwrap().rect;
+        let hr = home.action_frame_measured(cx.measure).unwrap();
+        assert_eq!(lr.cx(), hr.cx(), "owner={owner:?}: one column");
+        if owner.is_empty() {
+            assert_eq!(lr.y, hr.y, "own server: the rows share a line");
+        } else {
+            assert!(lr.y > hr.y, "a borrowed source's reason stacks its row under it");
+        }
+    }
+}
+
+#[test]
+fn a_fully_discovered_missing_kind_finishes_its_fade_and_has_no_foreign_grid() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        crate::browse::view::SectionView { sid: Some(crate::catalog::ServerId::from_raw(0)), key: 1,
+            kind: SecKind::Movie, row: crate::browse::SrcRow { section: 0, title: "Cinema".into(),
+                pinned: true, current: true, ..Default::default() } }]);
+    let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Show);
+    page.page_fade.mount();
+    let mut out = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    for i in 0..40 {
+        page.step(&ScreenEvent::Tick(Tick { ms: i * 20, dt_us: 20_000 }), &fixture.cx(None),
+            &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
+    }
+    assert_eq!(page.readout, Readout::Empty);
+    assert_eq!(page.page_fade.alpha(), 1.0, "a terminal absent type must not hold the page at black");
+    assert_eq!(page.kind, SecKind::Show, "the requested type is not silently replaced by Movies");
+    assert_eq!(page.status_text(&fixture.cx(None)).0.to_str().unwrap(), "Nothing here matches");
+    assert!(!out.iter().any(|effect| matches!(&effect.fx, Fx::App(AppFx::Store(StoreId::Browse,
+        StoreCmd::Browse(BrowseCmd::Addressed { work: LibraryWork::Want { .. }, .. }))))),
+        "waiting for Shows cannot page through the retained Movies listing");
+    let mut groups = Vec::new();
+    page.groups(&fixture.cx(None), &mut groups);
+    assert!(!groups.iter().any(|g| g.id == page.pair.groups_config().detail || g.id == page.toolbar_group()));
+    assert!(page.focused_item(Some(page.key(page.keys.keys().first().map_or(0, |k| k.elem))), &fixture.cx(None)).is_none());
+}
+
+#[test]
+fn owned_card_stops_clip_pointer_hits_and_hold_the_engine_item() {
+    use crate::ui::hit::PointerKind;
+    use crate::ui::input::{InputMachine, PressEvent};
+    use nj_machine::machine::{PressArm, PressFrom};
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.initial = false;
+    page.scroll.jump(400.0);
+    page.scroll_target = 400.0;
+    let first = page.key(page.pair.detail.elems[0]);
+    let chosen = page.key(page.pair.detail.elems[1]);
+    page.relayout(Some(first));
+    let cx = fixture.cx(Some(first));
+    let mut draw = DrawFrame::new(&cx, crate::ui::Painter::root());
+    page.record_stops(&mut draw);
+    let stops = draw.into_stops();
+    let stop = *stops.iter().find(|stop| stop.key == chosen).unwrap();
+    let mut input = InputMachine::new();
+    input.engine.set(OWNER, first, Some(page.pair.groups_config().detail), By::Restore);
+    input.hit.fill(stops);
+    input.hit.swap();
+    assert!(stop.rect.y < 0.0, "the fixture contains a genuinely clipped card");
+    assert!(input.hit.resolve(Some(ENTRY), PointerKind::Click, stop.rect.cx(), stop.rect.y + 1.0, Some(first)).miss);
+    let y = stop.clip.y + 10.0;
+    assert!(stop.rect.contains(stop.rect.cx(), y));
+    let resolved = input.hit.resolve(Some(ENTRY), PointerKind::Click, stop.rect.cx(), y, Some(first));
+    assert_eq!(resolved.focus, Some(chosen));
+    assert_eq!(resolved.activate, Some((chosen, crate::ui::screen::Activate::Press)));
+    input.engine.set(OWNER, chosen, page.group_of(&chosen.elem, &cx), By::Pointer);
+    input.arm(PressArm { key: chosen, from: PressFrom::Pointer, holdable: true }, MachineId::Instance(InstanceId(19)), 0);
+    let held = input.tick(crate::ui::press::LONG_MS + 1, 0.016);
+    assert!(matches!(held.as_slice(), [PressEvent::Hold(_, _, key)] if *key == chosen));
+    let PressEvent::Hold(id, _, _) = held[0] else { unreachable!() };
+    let mut out = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    page.step(&ScreenEvent::PressHold(id), &fixture.cx(input.engine.current(OWNER)),
+        &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
+    assert!(out.iter().any(|effect| matches!(&effect.fx,
+        Fx::App(AppFx::Library(LibraryReq::ItemMenu { sid, rk, from_deck: false }))
+            if *sid == crate::catalog::ServerId::from_raw(0) && rk == "2")));
+    assert!(input.hit.resolve(Some(EntryId(99)), PointerKind::Click, stop.rect.cx(), y, Some(chosen)).miss,
+        "a menu owner cannot click through to a retained Library stop");
+}
+
+#[test]
+fn actual_sort_menu_traps_engine_navigation_in_its_own_entry() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let page = fixture.screen();
+    let entry = EntryId(99);
+    let owner = InputOwner::Entry(entry);
+    let arg = crate::screens::registry::LibraryMenuArg { host: InstanceId(19),
+        target: page.address(&fixture.cx(None)).unwrap(), kind: crate::screens::registry::LibraryMenuKind::Sort,
+        anchor: [0; 4] };
+    let mut menu = menu::LibraryMenu::new(entry, arg);
+    let mut out = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    menu.step(&ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::ContainerGroup(GroupId(0)) }), &fixture.cx(None),
+        &mut Effects::new(&mut out, MachineId::Instance(InstanceId(20)), &mut present));
+    let mut engine = FocusEngine::new();
+    engine.enter(owner, &menu, FocusTarget::ContainerGroup(GroupId(0)), None, &fixture.cx(None));
+    let first = engine.current(owner).expect("actual menu has a sort row");
+    for dir in [Dir::Up, Dir::Left, Dir::Right, Dir::Down] {
+        engine.move_dir(owner, &menu, &[], dir, &fixture.cx(Some(first)));
+        assert_eq!(engine.current(owner).unwrap().entry, entry);
+    }
+    assert_eq!(engine.current(OWNER), None, "menu navigation never writes Library focus");
+}
+
+#[test]
+fn a_compact_menu_keeps_the_host_store_pump_and_deferred_commit_live() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.wanted_kind = None;
+    let target = page.address(&fixture.cx(None)).unwrap();
+    let mut out = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present);
+    page.step(&ScreenEvent::Cover, &fixture.cx(None), &mut fx);
+    page.step(&ScreenEvent::App(AppMsg::LibraryEdit { target,
+        edit: crate::stores::browse::QueryEdit::Unwatched(true) }), &fixture.cx(None), &mut fx);
+    page.step(&ScreenEvent::Tick(Tick { ms: 80, dt_us: 80_000 }), &fixture.cx(None), &mut fx);
+    drop(fx);
+    assert!(out.iter().any(|effect| matches!(&effect.fx,
+        Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
+            work: LibraryWork::Commit { query: Some(crate::stores::browse::QueryEdit::Unwatched(true)), .. }, .. }))))));
+    assert!(out.iter().any(|effect| matches!(&effect.fx, Fx::App(AppFx::StoreWork(StoreWork::Browse)))),
+        "the store must fetch the just-committed query while the compact menu remains open");
+}
+
+#[test]
+fn published_library_projection_and_layout_enter_canonical_state() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let hash = |page: &LibraryScreen| { let mut c = Canon::new(); page.write(&mut c); c.finish() };
+    let mut page = fixture.screen();
+    let initial = hash(&page);
+    page.pair.detail.elems.swap(0, 1);
+    assert_ne!(initial, hash(&page), "published item order determines the next navigation step");
+    let prior = hash(&page);
+    page.target_layout.rows += 1;
+    assert_ne!(prior, hash(&page), "target document geometry determines reveal and placement");
+    let prior = hash(&page);
+    page.libraries.push((MORE, usize::MAX));
+    assert_ne!(prior, hash(&page), "bounded favorite window determines available controls");
+    let prior = hash(&page);
+    page.readout = Readout::Failed;
+    assert_ne!(prior, hash(&page), "failure control availability is logical state");
+}
+
+#[test]
+fn library_capsule_and_control_motion_enter_canonical_state() {
+    let hash = |page: &LibraryScreen| {
+        let mut c = Canon::new();
+        page.write(&mut c);
+        c.finish()
+    };
+    let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Movie);
+    let initial = hash(&page);
+    page.library_capsules.update(0, 0, |_| Some((120.0, 180.0)),
+        crate::ui::widgets::SelMark::Travels, 0.016);
+    let capsule = hash(&page);
+    assert_ne!(initial, capsule, "held capsule geometry affects subsequent frames");
+    page.library_pop.step(Some(0), 0.016);
+    assert_ne!(capsule, hash(&page), "control focus and spring velocity affect subsequent frames");
+}
+
+#[test]
+fn pending_semantic_commits_change_the_library_state_hash() {
+    fn hash(page: &LibraryScreen) -> u64 {
+        let mut canon = Canon::new();
+        page.write(&mut canon);
+        canon.finish()
+    }
+    let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Movie);
+    let empty = hash(&page);
+    let section = SectionTarget { epoch: 1, index: 0,
+        identity: LibrarySectionIdentity { sid: crate::catalog::ServerId::from_raw(0), key: 1 }, kind: SecKind::Movie };
+    page.pending.request_section(section.clone());
+    let with_section = hash(&page);
+    assert_ne!(empty, with_section, "a next-frame section commit must enter canonical state");
+    page.pending.request_section(SectionTarget { epoch: 2, ..section.clone() });
+    assert_ne!(with_section, hash(&page), "epoch refusal changes the next commit");
+    page.pending.request_section(SectionTarget { identity: LibrarySectionIdentity {
+        sid: crate::catalog::ServerId::from_raw(1), key: 1 }, ..section });
+    assert_ne!(with_section, hash(&page), "same section key on another server is a different commit");
+    let target = GridTarget { epoch: 1, sid: crate::catalog::ServerId::from_raw(0), section: 1, query: 1 };
+    let actions = [GridAction::Unwatched { desired: true }, GridAction::Unwatched { desired: false },
+        GridAction::Sort { key: "titleSort".into(), desc: false }, GridAction::Sort { key: "titleSort".into(), desc: true },
+        GridAction::Sort { key: "addedAt".into(), desc: true }, GridAction::Genre { ids: Vec::new() },
+        GridAction::Genre { ids: vec!["7".into()] }, GridAction::MatchAll { desired: true }];
+    let mut hashes = vec![empty, with_section];
+    for action in actions {
+        page.pending.request_grid(target.clone(), action);
+        let next = hash(&page);
+        assert!(!hashes.contains(&next), "distinct semantic actions must have distinct encodings");
+        hashes.push(next);
+    }
+}
+
+// `pub(super)`, not private: `selector_matrix_tests.rs` (a sibling test module) reuses this
+// harness wholesale rather than duplicating it, per the guide at the top of that file.
+pub(super) struct Fixture {
+    stores: Option<crate::stores::Stores>,
+    listing: crate::stores::browse::ListingSnapshot,
+    pub(super) directory: crate::stores::browse::DirectorySnapshot,
+    hubs: crate::stores::browse::HubsSnapshot,
+    measure: FixtureMeasure,
+}
+
+#[test]
+fn discovery_failure_retry_targets_the_source_without_a_section() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(7);
+    fixture.listing = crate::stores::browse::ListingSnapshot::empty_for_test();
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture_source(4, sid,
+        crate::browse::SrcGroup { name: "Cinema server".into(), handle: "friend".into(),
+            state: crate::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+    let mut page = fixture.screen();
+    assert!(fixture.listing.view().id().is_none());
+    assert_eq!(page.readout, Readout::Failed);
+    assert_eq!(page.status_text(&fixture.cx(None)).0.to_str().unwrap(), "Can\u{2019}t reach Cinema server");
+    let mut out = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    page.activate(RETRY, false, &fixture.cx(Some(page.key(RETRY))),
+        &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
+    assert!(out.iter().any(|effect| matches!(&effect.fx,
+        Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::RetrySource { epoch: 4, sid: target }))) if *target == sid)),
+        "Retry must issue work even when discovery never produced a section address");
+}
+
+#[test]
+fn failed_and_empty_readouts_offer_only_their_real_owned_controls() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let original = fixture.listing.clone();
+    // An empty answer keeps the heading row (its TYPE chip is how the reader leaves the empty
+    // listing), so `head` is not `grid`.
+    for (fetch, total, expected, grid, head, retry) in [
+        (SecFetch::Failed, 36, Readout::Grid, true, true, false),
+        (SecFetch::Ready, 0, Readout::Empty, false, true, false),
+        (SecFetch::Failed, -1, Readout::Failed, false, false, true),
+        (SecFetch::Loading, -1, Readout::Loading, false, false, false),
+    ] {
+        fixture.listing = original.clone().with_fetch(fetch, total);
+        let page = fixture.screen();
+        let cx = fixture.cx(None);
+        assert_eq!(page.readout, expected);
+        let mut groups = Vec::new();
+        page.groups(&cx, &mut groups);
+        assert_eq!(groups.iter().any(|g| g.id == page.pair.groups_config().detail), grid);
+        for control in [TYPE, SORT, FILTER] {
+            assert_eq!(page.place(&control, &cx, At::SpringTarget).is_some(), head);
+        }
+        assert_eq!(page.place(&RETRY, &cx, At::SpringTarget).is_some(), retry);
+        if !grid {
+            assert!(!groups.iter().any(|g| g.id == page.pair.groups_config().master), "stale letters are not a live rail");
+        }
+        if retry {
+            let mut engine = FocusEngine::new();
+            engine.enter(OWNER, &page, FocusTarget::ContainerGroup(STATUS_GROUP), None, &cx);
+            assert_eq!(engine.current(OWNER), Some(page.key(RETRY)));
+        }
+    }
+}
+
+#[test]
+fn foreign_section_replacement_upgrades_a_grid_fade_once() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.grid_fade.reload();
+    fixture.listing = fixture.listing.clone().with_section(2, 1);
+    page.sync(&fixture.cx(None));
+    assert!(page.page_fade.is_swapping(), "foreign replacement remounts the entire document");
+    assert_eq!(page.page_fade.alpha(), 0.0);
+    assert!(!page.grid_fade.is_swapping());
+    page.page_fade.tick(0.04, true);
+    let alpha = page.page_fade.alpha();
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.page_fade.alpha(), alpha, "the same publication must not remount twice");
+}
+
+#[test]
+fn toolbar_stops_use_the_shared_value_chip_measurement() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let page = fixture.screen();
+    let cx = fixture.cx(None);
+    let sort = page.place(&SORT, &cx, At::Drawn).unwrap().rect;
+    let filter = page.place(&FILTER, &cx, At::Drawn).unwrap().rect;
+    assert_eq!(sort.w, crate::ui::value_chip::ValueChip::width(cx.measure, c"Sort", c" · Title", None));
+    assert_eq!(filter.w, crate::ui::value_chip::ValueChip::width(cx.measure, c"Filter", c" · All", None));
+    assert_eq!(filter.x, sort.x + sort.w + 16.0);
+}
+
+#[test]
+fn section_grid_memories_do_not_overwrite_one_another() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let first = fixture.listing.clone();
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let group_a = page.pair.groups_config().detail;
+    let card_a = page.key(page.pair.detail.elem_at(17).unwrap());
+    engine.set(OWNER, card_a, Some(group_a), By::Restore);
+    fixture.listing = first.clone().with_section(1, 2);
+    page.sync(&fixture.cx(engine.current(OWNER)));
+    let group_b = page.pair.groups_config().detail;
+    assert_ne!(group_a, group_b, "each section needs its own engine memory slot");
+    let card_b = page.key(page.pair.detail.elem_at(23).unwrap());
+    engine.set(OWNER, card_b, Some(group_b), By::Restore);
+    fixture.listing = first;
+    page.sync(&fixture.cx(engine.current(OWNER)));
+    assert_eq!(page.pair.groups_config().detail, group_a);
+    assert!(engine.remembered_for(ENTRY).contains(&(group_a, card_a.elem)));
+    assert!(engine.remembered_for(ENTRY).contains(&(group_b, card_b.elem)));
+    engine.enter(OWNER, &page, FocusTarget::ContainerGroup(group_a), None, &fixture.cx(engine.current(OWNER)));
+    assert_eq!(engine.current(OWNER), Some(card_a), "Remembered seating restores the exact section card");
+    // Enter the rail through a toolbar: projection must consult only this section's grid memory.
+    engine.set(OWNER, page.key(FILTER), Some(page.toolbar_group()), By::Dir);
+    direction(&mut page, &mut engine, &fixture, Dir::Right);
+    assert_eq!(page.pair.master.letter(engine.current(OWNER).unwrap().elem), Some('A'));
+}
+
+#[test]
+fn section_viewport_bookmarks_survive_switch_and_evicted_body() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let first = fixture.listing.clone();
+    let mut page = fixture.screen();
+    let y = page.layout.row_reveal(3);
+    page.scroll.jump(y);
+    page.scroll_target = y;
+    fixture.listing = first.clone().with_section(1, 2);
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.scroll.pos, 0.0, "a new section starts at its own head");
+    let PageMemory::Library(memory) = <LibraryScreen as Screen<HostFixture>>::memory(&page) else { panic!() };
+    let mut evicted = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+    evicted.restore(&memory);
+    evicted.sync(&fixture.cx(None));
+    fixture.listing = first;
+    for page in [&mut page, &mut evicted] {
+        page.sync(&fixture.cx(None));
+        assert_eq!(page.scroll.pos, y, "viewport belongs to the section, including after body eviction");
+        assert_eq!(page.scroll_target, y);
+    }
+}
+impl Fixture {
+    fn shelves(titles: &[&str], count: usize) -> Self {
+        let mut fixture = Self::new();
+        let stores = crate::stores::Stores::default();
+        stores.browse.borrow_mut().seed_two_source_table_for_test();
+        stores.capture_browse(&mut fixture.directory);
+        stores.browse_run(BrowseCmd::SetCur(0));
+        {
+            let mut browse = stores.browse.borrow_mut();
+            browse.seed_items_for_test(120);
+            browse.seed_shelves_for_test(0, titles, count);
+        }
+        let publication = stores.capture_browse(&mut fixture.directory);
+        fixture.listing = publication.listing;
+        fixture.hubs = publication.section_hubs;
+        fixture.stores = Some(stores);
+        let listing = fixture.listing.view().id().unwrap();
+        let hubs = fixture.hubs.view().id().unwrap();
+        assert_eq!((listing.epoch, listing.sid, listing.section), (hubs.epoch, hubs.sid, hubs.section));
+        assert_eq!(fixture.hubs.view().shelves().len(), titles.len());
+        fixture
+    }
+
+    /// 1200 cards, each with a poster (`/poster/{i}`) and a still (`/still/{i}`): a grid that scrolls
+    /// far past its window. `episodes` makes it an Episodes library (stills), else Primary (posters).
+    fn art_listing(episodes: bool) -> Self {
+        let sid = crate::catalog::ServerId::from_raw(0);
+        let mut fixture = Self::new();
+        fixture.listing = crate::browse::view::ListingSnapshot::fixture(sid,
+            (0..1200).map(|i| Some(crate::catalog_fetch::PmsMovie {
+                sid, rk: i.to_string(), kind: if episodes { 3 } else { 0 },
+                thumb: format!("/poster/{i}"), still: format!("/still/{i}"),
+                ..Default::default()
+            })).collect()).with_library_type(if episodes {
+                crate::browse::LibraryType::Episodes
+            } else { crate::browse::LibraryType::Primary });
+        fixture
+    }
+
+    pub(super) fn new() -> Self {
+        let sid = crate::catalog::ServerId::from_raw(0);
+        let listing = crate::browse::view::ListingSnapshot::fixture(sid, (0..36).map(|i|
+            Some(crate::catalog_fetch::PmsMovie { sid, rk: format!("{}", i + 1), title: format!("s{i:04x}"),
+                initial: Some(if i < 18 { 'A' } else { 'Z' }), ..Default::default() })).collect());
+        let directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+            crate::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+                row: crate::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } }]);
+        Self {
+            stores: None,
+            listing,
+            directory,
+            hubs: crate::stores::browse::HubsSnapshot::empty_for_test(),
+            measure: FixtureMeasure,
+        }
+    }
+    pub(super) fn cx(&self, focus: Option<FocusKey<u32>>) -> Cx<'_, HostFixture> {
+        Cx { views: Views { listing: self.listing.view(), directory: self.directory.view(), hubs: self.hubs.view() },
+            tick: Tick::default(), measure: &self.measure, focus: FocusRead { current: focus , ..Default::default() },
+            press: PressRead::default(), owner: OWNER }
+    }
+    pub(super) fn screen(&self) -> LibraryScreen {
+        let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Movie);
+        page.sync(&self.cx(None));
+        page
+    }
+}
+fn deliver(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &Fixture, event: ScreenEvent<HostFixture>) -> usize {
+    let mut output = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    page.step(&event, &fixture.cx(engine.current(OWNER)),
+        &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
+    let mut remembers = 0;
+    for effect in output {
+        if let Fx::Remember { group, elem } = effect.fx {
+            remembers += 1;
+            engine.remember_projected(ENTRY, group, elem);
+        }
+    }
+    remembers
+}
+fn direction(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &Fixture, dir: Dir) -> usize {
+    let mut links = Vec::new();
+    <LibraryScreen as Screen<HostFixture>>::links(page, &mut links);
+    let outcome = engine.move_dir(OWNER, page, &links, dir, &fixture.cx(engine.current(OWNER)));
+    if let Outcome::Moved { from, to, by } = outcome {
+        deliver(page, engine, fixture, ScreenEvent::FocusMoved { from, to, by })
+    } else { 0 }
+}
+
+#[test]
+fn shelf_horizontal_viewport_and_engine_item_survive_body_eviction() {
+    let _guard = nj_base::testlock::serial();
+    let session = crate::catalog::session::TempSession::new("library-shelf-return");
+    session.watching("u-library-shelf-return");
+    let fixture = Fixture::shelves(&["movie.inprogress.1"], 12);
+    let mut page = fixture.screen();
+    page.shelves[0].motion.restore_scroll(700.0, 12, &RowStyle::HOME);
+    let key = page.key(page.shelves[0].elems[3]);
+    let before = page.place(&key.elem, &fixture.cx(Some(key)), At::Drawn).unwrap().rest_rect;
+    let mut engine = FocusEngine::new();
+    engine.set(OWNER, key, Some(page.shelves[0].group), By::Restore);
+    let memory = page.page_memory();
+    let mut restored = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+    restored.restore(&memory);
+    restored.sync(&fixture.cx(Some(key)));
+    engine.enter(OWNER, &restored, FocusTarget::ContainerGroup(restored.shelves[0].group), Some(key), &fixture.cx(Some(key)));
+    assert_eq!(engine.current(OWNER), Some(key));
+    assert_eq!(restored.shelves[0].motion.scroll_x(), 700.0);
+    let after = restored.place(&key.elem, &fixture.cx(Some(key)), At::Drawn).unwrap().rest_rect;
+    assert_eq!([before.x, before.y, before.w, before.h], [after.x, after.y, after.w, after.h]);
+    assert_eq!(restored.focused_item(engine.current(OWNER), &fixture.cx(Some(key))).unwrap().rk, "movie.inprogress.1-3");
+}
+
+#[test]
+fn shelf_return_follows_the_film_then_its_last_published_slot() {
+    let _guard = nj_base::testlock::serial();
+    let session = crate::catalog::session::TempSession::new("library-shelf-removal");
+    session.watching("u-library-shelf-removal");
+    for evict in [false, true] {
+        for remove_focused in [false, true] {
+            let mut fixture = Fixture::shelves(&["movie.inprogress.1"], 6);
+            let mut page = fixture.screen();
+            let key = page.key(page.shelves[0].elems[3]);
+            let memory = page.page_memory();
+            let item = fixture.hubs.view().shelves()[0].items[if remove_focused { 3 } else { 0 }].clone();
+            let stores = fixture.stores.as_ref().unwrap();
+            assert!(stores.browse_run(BrowseCmd::LeftTheDeck { sid: item.sid, rk: item.rk }));
+            let publication = stores.capture_browse(&mut fixture.directory);
+            fixture.hubs = publication.section_hubs;
+            if evict {
+                page = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
+                page.restore(&memory);
+            }
+            page.sync(&fixture.cx(Some(key)));
+            let mut engine = FocusEngine::new();
+            engine.set(OWNER, key, Some(page.shelves[0].group), By::Restore);
+            engine.enter(OWNER, &page, FocusTarget::ContainerGroup(page.shelves[0].group), Some(key), &fixture.cx(Some(key)));
+            let focus = engine.current(OWNER).unwrap();
+            let item = page.focused_item(Some(focus), &fixture.cx(Some(focus))).unwrap();
+            assert_eq!(item.rk, if remove_focused { "movie.inprogress.1-4" } else { "movie.inprogress.1-3" });
+            assert_eq!(page.shelves[0].elems.iter().position(|elem| *elem == focus.elem), Some(if remove_focused { 3 } else { 2 }));
+            if !remove_focused { assert_eq!(focus, key); }
+        }
+    }
+}
+
+#[test]
+fn rail_entry_lands_on_the_focused_items_letter_and_moving_along_it_asks_nothing() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let exact = page.key(page.pair.detail.elem_at(17).unwrap());
+    engine.set(OWNER, exact, Some(page.pair.groups_config().detail), By::Restore);
+    assert_eq!(direction(&mut page, &mut engine, &fixture, Dir::Right), 0);
+    assert_eq!(engine.current_group(OWNER), Some(page.pair.groups_config().master));
+    assert_eq!(page.pair.master.letter(engine.current(OWNER).unwrap().elem), Some('A'));
+    assert_eq!(direction(&mut page, &mut engine, &fixture, Dir::Down), 0, "a move alone asks and moves nothing");
+    direction(&mut page, &mut engine, &fixture, Dir::Left);
+    assert_eq!(engine.current(OWNER), Some(exact));
+}
+
+#[test]
+fn toolbar_rail_entry_uses_engine_grid_memory_and_returns_to_toolbar() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let exact = page.key(page.pair.detail.elem_at(23).unwrap());
+    engine.set(OWNER, exact, Some(page.pair.groups_config().detail), By::Restore);
+    engine.set(OWNER, page.key(FILTER), Some(page.toolbar_group()), By::Dir);
+    assert_eq!(direction(&mut page, &mut engine, &fixture, Dir::Right), 0);
+    assert_eq!(page.pair.master.letter(engine.current(OWNER).unwrap().elem), Some('Z'));
+    direction(&mut page, &mut engine, &fixture, Dir::Left);
+    assert_eq!(engine.current(OWNER), Some(page.key(FILTER)));
+    assert_eq!(engine.remembered_for(ENTRY).iter().find(|(g, _)| *g == page.pair.groups_config().detail).unwrap().1, exact.elem);
+}
+
+/// While a filter is on, "Clear filters" is the row's last control, so the way to the letters goes
+/// through it: they stay lit under it, RIGHT enters them and LEFT comes back to it.
+#[test]
+fn the_letters_are_reached_through_clear_filters() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    fixture.listing = fixture.listing.clone().with_unwatched(true);
+    let mut page = fixture.screen();
+    assert_eq!(page.toolbar_elems(), [TYPE, SORT, FILTER, CLEAR]);
+    let mut engine = FocusEngine::new();
+    engine.set(OWNER, page.key(SORT), Some(page.toolbar_group()), By::Dir);
+    for elem in [FILTER, CLEAR] {
+        direction(&mut page, &mut engine, &fixture, Dir::Right);
+        assert_eq!(engine.current(OWNER), Some(page.key(elem)));
+        assert!(page.pair.master.eligible(&fixture.cx(engine.current(OWNER))), "the letters stay lit");
+    }
+    direction(&mut page, &mut engine, &fixture, Dir::Right);
+    assert_eq!(engine.current_group(OWNER), Some(page.pair.groups_config().master), "RIGHT enters the letters");
+    direction(&mut page, &mut engine, &fixture, Dir::Left);
+    assert_eq!(engine.current(OWNER), Some(page.key(CLEAR)));
+}
+
+/// The last loaded row is not the end while the listing is still being read: the page goes on
+/// below it and says so, and says it too when the read fails.
+#[test]
+fn a_listing_still_being_read_says_so_under_its_last_row() {
+    use crate::ui::widgets::StatusKind;
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let whole = fixture.listing.clone();
+    let mut page = fixture.screen();
+    let end = page.target_layout.max_scroll();
+    let last = page.pair.detail.elems.len() - 1;
+    page.reveal(page.key(page.pair.detail.elem_at(last).unwrap()), By::Dir, &fixture.cx(None));
+    assert!(page.more_status(&fixture.cx(None)).is_none(), "nothing under the last row of a whole listing");
+
+    fixture.listing = whole.clone().with_more(true);
+    page.sync(&fixture.cx(None));
+    assert!(page.target_layout.max_scroll() > end);
+    page.reveal(page.key(page.pair.detail.elem_at(last).unwrap()), By::Dir, &fixture.cx(None));
+    page.scroll.jump(page.scroll_target);
+    let (band, kind) = page.more_status(&fixture.cx(None)).unwrap();
+    assert_eq!(kind, StatusKind::Working);
+    assert!(band.y >= page.layout.row_y(last / page.layout.cols(), page.scroll.pos) + page.layout.card_h());
+    assert!(band.y + band.h <= SCR_H, "on screen with focus on the last row: {band:?}");
+
+    let total = whole.view().total();
+    fixture.listing = whole.clone().with_more(true).with_fetch(SecFetch::Failed, total);
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.readout, Readout::Grid, "what was read stays");
+    assert_eq!(page.more_status(&fixture.cx(None)).unwrap().1, StatusKind::Failed);
+    assert!(!page.failed_caption(&fixture.cx(None)).is_empty());
+
+    fixture.listing = whole;
+    page.sync(&fixture.cx(None));
+    assert!(page.more_status(&fixture.cx(None)).is_none());
+    assert!(page.scroll_target <= end, "the page does not stay below its end");
+}
+
+#[test]
+fn removed_grid_key_keeps_its_typed_master_detail_reconciliation_path() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let mut page = fixture.screen();
+    let original = page.key(page.pair.detail.elem_at(17).unwrap());
+    let sid = crate::catalog::ServerId::from_raw(0);
+    fixture.listing = crate::browse::view::ListingSnapshot::fixture(sid,
+        (0..35).map(|i| Some(crate::catalog_fetch::PmsMovie { sid, rk: format!("{}", i + 100), ..Default::default() })).collect());
+    page.sync(&fixture.cx(Some(original)));
+    assert_eq!(<LibraryScreen as Focusable<HostFixture>>::group_of(&page, &original.elem, &fixture.cx(Some(original))), None);
+    let recovered = <LibraryScreen as Focusable<HostFixture>>::reconcile(&page, original, &fixture.cx(Some(original)));
+    assert_eq!(page.grid_position(Some(recovered)), Some((2, 5)));
+}
+
+/// What one event made the page do: the letters it asked for, the grid item it remembered and
+/// whether it moved focus into the grid.
+fn strip_effects(page: &mut LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture, event: ScreenEvent<HostFixture>)
+    -> (Vec<char>, Option<u32>, bool) {
+    let grid = page.pair.groups_config().detail;
+    let mut output = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    page.step(&event, &fixture.cx(engine.current(OWNER)),
+        &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
+    let (mut asked, mut remembered, mut seated) = (Vec::new(), None, false);
+    for effect in output {
+        match effect.fx {
+            Fx::App(AppFx::Store(_, StoreCmd::Browse(BrowseCmd::Addressed { work: LibraryWork::Jump(letter), .. }))) => asked.push(letter),
+            Fx::Remember { group, elem } if group == grid => remembered = Some(elem),
+            Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::ContainerGroup(group) })))
+                => seated |= group == grid,
+            _ => {}
+        }
+    }
+    (asked, remembered, seated)
+}
+
+/// A page whose focus stepped from a card (item 17, under `A`) onto the strip.
+fn on_the_strip(fixture: &Fixture) -> (LibraryScreen, FocusEngine<u32>) {
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let card = page.key(page.pair.detail.elem_at(17).unwrap());
+    engine.set(OWNER, card, Some(page.pair.groups_config().detail), By::Restore);
+    direction(&mut page, &mut engine, fixture, Dir::Right);
+    (page, engine)
+}
+
+/// `seconds` of 50 ms ticks, gathered.
+fn rest(page: &mut LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture, seconds: f32)
+    -> (Vec<char>, Option<u32>, bool) {
+    let mut all = (Vec::new(), None, false);
+    for _ in 0..(seconds / 0.05).round() as usize {
+        let tick = ScreenEvent::Tick(Tick { ms: 0, dt_us: 50_000 });
+        let (asked, remembered, seated) = strip_effects(page, engine, fixture, tick);
+        all.0.extend(asked);
+        all.1 = remembered.or(all.1);
+        all.2 |= seated;
+    }
+    all
+}
+
+fn focused_letter(page: &LibraryScreen, engine: &FocusEngine<u32>) -> u32 {
+    engine.current(OWNER).filter(|key| page.pair.master.letter(key.elem).is_some()).unwrap().elem
+}
+
+const NOTHING: (Vec<char>, Option<u32>, bool) = (Vec::new(), None, false);
+
+#[test]
+fn the_grid_follows_the_letter_focus_rests_on_and_not_those_passed() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let original = fixture.listing.clone();
+    let (mut page, mut engine) = on_the_strip(&fixture);
+    // `A` to `B` to `C`, each passed before its rest is up.
+    for _ in 0..2 {
+        direction(&mut page, &mut engine, &fixture, Dir::Down);
+        assert_eq!(rest(&mut page, &engine, &fixture, 0.2), NOTHING);
+    }
+    let letter = focused_letter(&page, &engine);
+    assert_eq!(page.pair.master.letter(letter), Some('C'));
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.6), (vec!['C'], None, false), "asked once");
+
+    // A passed letter's answer is not this one's.
+    fixture.listing = original.clone().with_jump('B', 3);
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.05), NOTHING);
+    fixture.listing = original.clone().with_jump('C', 20);
+    let target = page.pair.detail.elem_at(20);
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.2), (vec![], target, false), "focus stays on the strip");
+    // OK on a letter already placed only moves focus.
+    assert_eq!(strip_effects(&mut page, &engine, &fixture, ScreenEvent::Activate(letter)), (vec![], target, true));
+}
+
+/// The strip under the app's own hold clock (`ui::hold`): the press is one step, a held key steps
+/// again only after `FIRST_REPEAT_MS` and then faster. Letters a hold passes ask nothing; the one
+/// it is let go on is asked once.
+#[test]
+fn a_held_direction_asks_only_for_the_letter_it_is_let_go_on() {
+    let _guard = nj_base::testlock::serial();
+    for hold_ms in [0, 450, 900, 2600] {
+        let fixture = Fixture::new();
+        let (mut page, mut engine) = on_the_strip(&fixture);
+        let mut pacer = crate::ui::hold::Pacer::IDLE;
+        pacer.press();
+        let tick = |page: &mut LibraryScreen, engine: &FocusEngine<u32>, us: u32|
+            strip_effects(page, engine, &fixture, ScreenEvent::Tick(Tick { ms: 0, dt_us: us })).0;
+        direction(&mut page, &mut engine, &fixture, Dir::Down);
+        // The first tick after the press carries the idle stretch before it.
+        let mut asked = tick(&mut page, &engine, 2_000_000);
+        let mut held = 0;
+        while held < hold_ms {
+            held += 16;
+            for _ in 0..pacer.due(true, held) { direction(&mut page, &mut engine, &fixture, Dir::Down); }
+            asked.extend(tick(&mut page, &engine, 16_000));
+        }
+        assert_eq!(asked, Vec::<char>::new(), "held {hold_ms} ms: nothing while the key is down");
+        for _ in 0..60 { asked.extend(tick(&mut page, &engine, 16_000)); }
+        let landed = page.pair.master.letter(focused_letter(&page, &engine)).unwrap();
+        assert_eq!(asked, vec![landed], "held {hold_ms} ms");
+    }
+}
+
+#[test]
+fn ok_on_a_letter_asks_at_once_and_takes_focus_to_the_grid() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let original = fixture.listing.clone();
+    let (mut page, mut engine) = on_the_strip(&fixture);
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    let letter = focused_letter(&page, &engine);
+    assert_eq!(strip_effects(&mut page, &engine, &fixture, ScreenEvent::Activate(letter)), (vec!['B'], None, false));
+    // Past the end is the last item, and one answer moves once.
+    fixture.listing = original.with_jump('B', 99);
+    let last = page.pair.detail.elem_at(35);
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.5), (vec![], last, true));
+}
+
+#[test]
+fn the_head_entry_waits_like_a_letter_but_asks_nothing() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let (mut page, mut engine) = on_the_strip(&fixture);
+    let first = page.pair.detail.elem_at(0);
+    direction(&mut page, &mut engine, &fixture, Dir::Up);
+    assert_eq!(page.pair.master.letter(focused_letter(&page, &engine)), Some('#'));
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.2), NOTHING);
+    assert_eq!(rest(&mut page, &engine, &fixture, 0.4), (vec![], first, false));
+    let head = focused_letter(&page, &engine);
+    assert_eq!(strip_effects(&mut page, &engine, &fixture, ScreenEvent::Activate(head)), (vec![], first, true));
+}
+
+#[test]
+fn leaving_the_strip_the_page_or_the_listing_withdraws_a_letter() {
+    let _guard = nj_base::testlock::serial();
+    #[derive(Debug)]
+    enum Away { Strip, Page, Listing }
+    for away in [Away::Strip, Away::Page, Away::Listing] {
+        for asked in [false, true] {
+            let mut fixture = Fixture::new();
+            let original = fixture.listing.clone();
+            let (mut page, mut engine) = on_the_strip(&fixture);
+            direction(&mut page, &mut engine, &fixture, Dir::Down);
+            if asked {
+                assert_eq!(rest(&mut page, &engine, &fixture, 0.6).0, vec!['B']);
+            }
+            match away {
+                Away::Strip => { direction(&mut page, &mut engine, &fixture, Dir::Left); }
+                Away::Page => {
+                    strip_effects(&mut page, &engine, &fixture, ScreenEvent::Cover);
+                    strip_effects(&mut page, &engine, &fixture, ScreenEvent::Uncover);
+                }
+                Away::Listing => {
+                    fixture.listing = original.clone().with_query(2);
+                    rest(&mut page, &engine, &fixture, 0.05);
+                }
+            }
+            fixture.listing = original.with_query(if matches!(away, Away::Listing) { 2 } else { 1 }).with_jump('B', 3);
+            assert_eq!(rest(&mut page, &engine, &fixture, 0.5).0, Vec::<char>::new(), "{away:?} asked={asked}");
+            assert!(page.jump.is_none(), "{away:?} asked={asked}");
+        }
+    }
+}
+
+#[test]
+fn sort_chosen_during_section_fade_commits_to_the_incoming_library() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, (0..2).map(|i|
+        crate::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1, kind: SecKind::Movie,
+            row: crate::browse::SrcRow { section: i, title: format!("s{i:04x}"), pinned: true, current: i == 0, ..Default::default() } }).collect());
+    let mut page = fixture.screen();
+    let mut output = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present);
+    page.activate(page.libraries[1].0, false, &fixture.cx(None), &mut fx);
+    page.activate(SORT, false, &fixture.cx(None), &mut fx);
+    drop(fx);
+    let incoming = SectionAddress { epoch: 1, sid, section: 2 };
+    let target = output.iter().find_map(|effect| match &effect.fx {
+        Fx::App(AppFx::Library(LibraryReq::Menu { target, .. })) => Some(*target), _ => None,
+    }).unwrap();
+    assert_eq!(target, incoming, "menu intent follows the requested page during its outgoing fade");
+    output.clear();
+    let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present);
+    page.step(&ScreenEvent::App(AppMsg::LibraryEdit { target,
+        edit: crate::stores::browse::QueryEdit::Sort { key: "titleSort".into(), desc: true } }), &fixture.cx(None), &mut fx);
+    page.step(&ScreenEvent::WillLeave(nj_machine::machine::Leave::Deeper), &fixture.cx(None), &mut fx);
+    drop(fx);
+    assert!(output.iter().any(|effect| matches!(&effect.fx,
+        Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
+            target, work: LibraryWork::Commit { select: true, query: Some(crate::stores::browse::QueryEdit::Sort { key, desc: true }), .. }
+        }))) if *target == incoming && key == "titleSort")), "leaving flushes selection and semantic sort in one addressed store command");
+}
+
+/// Issue #100/#165: a Guest or managed profile's own household server always arrives from
+/// `/resources` with `owned: false` (`plex/account.rs:1128-1157`), so on such a profile EVERY
+/// section it sees would once have read as `borrowed`. The 0.6.x server picker's old singleton
+/// exception — carried forward wholesale into the restructure by `3c2de7ad` — read that as "still
+/// ambiguous" and left the legacy `Library · <name> ⌄` chip up, opening the old Sources popover.
+/// That is exactly the symptom the owner saw on a real TV's TV Shows page under `--guest`, and
+/// exactly the gap the maintainer named on #100: "the picker only handles multiple servers, not
+/// multiple libraries per section."
+///
+/// The fix is stronger than "ownership no longer decides this": `SectionView` carries no
+/// ownership bit at all any more, so there is nothing left FOR ownership to decide — a lone
+/// favourite clears the selector unconditionally, on every profile, because the published view
+/// has no field left to ask the old exception's question. Before the `borrowed` field's deletion
+/// this test proved the weaker claim by looping over `[true, false]`; with the field gone the loop
+/// has nothing to vary, so this now asserts the one remaining case directly.
+#[test]
+fn a_single_favourite_library_draws_no_selector() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        crate::browse::view::SectionView { sid: Some(crate::catalog::ServerId::from_raw(0)), key: 1,
+            kind: SecKind::Movie, row: crate::browse::SrcRow { section: 0, title: "Cinema".into(),
+                pinned: true, current: true, ..Default::default() } }]);
+    let page = fixture.screen();
+    assert!(page.libraries.is_empty(), "a lone favourite must clear the selector");
+    assert!(!page.layout.libraries, "no row height is reserved for it");
+    let cx = fixture.cx(None);
+    let mut groups = Vec::new();
+    page.groups(&cx, &mut groups);
+    assert!(!groups.iter().any(|group| group.id == LIBRARY_GROUP),
+        "no selector focus group is offered");
+    let mut draw = DrawFrame::new(&cx, crate::ui::Painter::root());
+    page.record_stops(&mut draw);
+    let stops = draw.into_stops();
+    assert!(!stops.iter().any(|stop| region_of_elem(stop.key.elem) == Some(KeyRegion::Library)),
+        "no pointer stop is registered for the selector row");
+}
+
+#[test]
+fn favorite_library_row_uses_shared_strip_geometry_and_incoming_type() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    let sid = crate::catalog::ServerId::from_raw(0);
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, (0..4).map(|i|
+        crate::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1,
+            kind: if i < 2 { SecKind::Movie } else { SecKind::Show },
+            row: crate::browse::SrcRow { section: i, title: format!("Library {i}"), pinned: true,
+                current: i == 0, ..Default::default() } }).collect());
+    let mut page = fixture.screen();
+    let cx = fixture.cx(None);
+    let lays = crate::ui::widgets::strip_layout_measured(["Library 0".into(), "Library 1".into()].into_iter(),
+        MARGIN_X + crate::ui::widgets::STRIP_PAD, crate::ui::theme::size::BODY,
+        crate::ui::widgets::STRIP_GAP_WIDE, cx.measure);
+    for (i, lay) in lays.iter().enumerate() {
+        let expected = crate::ui::widgets::strip_pill_rect(lay, CONTENT_TOP, crate::ui::widgets::StatusOverlay::CTRL_H);
+        let actual = page.library_rect(i, &cx);
+        assert_eq!([actual.x, actual.y, actual.w, actual.h], [expected.x, expected.y, expected.w, expected.h]);
+    }
+    page.pending.request_section(SectionTarget { epoch: 1, index: 3,
+        identity: LibrarySectionIdentity { sid, key: 4 }, kind: SecKind::Show });
+    page.sync(&cx);
+    assert_eq!(page.libraries.iter().map(|(_, section)| *section).collect::<Vec<_>>(), vec![2, 3],
+        "the favorite row must not keep movie libraries beneath the incoming Shows type");
+}
+
+#[test]
+fn rapid_shelf_moves_use_settled_geometry_and_walk_each_document_row() {
+    let _guard = nj_base::testlock::serial();
+    let session = crate::catalog::session::TempSession::new("library-shelf-geometry");
+    session.watching("u-library-shelf-geometry");
+    let fixture = Fixture::shelves(&["s0", "s1", "s2"], 12);
+    let listing_id = fixture.listing.view().id().unwrap();
+    let hubs_id = fixture.hubs.view().id().unwrap();
+    assert_eq!((listing_id.epoch, listing_id.sid, listing_id.section), (hubs_id.epoch, hubs_id.sid, hubs_id.section));
+    assert_eq!(fixture.hubs.view().shelves().len(), 3);
+    let mut page = fixture.screen();
+    let mut engine = FocusEngine::new();
+    let first = page.key(page.shelves[0].elems[3]);
+    engine.set(OWNER, first, Some(page.shelves[0].group), By::Restore);
+    let resting = page.place(&first.elem, &fixture.cx(Some(first)), At::Drawn).unwrap();
+    let mut pressed_cx = fixture.cx(Some(first));
+    pressed_cx.press = PressRead { scale: 0.85, is_long: true };
+    let pressed = page.place(&first.elem, &pressed_cx, At::Drawn).unwrap();
+    assert!(pressed.rect.w < resting.rect.w);
+    let rect = |r: Rect| [r.x, r.y, r.w, r.h];
+    assert_eq!(rect(pressed.rest_rect), rect(resting.rest_rect), "hold/menu opener stays on the unpressed card rectangle");
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    assert_eq!(engine.current_group(OWNER), Some(page.shelves[1].group), "the grid cannot stand geometrically above the shelves that precede it");
+    let key = engine.current(OWNER).unwrap();
+    let drawn = page.place(&key.elem, &fixture.cx(Some(key)), At::Drawn).unwrap();
+    let settled = page.place(&key.elem, &fixture.cx(Some(key)), At::SpringTarget).unwrap();
+    assert_ne!(drawn.rect.y, settled.rect.y, "the second key must resolve against the destination document and scroll");
+    direction(&mut page, &mut engine, &fixture, Dir::Down);
+    assert_eq!(engine.current_group(OWNER), Some(page.shelves[2].group));
+    assert_eq!(page.shelves[2].elems.iter().position(|elem| *elem == engine.current(OWNER).unwrap().elem), Some(3));
+}
+
+#[test]
+fn shelf_publication_request_distinguishes_page_fade_from_grid_fade_and_head_focus() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.initial = false;
+    let grid = page.key(page.pair.detail.elem_at(0).unwrap());
+    let request = |page: &mut LibraryScreen| {
+        let mut out = Vec::new();
+        let mut present = nj_machine::present::Present::new();
+        page.step(&ScreenEvent::Tick(Tick::default()), &fixture.cx(Some(grid)),
+            &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
+        out.into_iter().find_map(|effect| match effect.fx {
+            Fx::App(AppFx::Library(LibraryReq::PublishShelves { hidden_page, at_head, .. })) => Some((hidden_page, at_head)), _ => None,
+        }).unwrap()
+    };
+    assert_eq!(request(&mut page), (false, true), "grid focus at a settled document head does not starve the first shelf publication");
+    page.scroll.jump(700.0);
+    page.scroll_target = 700.0;
+    page.grid_fade.reload();
+    assert_eq!(request(&mut page), (false, false), "a fading grid leaves the shelves visible");
+    page.page_fade.reload();
+    assert_eq!(request(&mut page), (false, false), "the outgoing page remains visible until the fade floor");
+    page.page_fade.mount();
+    assert_eq!(request(&mut page), (true, false), "only the full-page fade permits publication away from the head");
+}
+
+/// **The page glyph and the Library's own live tab strip never overlap.** They used to (measured
+/// 254-216 = 38px, `status.rs`'s own comment: "the Library keeps its chrome live ABOVE the
+/// read-out" while the glyph box sat fixed at 216..328, anchor 372) whenever a failed section's
+/// page still carried other, populated tabs; with the anchor at 540 the natural box starts at 384,
+/// clear of the strip with room to spare. `status_overlay` still passes `glyph_ceiling` at the tab strip's
+/// bottom (`CONTENT_TOP..CONTENT_TOP+CTRL_H` = library/layout's `CONTENT_TOP` =
+/// `ui::consts::GRID_TOP_Y` = 194, height `StatusOverlay::CTRL_H` = 60, so screen y 194..254)
+/// whenever `self.libraries` — the tabs — is non-empty, and `StatusOverlay::glyph_rect` would shrink
+/// the glyph box to clear it rather than let the two overlap. At this anchor it never has to: with
+/// or without a live strip the glyph draws at its natural, unshrunk 384..496 box.
+#[test]
+fn the_page_glyph_and_the_librarys_live_tab_strip_never_overlap() {
+    use crate::ui::widgets::StatusOverlay;
+    let _guard = nj_base::testlock::serial();
+    let tab_strip_bottom = CONTENT_TOP + StatusOverlay::CTRL_H;
+    assert_eq!(tab_strip_bottom, 254.0, "the tab strip band moved — re-measure the fix against it");
+
+    // A live strip: two pinned sections of the current kind. `favorite_sections_for` only
+    // populates `self.libraries` for 2+ candidates (see
+    // `favorite_library_row_uses_shared_strip_geometry_and_incoming_type` above; a single
+    // favourite clears it), so this is the minimal fixture that actually turns the strip on.
+    let sid = crate::catalog::ServerId::from_raw(0);
+    let sections = vec![
+        crate::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+            row: crate::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } },
+        crate::browse::view::SectionView { sid: Some(sid), key: 2, kind: SecKind::Movie,
+            row: crate::browse::SrcRow { section: 1, title: "Anime".into(), pinned: true, ..Default::default() } },
+    ];
+    let mut fixture = Fixture::new();
+    fixture.directory = crate::browse::view::DirectorySnapshot::fixture(1, 0, sections);
+    fixture.listing = fixture.listing.clone().with_fetch(SecFetch::Failed, -1);
+    let page = fixture.screen();
+    assert_eq!(page.readout, Readout::Failed);
+    assert!(!page.libraries.is_empty(), "fixture must actually produce a live tab strip, or this test proves nothing");
+    let cx = fixture.cx(Some(page.key(RETRY)));
+    let (caption, reason) = page.status_text(&cx);
+    let overlay = page.status_overlay(&cx, &caption, reason.as_deref());
+    let glyph = overlay.glyph_frame().expect("a live strip never omits the glyph at this anchor");
+    assert!(glyph.y >= tab_strip_bottom + StatusOverlay::GLYPH_CEILING_MARGIN,
+        "the glyph box (top y={}) must start clear of the tab strip's bottom (y={tab_strip_bottom})", glyph.y);
+    assert_eq!(glyph.h, StatusOverlay::GLYPH_SIZE, "the anchor sits low enough that the strip no longer reaches \
+        the glyph, so a live strip costs it nothing — the ceiling is only a guard now");
+
+    // No live strip (`Fixture::new`'s single, un-favourited-enough section clears
+    // `self.libraries`): the glyph is unaffected, at its natural, unshrunk position.
+    let mut solo = Fixture::new();
+    solo.listing = solo.listing.clone().with_fetch(SecFetch::Failed, -1);
+    let page = solo.screen();
+    assert!(page.libraries.is_empty(), "fixture must NOT have a live strip, or this half proves nothing");
+    let cx = solo.cx(Some(page.key(RETRY)));
+    let (caption, reason) = page.status_text(&cx);
+    let overlay = page.status_overlay(&cx, &caption, reason.as_deref());
+    let glyph = overlay.glyph_frame().expect("no ceiling at all must never omit the glyph");
+    assert_eq!(glyph.y, StatusOverlay::FULL_ANCHOR_TOP - StatusOverlay::GLYPH_GAP - StatusOverlay::GLYPH_SIZE,
+        "without a live strip the glyph keeps its natural, unshrunk position");
+    assert_eq!(glyph.h, StatusOverlay::GLYPH_SIZE, "without a live strip the glyph keeps its natural, unshrunk size");
+}
+
+mod type_tests { include!("type_tests.rs"); }
+
+mod art_admission_tests { include!("art_admission_tests.rs"); }
+mod lookahead_tests { include!("lookahead_tests.rs"); }
+
+mod grid_motion_tests { include!("grid_motion_tests.rs"); }
+
+#[test]
+fn incremental_republication_keeps_unchanged_library_row_storage() {
+    let _guard = nj_base::testlock::serial();
+    let names: Vec<String> = (0..80).map(|i| format!("row-{i}")).collect();
+    let titles: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut fixture = Fixture::shelves(&titles, 12);
+    let mut page = fixture.screen();
+    let before: Vec<_> = page.shelves.iter().map(|r| (r.elems.as_ptr(), r.elems.clone())).collect();
+    let stores = fixture.stores.as_ref().unwrap();
+    stores.browse.borrow_mut().seed_shelves_for_test(0, &titles, 12);
+    let publication = stores.capture_browse(&mut fixture.directory);
+    fixture.listing = publication.listing;
+    fixture.hubs = publication.section_hubs;
+    page.keys.reset_register_probes();
+    page.sync(&fixture.cx(None));
+    for (row, (ptr, elems)) in before.iter().enumerate() {
+        assert_eq!(&page.shelves[row].elems, elems);
+        assert_eq!(page.shelves[row].elems.as_ptr(), *ptr,
+            "an unchanged publication must retain shelf {row}'s projection");
+    }
+    assert!(page.keys.register_probes() < 40, "unchanged shelves must not register every card again");
+}
+
+#[test]
+fn incremental_republication_changes_only_one_library_row() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::shelves(&["a", "b", "c"], 12);
+    let mut page = fixture.screen();
+    let before: Vec<_> = page.shelves.iter().map(|r| (r.elems.as_ptr(), r.elems.clone())).collect();
+    let saved = page.page_memory();
+    let old_hash = PageMemory::Library(saved.clone()).hash();
+    let stores = fixture.stores.as_ref().unwrap();
+    stores.browse.borrow_mut().seed_shelves_for_test(0, &["a", "changed", "c"], 12);
+    let publication = stores.capture_browse(&mut fixture.directory);
+    fixture.listing = publication.listing; fixture.hubs = publication.section_hubs;
+    page.keys.reset_register_probes();
+    page.sync(&fixture.cx(None));
+    for row in [0, 2] {
+        assert_eq!(page.shelves[row].elems.as_ptr(), before[row].0);
+        assert_eq!(page.shelves[row].elems, before[row].1);
+    }
+    // the strip re-registers its fixed entries on every publication
+    assert!(page.keys.register_probes() < 40 + page.pair.master.elems.len());
+    assert_eq!(PageMemory::Library(saved).hash(), old_hash);
+}
+
+#[test]
+fn incremental_republication_after_library_restore_rekeys_live_rows() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::shelves(&["old"], 12);
+    let mut page = fixture.screen();
+    let memory = page.page_memory();
+    let stores = fixture.stores.as_ref().unwrap();
+    stores.browse.borrow_mut().seed_shelves_for_test(0, &["new"], 12);
+    let publication = stores.capture_browse(&mut fixture.directory);
+    fixture.listing = publication.listing; fixture.hubs = publication.section_hubs;
+    page.sync(&fixture.cx(None));
+    page.restore(&memory);
+    page.sync(&fixture.cx(None));
+    for shelf in &page.shelves {
+        for &elem in &shelf.elems {
+            assert!(page.keys.key(elem).is_some(), "a reused row must name keys in the restored registry");
+        }
+    }
+}
+
+#[test]
+fn incremental_republication_library_basis_covers_identity_and_placeholder_query() {
+    let sid = crate::catalog::ServerId::from_raw(2);
+    let mut shelf = crate::browse::section_hubs::Shelf {
+        id: "same".into(), items: vec![crate::catalog_fetch::PmsMovie {
+            sid, rk: "one".into(), ..Default::default()
+        }], ..Default::default()
+    };
+    let basis = ShelfBasis::of(&shelf, 4);
+    shelf.items[0].title = "new title".into();
+    shelf.items[0].resume_ms = 8000;
+    assert!(basis.matches(&shelf, 5), "real item keys do not depend on metadata or query");
+    shelf.items[0].sid = crate::catalog::ServerId::from_raw(3);
+    assert!(!basis.matches(&shelf, 4));
+    shelf.items[0].sid = sid;
+    shelf.items[0].rk.clear();
+    let slot = ShelfBasis::of(&shelf, 4);
+    assert!(slot.matches(&shelf, 4));
+    assert!(!slot.matches(&shelf, 5), "placeholder keys include the listing query");
+}
+
+#[test]
+fn incremental_republication_duplicate_library_rows_keep_group_recovery() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::shelves(&["same", "same"], 4);
+    let mut page = fixture.screen();
+    let stores = fixture.stores.as_ref().unwrap();
+    stores.browse.borrow_mut().seed_shelves_for_test(0, &["same", "same"], 4);
+    let publication = stores.capture_browse(&mut fixture.directory);
+    fixture.listing = publication.listing; fixture.hubs = publication.section_hubs;
+    page.keys.reset_register_probes();
+    page.sync(&fixture.cx(None));
+    assert!(page.keys.register_probes() >= 10, "duplicate rows use complete registration");
+    let group = page.shelves[0].group;
+    let group_key = page.keys.key(group.0).unwrap();
+    assert_eq!(group_key.last_index, 1, "the last registered group place is retained");
+}
+
+/// **A hover moves focus, never the grid; a click brings the grid to its card.** The reported
+/// bug: a Magic Remote hover seated the row it touched at the top of the screen, like a key does,
+/// so every hover moved the page up to a screenful and a hover after an edge glide threw the glide
+/// away. A key still seats its row at rest.
+#[test]
+fn a_hover_moves_no_grid_and_a_click_brings_it_to_its_card() {
+    let _guard = nj_base::testlock::serial();
+    let fixture = Fixture::new();
+    let mut page = fixture.screen();
+    page.initial = false;
+    let mut engine = FocusEngine::new();
+    let elems: Vec<u32> = [12, 18, 24].iter().map(|&i| page.pair.detail.elem_at(i).unwrap()).collect();
+    let keys: Vec<_> = elems.iter().map(|&e| page.key(e)).collect();
+    let (row2, row3, row4) = (keys[0], keys[1], keys[2]);
+    page.relayout(Some(row2));
+    let rest2 = page.target_layout.row_reveal(2);
+    page.scroll_target = rest2;
+    page.scroll.jump(rest2);
+    engine.set(OWNER, row2, Some(page.pair.groups_config().detail), By::Restore);
+    let point = |page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, to, by| {
+        let from = engine.current(OWNER);
+        engine.set(OWNER, to, Some(page.pair.groups_config().detail), by);
+        deliver(page, engine, &fixture, ScreenEvent::FocusMoved { from, to, by });
+    };
+    point(&mut page, &mut engine, row3, By::Pointer);
+    assert_eq!(page.scroll_target, rest2, "a hover moves focus, not the page");
+    deliver(&mut page, &mut engine, &fixture, ScreenEvent::Input(nj_machine::machine::InputEvent {
+        at: Tick::default(), source: nj_machine::machine::Source::Script,
+        kind: InputKind::Click { x: 0.0, y: 0.0, hit: Some(row3.elem) } }));
+    assert_eq!(page.scroll_target, page.target_layout.row_reveal(3), "a click brings the page to its card");
+    point(&mut page, &mut engine, row4, By::Dir);
+    assert_eq!(page.scroll_target, page.target_layout.row_reveal(4), "a key seats its row at rest");
+}
+
+/// A library page over a store whose listing is sorted by Year, filtered by Unwatched and a genre.
+fn filtered_library() -> (Fixture, crate::stores::Stores, crate::catalog::session::TempSession) {
+    library_filtered_by("Drama")
+}
+
+/// [`filtered_library`] with the genre under the name `genre`.
+fn library_filtered_by(genre: &str) -> (Fixture, crate::stores::Stores, crate::catalog::session::TempSession) {
+    let session = crate::catalog::session::TempSession::new("library-clear-filters");
+    session.watching("u-library-clear-filters");
+    let mut fixture = Fixture::new();
+    let stores = crate::stores::Stores::default();
+    stores.browse.borrow_mut().seed_two_source_table_for_test();
+    stores.capture_browse(&mut fixture.directory);
+    stores.browse_run(BrowseCmd::SetCur(0));
+    {
+        let mut browse = stores.browse.borrow_mut();
+        browse.seed_items_for_test(36);
+        let sort = |key: &str| crate::stores::browse::SortEntry {
+            desc_key: String::new(), key: key.into(), title: key.into(), default_desc: false,
+        };
+        browse.seed_query_choices_for_test(vec![sort("titleSort"), sort("year")],
+            vec![crate::stores::browse::GenreEntry { id: "g1".into(), title: genre.into() }]);
+    }
+    let publication = stores.capture_browse(&mut fixture.directory);
+    let id = publication.listing.view().id().unwrap();
+    let target = SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section };
+    for query in [
+        crate::stores::browse::QueryEdit::Sort { key: "year".into(), desc: true },
+        crate::stores::browse::QueryEdit::Unwatched(true),
+        crate::stores::browse::QueryEdit::Genre(vec!["g1".into()]),
+    ] {
+        stores.browse_run(BrowseCmd::Addressed { target,
+            work: LibraryWork::Commit { select: false, choice: false, query: Some(query) } });
+    }
+    // The filtered first page has answered.
+    fixture.listing = stores.capture_browse(&mut fixture.directory).listing
+        .with_total(36).with_fetch(SecFetch::Ready, 36);
+    (fixture, stores, session)
+}
+
+/// Activate `elem`, then commit what it queued; answer the element focus was sent to.
+fn clear_through(page: &mut LibraryScreen, fixture: &mut Fixture, stores: &crate::stores::Stores, elem: u32) -> Option<u32> {
+    let mut output = Vec::new();
+    let mut present = nj_machine::present::Present::new();
+    {
+        let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present);
+        page.activate(elem, false, &fixture.cx(Some(page.key(elem))), &mut fx);
+        page.flush(&mut fx);
+    }
+    let mut focus = None;
+    for effect in output {
+        match effect.fx {
+            Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(cmd))) => { stores.browse_run(cmd); }
+            Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::Elem(key) }))) =>
+                focus = Some(key.elem),
+            _ => {}
+        }
+    }
+    fixture.listing = stores.capture_browse(&mut fixture.directory).listing;
+    focus
+}
+
+#[test]
+fn clear_filters_stands_beside_filter_keeps_the_sort_and_hands_focus_to_filter() {
+    let _guard = nj_base::testlock::serial();
+    let (mut fixture, stores, _session) = filtered_library();
+    let mut page = fixture.screen();
+    assert_eq!(page.toolbar_elems(), [TYPE, SORT, FILTER, CLEAR]);
+    let cx = fixture.cx(None);
+    let filter = page.place(&FILTER, &cx, At::SpringTarget).unwrap().rect;
+    let clear = page.place(&CLEAR, &cx, At::SpringTarget).unwrap().rect;
+    assert_eq!((clear.x, clear.y), (filter.x + filter.w + 16.0, filter.y));
+    assert!(matches!(<LibraryScreen as Focusable<HostFixture>>::neighbour(&page, page.key(FILTER), Dir::Right, &cx),
+        Step::Move(key) if key.elem == CLEAR));
+
+    let focus = clear_through(&mut page, &mut fixture, &stores, CLEAR);
+    assert_eq!(focus, Some(FILTER), "focus goes to the Filter pill");
+    let listing = fixture.listing.view();
+    assert!(!listing.unwatched());
+    assert!(crate::browse::FilterDim::ALL.iter().all(|&dim| listing.chosen(dim).is_none()));
+    assert_eq!((listing.sorts()[listing.sort_index()].key.as_str(), listing.sort_desc()), ("year", true));
+    assert_eq!(listing.library_type(), crate::browse::LibraryType::Primary);
+    page.sync(&fixture.cx(None));
+    assert_eq!(page.toolbar_elems(), [TYPE, SORT, FILTER], "with no filter there is nothing to clear");
+    let cx = fixture.cx(None);
+    assert!(page.place(&CLEAR, &cx, At::SpringTarget).is_none());
+    assert_eq!(<LibraryScreen as Focusable<HostFixture>>::reconcile(&page, page.key(CLEAR), &cx).elem, FILTER);
+}
+
+/// A menu that stays open can ask for what is already listed, or change the match mode while no
+/// filter holds two values. Neither lists other titles, so the grid does not fade.
+#[test]
+fn an_edit_that_lists_the_same_titles_does_not_fade_the_grid() {
+    use crate::stores::browse::QueryEdit;
+    let _guard = nj_base::testlock::serial();
+    let (fixture, _stores, _session) = filtered_library();
+    let mut page = fixture.screen();
+    let mut edit = |edit: QueryEdit| {
+        let cx = fixture.cx(None);
+        let target = page.address(&cx).unwrap();
+        let mut output = Vec::new();
+        let mut present = nj_machine::present::Present::new();
+        page.step(&ScreenEvent::App(AppMsg::LibraryEdit { target, edit }), &cx,
+            &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
+        let sent: Vec<QueryEdit> = output.into_iter().filter_map(|effect| match effect.fx {
+            Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
+                work: LibraryWork::Commit { query, .. }, .. }))) => query,
+            _ => None,
+        }).collect();
+        (sent, page.pending.grid().is_some(), page.grid_fade.is_swapping())
+    };
+    assert_eq!(edit(QueryEdit::Genre(vec!["g1".into()])), (vec![], false, false), "already chosen");
+    assert_eq!(edit(QueryEdit::Tag(vec![])), (vec![], false, false), "already All");
+    assert_eq!(edit(QueryEdit::MatchAll(true)), (vec![QueryEdit::MatchAll(true)], false, false), "committed at once");
+    assert_eq!(edit(QueryEdit::Genre(vec![])), (vec![], true, true), "another listing still fades");
+}
+
+#[test]
+fn a_listing_the_filters_emptied_offers_to_clear_them() {
+    let _guard = nj_base::testlock::serial();
+    let (mut fixture, stores, _session) = filtered_library();
+    fixture.listing = fixture.listing.clone().with_total(0).with_fetch(SecFetch::Ready, 0);
+    let mut page = fixture.screen();
+    assert_eq!(page.readout, Readout::Empty);
+    let cx = fixture.cx(None);
+    let button = page.place(&CLEAR_EMPTY, &cx, At::SpringTarget).expect("the read-out has the action").rect;
+    assert!(button.y > page.place(&FILTER, &cx, At::SpringTarget).unwrap().rect.y);
+    let mut engine = FocusEngine::new();
+    engine.enter(OWNER, &page, FocusTarget::ContainerGroup(STATUS_GROUP), None, &cx);
+    assert_eq!(engine.current(OWNER), Some(page.key(CLEAR_EMPTY)));
+
+    assert_eq!(clear_through(&mut page, &mut fixture, &stores, CLEAR_EMPTY), Some(FILTER));
+    assert!(!fixture.listing.view().unwatched());
+    page.sync(&fixture.cx(None));
+    assert!(page.place(&CLEAR_EMPTY, &fixture.cx(None), At::SpringTarget).is_none());
+}
+
+#[test]
+fn an_unfiltered_empty_listing_offers_nothing_to_clear() {
+    let _guard = nj_base::testlock::serial();
+    let mut fixture = Fixture::new();
+    fixture.listing = fixture.listing.clone().with_fetch(SecFetch::Ready, 0);
+    let page = fixture.screen();
+    assert_eq!(page.readout, Readout::Empty);
+    let cx = fixture.cx(None);
+    assert!(page.place(&CLEAR_EMPTY, &cx, At::SpringTarget).is_none());
+    assert!(page.place(&CLEAR, &cx, At::SpringTarget).is_none());
+}
+
+#[test]
+fn a_long_filter_value_gives_way_so_the_clear_control_stays_on_the_screen() {
+    let _guard = nj_base::testlock::serial();
+    let (fixture, _stores, _session) = library_filtered_by(&"Documentary ".repeat(30));
+    let page = fixture.screen();
+    let cx = fixture.cx(None);
+    let clear = page.place(&CLEAR, &cx, At::SpringTarget).unwrap().rect;
+    assert!(clear.x + clear.w <= layout::GRID_RIGHT + 0.5, "{clear:?}");
+    assert!(page.toolbar_chip(FILTER, &cx).value.to_str().unwrap().ends_with('\u{2026}'));
+}

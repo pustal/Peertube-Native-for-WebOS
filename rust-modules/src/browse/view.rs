@@ -1,0 +1,834 @@
+//! Retained listing read contract for the owned Library screen. No borrowed global data:
+//! a frame can keep this publication across page arrivals, re-queries and account resets.
+//! Source rosters and section hubs are separate publications, not implied by this view.
+
+use std::ops::Range;
+
+use super::{Arc, Dims, FilterDim, FilterEntry, SecFetch, SecItems, ServerId, SortEntry};
+#[cfg(test)]
+use super::GenreEntry;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ListingId {
+    pub(crate) epoch: u32,
+    pub(crate) query: u32,
+    pub(crate) sid: ServerId,
+    pub(crate) section: i64,
+}
+
+#[derive(Clone)]
+pub(crate) struct ListingSnapshot {
+    data: Option<ListingData>,
+}
+
+#[derive(Clone)]
+struct ListingData {
+    id: ListingId,
+    library_type: super::LibraryType,
+    total: i64,
+    fetch: SecFetch,
+    items: SecItems,
+    sorts: Arc<Vec<SortEntry>>,
+    /// each value filter's menu values
+    values: Dims<Arc<Vec<FilterEntry>>>,
+    /// each value list's [`super::LetterRuns`]
+    runs: Dims<Arc<super::LetterRuns>>,
+    jump: Option<(char, usize)>,
+    sort_idx: usize,
+    sort_desc: bool,
+    /// each value filter's chosen values
+    chosen: super::filters::Picks,
+    match_all: bool,
+    /// Titles are dropped here, so the server's own positions are not this listing's.
+    thinned: bool,
+    /// The listing goes on past `total`, which is only what has been found so far.
+    more: bool,
+    unwatched: bool,
+    cursor: Option<Arc<super::Cursor>>,
+}
+
+impl ListingSnapshot {
+    pub(crate) fn empty() -> Self {
+        Self { data: None }
+    }
+    #[cfg(test)]
+    pub(crate) fn empty_for_test() -> Self {
+        Self::empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_jump(mut self, letter: char, at: usize) -> Self {
+        if let Some(data) = &mut self.data {
+            data.jump = Some((letter, at));
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_cursor(mut self, cursor: super::Cursor) -> Self {
+        if let Some(data) = &mut self.data {
+            data.cursor = Some(Arc::new(cursor));
+        }
+        self
+    }
+    #[cfg(test)]
+    pub(crate) fn with_fetch(mut self, fetch: SecFetch, total: i64) -> Self {
+        if let Some(data) = &mut self.data {
+            data.fetch = fetch;
+            data.total = total;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_section(mut self, epoch: u32, section: i64) -> Self {
+        if let Some(data) = &mut self.data {
+            data.id.epoch = epoch;
+            data.id.section = section;
+        }
+        self
+    }
+
+    /// A value filter's menu values.
+    #[cfg(test)]
+    pub(crate) fn with_values(mut self, dim: FilterDim, values: Vec<FilterEntry>) -> Self {
+        if let Some(data) = &mut self.data {
+            data.values[dim] = Arc::new(values);
+        }
+        self
+    }
+
+    /// A requery's publication: the same section under a new query generation.
+    #[cfg(test)]
+    pub(crate) fn with_query(mut self, query: u32) -> Self {
+        if let Some(data) = &mut self.data {
+            data.id.query = query;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_more(mut self, more: bool) -> Self {
+        if let Some(data) = &mut self.data {
+            data.more = more;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_unwatched(mut self, on: bool) -> Self {
+        if let Some(data) = &mut self.data {
+            data.unwatched = on;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_total(mut self, total: usize) -> Self {
+        if let Some(data) = &mut self.data {
+            data.total = total as i64;
+            data.items.resize(total);
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_library_type(mut self, library_type: super::LibraryType) -> Self {
+        if let Some(data) = &mut self.data {
+            data.library_type = library_type;
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_page(mut self, start: usize, items: Vec<crate::catalog_fetch::PmsMovie>) -> Self {
+        if let Some(data) = &mut self.data {
+            for (offset, item) in items.into_iter().enumerate() {
+                data.items.set(start + offset, item);
+            }
+        }
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn absent() -> Self {
+        Self { data: None }
+    }
+
+    pub(crate) fn view(&self) -> ListingView<'_> {
+        ListingView(self)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture(
+        sid: ServerId,
+        items: Vec<Option<crate::catalog_fetch::PmsMovie>>,
+    ) -> Self {
+        Self {
+            data: Some(ListingData {
+                id: ListingId {
+                    epoch: 1,
+                    query: 1,
+                    sid,
+                    section: 1,
+                },
+                library_type: super::LibraryType::default(),
+                total: items.len() as i64,
+                fetch: SecFetch::Ready,
+                items: SecItems::from_vec(items),
+                sorts: Arc::new(vec![SortEntry {
+                    desc_key: String::new(),
+                    key: "titleSort".into(),
+                    title: nj_platform::i18n::msg::browse_library_title().into(),
+                    default_desc: false,
+                }]),
+                values: Dims::default(),
+                runs: Dims::default(),
+                jump: None,
+                sort_idx: 0,
+                sort_desc: false,
+                chosen: Dims::default(),
+                match_all: false,
+                thinned: false,
+                more: false,
+                unwatched: false,
+                cursor: None,
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ListingView<'a>(&'a ListingSnapshot);
+
+impl<'a> ListingView<'a> {
+    pub(crate) fn retain(self) -> ListingSnapshot {
+        self.0.clone()
+    }
+
+    /// Immutable tier-three bookmark; a live entry's engine memory takes precedence.
+    pub(crate) fn cursor(self) -> Option<&'a super::Cursor> {
+        self.0.data.as_ref()?.cursor.as_deref()
+    }
+
+    /// Placement keys need rebuilding only when item membership or listing identity changes.
+    pub(crate) fn same_items(self, other: ListingView<'_>) -> bool {
+        match (&self.0.data, &other.0.data) {
+            (Some(a), Some(b)) => {
+                a.id == b.id && a.total == b.total && Arc::ptr_eq(&a.items.pages, &b.items.pages)
+            }
+            (None, None) => true,
+            _ => false,
+        }
+    }
+    /// Changed immutable page handles for the same listing identity and total. Comparing the
+    /// table is O(total / PAGE); visiting the returned ranges is O(changed page slots).
+    pub(crate) fn changed_page_ranges<'b>(
+        self,
+        other: ListingView<'b>,
+    ) -> Option<ChangedPageRanges<'a, 'b>> {
+        let (current, previous) = (self.0.data.as_ref()?, other.0.data.as_ref()?);
+        (current.id == previous.id && current.total == previous.total).then_some(
+            ChangedPageRanges {
+                current: &current.items,
+                previous: &previous.items,
+                page: 0,
+                total: current.total.max(0) as usize,
+            },
+        )
+    }
+    pub(crate) fn id(self) -> Option<ListingId> {
+        self.0.data.as_ref().map(|s| s.id)
+    }
+    /// -1 means the first page has not answered; zero is a known empty listing.
+    pub(crate) fn total(self) -> i64 {
+        self.0.data.as_ref().map_or(-1, |s| s.total)
+    }
+    /// Is the server's listing still being read past [`Self::total`]?
+    pub(crate) fn more(self) -> bool {
+        self.0.data.as_ref().is_some_and(|s| s.more)
+    }
+    pub(crate) fn fetch(self) -> SecFetch {
+        self.0.data.as_ref().map_or(SecFetch::Loading, |s| s.fetch)
+    }
+    /// Missing pages and out-of-range indices are None. The reference is bounded by the
+    /// retained snapshot, never a fictitious 'static lifetime ending at the next pump.
+    pub(crate) fn item(self, index: usize) -> Option<&'a crate::catalog_fetch::PmsMovie> {
+        self.0.data.as_ref()?.items.get(index)
+    }
+    pub(crate) fn sorts(self) -> &'a [SortEntry] {
+        self.0.data.as_ref().map_or(&[], |s| s.sorts.as_slice())
+    }
+    #[cfg(test)]
+    pub(crate) fn genres(self) -> &'a [GenreEntry] {
+        self.values(FilterDim::Genre)
+    }
+    /// A value filter's menu values, ordered by index letter.
+    pub(crate) fn values(self, dim: FilterDim) -> &'a [FilterEntry] {
+        self.0.data.as_ref().map_or(&[], |s| s.values[dim].as_slice())
+    }
+    /// [`Self::sorts`]' shared list itself: a landing replaces it, so a consumer that rebuilds on
+    /// change compares this `Arc` by identity instead of comparing every entry.
+    pub(crate) fn sorts_shared(self) -> Option<Arc<Vec<SortEntry>>> {
+        self.0.data.as_ref().map(|s| s.sorts.clone())
+    }
+    /// [`Self::values`]' shared list itself; see [`Self::sorts_shared`].
+    pub(crate) fn values_shared(self, dim: FilterDim) -> Option<Arc<Vec<FilterEntry>>> {
+        self.0.data.as_ref().map(|s| s.values[dim].clone())
+    }
+    /// Where each index letter starts in [`Self::values`].
+    pub(crate) fn value_runs(self, dim: FilterDim) -> &'a [(char, usize)] {
+        self.0.data.as_ref().map_or(&[], |s| s.runs[dim].as_slice())
+    }
+    /// Where the last pressed letter starts, once the server has said.
+    pub(crate) fn jump(self) -> Option<(char, usize)> {
+        self.0.data.as_ref()?.jump
+    }
+    pub(crate) fn sort_index(self) -> usize {
+        self.0.data.as_ref().map_or(0, |s| s.sort_idx)
+    }
+    pub(crate) fn sort_desc(self) -> bool {
+        self.0.data.as_ref().is_some_and(|s| s.sort_desc)
+    }
+    #[cfg(test)]
+    pub(crate) fn genre(self) -> Option<&'a GenreEntry> {
+        self.chosen(FilterDim::Genre)
+    }
+    /// A value filter's first chosen value AS APPLIED — `None` while a type the filters do not apply to is listed
+    /// ([`super::LibraryType::filters`]).
+    pub(crate) fn chosen(self, dim: FilterDim) -> Option<&'a FilterEntry> {
+        self.picks(dim).first().map(|entry| &**entry)
+    }
+    /// All of a value filter's chosen values AS APPLIED.
+    pub(crate) fn picks(self, dim: FilterDim) -> &'a [Arc<FilterEntry>] {
+        self.0.data.as_ref().filter(|data| data.library_type.filters())
+            .map_or(&[], |data| data.chosen[dim].as_slice())
+    }
+    /// Must a title carry every chosen value of a filter, or any one of them?
+    pub(crate) fn match_all(self) -> bool {
+        self.0.data.as_ref().is_some_and(|s| s.match_all)
+    }
+    /// The Unwatched filter AS APPLIED — `false` while collections are listed, even though the
+    /// section keeps the switch for when its own type is listed again.
+    pub(crate) fn unwatched(self) -> bool {
+        self.0.data.as_ref().is_some_and(|s| s.unwatched && s.library_type.filters())
+    }
+    pub(crate) fn library_type(self) -> super::LibraryType {
+        self.0.data.as_ref().map_or(super::LibraryType::default(), |s| s.library_type)
+    }
+    /// Title order only, and not for seasons or episodes: their `SortName`s start with numbers, so
+    /// every letter would mean the end of the list. Nor while titles are dropped here: the server's
+    /// place for a letter is a place in its own, longer listing.
+    pub(crate) fn rail_available(self) -> bool {
+        use super::LibraryType::{Episodes, Seasons};
+        self.id().is_some()
+            && !matches!(self.library_type(), Seasons | Episodes)
+            && !self.0.data.as_ref().is_some_and(|s| s.thinned)
+            && self
+                .sorts()
+                .get(self.sort_index())
+                .is_none_or(|s| s.key == "titleSort" && !self.sort_desc())
+    }
+}
+
+pub(crate) struct ChangedPageRanges<'a, 'b> {
+    current: &'a SecItems,
+    previous: &'b SecItems,
+    page: usize,
+    total: usize,
+}
+
+impl Iterator for ChangedPageRanges<'_, '_> {
+    type Item = Range<usize>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let pages = self.total.div_ceil(super::PAGE);
+        while self.page < pages {
+            let page = self.page;
+            self.page += 1;
+            let current = self.current.pages.get(page).and_then(Option::as_ref);
+            let previous = self.previous.pages.get(page).and_then(Option::as_ref);
+            let same = match (current, previous) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            };
+            if !same {
+                let start = page * super::PAGE;
+                return Some(start..(start + super::PAGE).min(self.total));
+            }
+        }
+        None
+    }
+}
+
+/// Main-thread capture, once per frame. O(1), including arbitrarily large loaded listings.
+impl super::BrowseState {
+    pub(crate) fn listing_snapshot(&self) -> ListingSnapshot {
+        let sec = self.cur();
+        let id = self.sections().get(sec).and_then(|section| {
+            Some(ListingId {
+                epoch: self.table_epoch(),
+                query: self.query_gen(),
+                sid: self.section_sid(sec)?,
+                section: section.key,
+            })
+        });
+        ListingSnapshot {
+            // No empty Arc allocations on Login or before discovery has produced a section.
+            data: id
+                .zip(self.states().get(sec))
+                .map(|(id, state)| ListingData {
+                    id,
+                    library_type: state.library_type,
+                    total: state.total,
+                    fetch: state.fetch,
+                    items: state.items.clone(),
+                    sorts: state.sorts.clone(),
+                    values: Dims(FilterDim::ALL.map(|dim| state.dims[dim].values.clone())),
+                    runs: Dims(FilterDim::ALL.map(|dim| state.dims[dim].runs.clone())),
+                    jump: self.jump.filter(|jump| jump.gen == self.query_gen())
+                        .and_then(|jump| Some((jump.letter, jump.at?))),
+                    sort_idx: state.sort_idx,
+                    sort_desc: state.sort_desc,
+                    chosen: Dims(FilterDim::ALL.map(|dim| state.dims[dim].chosen.clone())),
+                    match_all: state.match_all,
+                    thinned: state.plan.as_ref().is_some_and(|plan| !plan.keep.is_empty()),
+                    more: state.next.is_some(),
+                    unwatched: state.unwatched,
+                    cursor: state.cursor.clone(),
+                }),
+        }
+    }
+}
+
+/// The source/section table in registration order. Section indices are meaningful only
+/// inside `epoch`; stable identities always include the server and its own section key.
+#[derive(Clone)]
+pub(crate) struct SectionView {
+    pub(crate) sid: Option<ServerId>,
+    pub(crate) key: i64,
+    pub(crate) kind: super::SecKind,
+    pub(crate) row: super::SrcRow,
+}
+
+#[derive(Default)]
+struct DirectoryData {
+    sources: Vec<(ServerId, super::SrcGroup)>,
+    sections: Vec<SectionView>,
+    favorites: Vec<(ServerId, i64, bool)>,
+}
+
+/// Retained by the Bridge-owned `BrowseStore` and captured from its `BrowseState`, never a new
+/// process-global owner. Source prose is rebuilt only when the table, source facts or chosen
+/// section changes, not at every prepare/draw split.
+#[derive(Clone)]
+pub(crate) struct DirectorySnapshot {
+    preferred: [Option<usize>; 3],
+    kind_fetch: [SecFetch; 3],
+    stamp: Option<(u32, u32, usize, usize)>,
+    data: Arc<DirectoryData>,
+    source: Option<usize>,
+    source_fetch: SecFetch,
+    discovery: SecFetch,
+    sections_gen: u32,
+    tabs_gen: u32,
+}
+
+impl Default for DirectorySnapshot {
+    fn default() -> Self {
+        Self {
+            preferred: [None; 3],
+            kind_fetch: [SecFetch::Loading; 3],
+            stamp: None,
+            data: Arc::default(),
+            source: None,
+            source_fetch: SecFetch::Loading,
+            discovery: SecFetch::Loading,
+            sections_gen: 0,
+            tabs_gen: 0,
+        }
+    }
+}
+
+impl DirectorySnapshot {
+    pub(crate) fn capture_from(&mut self, state: &mut super::BrowseState) {
+        let stamp = (
+            state.table_epoch(),
+            state.source_list_gen(),
+            state.cur(),
+            state.sources().len(),
+        );
+        if self.stamp != Some(stamp) {
+            self.data = Arc::new(DirectoryData {
+                sources: state.sources().iter().map(|s| s.sid)
+                    .zip(state.source_groups()).collect(),
+                sections: state.sections().iter().zip(state.all_source_rows())
+                    .map(|(section, row)| SectionView {
+                        sid: state.sources().get(section.src).map(|source| source.sid),
+                        key: section.key, kind: section.kind, row,
+                    }).collect(),
+                favorites: state.favorite_sections(),
+            });
+            self.stamp = Some(stamp);
+        }
+        self.source = state.cur_source_idx();
+        self.source_fetch = state.cur_source_state();
+        self.discovery = state.discovery_state();
+        self.sections_gen = state.sections_gen();
+        self.tabs_gen = state.tabs_gen();
+        for (i, kind) in super::SecKind::ALL.into_iter().enumerate() {
+            self.preferred[i] = state.tab_of_kind(kind).and_then(|tab| state.tab_section(tab));
+            self.kind_fetch[i] = state.kind_state(kind);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture_source(
+        epoch: u32,
+        sid: ServerId,
+        source: super::SrcGroup,
+        fetch: SecFetch,
+    ) -> Self {
+        Self {
+            preferred: [None; 3],
+            kind_fetch: [fetch; 3],
+            stamp: Some((epoch, 0, 0, 1)),
+            data: Arc::new(DirectoryData {
+                sources: vec![(sid, source)],
+                sections: Vec::new(),
+                favorites: Vec::new(),
+            }),
+            source: Some(0),
+            source_fetch: fetch,
+            discovery: fetch,
+            sections_gen: 0,
+            tabs_gen: 0,
+        }
+    }
+
+    pub(crate) fn same_publication(&self, other: &Self) -> bool {
+        self.stamp == other.stamp
+            && self.source == other.source
+            && self.source_fetch == other.source_fetch
+            && self.discovery == other.discovery
+            && self.sections_gen == other.sections_gen
+            && self.tabs_gen == other.tabs_gen
+            && self.preferred == other.preferred
+            && self.kind_fetch == other.kind_fetch
+    }
+    /// The single builder behind both `fixture` and the selector matrix suite: a section table
+    /// AND the source table `library_label` reads a handle from. `fixture` used to hardcode
+    /// `sources: Vec::new()`, which made a source's handle/tier/state permanently unreachable
+    /// from a host fixture — the pill label's owner-handle branch and every tier/state cell of
+    /// `selector_matrix_tests.rs` need a real source table to vary, so this is that one source of
+    /// truth rather than a second parallel builder.
+    #[cfg(test)]
+    pub(crate) fn fixture_with_sources(
+        epoch: u32,
+        current: usize,
+        sources: Vec<(ServerId, super::SrcGroup)>,
+        sections: Vec<SectionView>,
+    ) -> Self {
+        let preferred = super::SecKind::ALL
+            .map(|kind| sections.iter().position(|s| s.kind == kind && s.row.pinned));
+        let favorites = sections.iter().filter_map(|section| {
+            section.sid.map(|sid| (sid, section.key, section.row.pinned))
+        }).collect();
+        let source_count = sources.len();
+        Self {
+            preferred,
+            kind_fetch: [SecFetch::Ready; 3],
+            stamp: Some((epoch, 0, current, source_count)),
+            data: Arc::new(DirectoryData {
+                sources,
+                sections,
+                favorites,
+            }),
+            source: None,
+            source_fetch: SecFetch::Ready,
+            discovery: SecFetch::Ready,
+            sections_gen: 0,
+            tabs_gen: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture(epoch: u32, current: usize, sections: Vec<SectionView>) -> Self {
+        Self::fixture_with_sources(epoch, current, Vec::new(), sections)
+    }
+
+    pub(crate) fn view(&self) -> DirectoryView<'_> {
+        DirectoryView(self)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct DirectoryView<'a>(&'a DirectorySnapshot);
+
+impl<'a> DirectoryView<'a> {
+    #[cfg(test)]
+    pub(crate) fn empty_for_test() -> DirectoryView<'static> {
+        static EMPTY: std::sync::OnceLock<DirectorySnapshot> = std::sync::OnceLock::new();
+        DirectoryView(EMPTY.get_or_init(DirectorySnapshot::default))
+    }
+
+    #[allow(dead_code)] // Wave 0 publication contract; consumer lanes take these accessors.
+    pub(crate) fn section_count(self) -> usize { self.sections().len() }
+    #[allow(dead_code)]
+    pub(crate) fn source_list_gen(self) -> u32 { self.0.stamp.map_or(0, |stamp| stamp.1) }
+    pub(crate) fn sections_gen(self) -> u32 { self.0.sections_gen }
+    #[allow(dead_code)]
+    pub(crate) fn tabs_gen(self) -> u32 { self.0.tabs_gen }
+    #[allow(dead_code)]
+    pub(crate) fn pinned_count(self) -> usize {
+        self.sections().iter().filter(|section| section.row.pinned).count()
+    }
+    #[allow(dead_code)]
+    pub(crate) fn favorite_sections(self) -> &'a [(ServerId, i64, bool)] {
+        &self.0.data.favorites
+    }
+    #[allow(dead_code)]
+    pub(crate) fn tab_kind(self, tab: usize) -> Option<super::SecKind> {
+        super::SecKind::ALL.into_iter()
+            .filter(|kind| self.preferred(*kind).is_some()).nth(tab)
+    }
+    #[allow(dead_code)] // Consumed by the UI lane's explicit Chrome refresh signature.
+    pub(crate) fn tab_title(self, tab: usize) -> Option<&'a str> {
+        let section = self.preferred(self.tab_kind(tab)?)?;
+        self.sections().get(section).map(|section| section.row.title.as_str())
+    }
+    #[allow(dead_code)]
+    pub(crate) fn tab_count(self) -> usize {
+        super::SecKind::ALL.into_iter()
+            .filter(|kind| self.preferred(*kind).is_some()).count()
+    }
+    #[allow(dead_code)]
+    pub(crate) fn tab_of_kind(self, kind: super::SecKind) -> Option<usize> {
+        super::SecKind::ALL.into_iter()
+            .filter(|candidate| self.preferred(*candidate).is_some())
+            .position(|candidate| candidate == kind)
+    }
+    #[allow(dead_code)]
+    pub(crate) fn library_titles(self, sid: ServerId) -> impl Iterator<Item = &'a str> {
+        self.sections().iter().filter(move |section| section.sid == Some(sid))
+            .map(|section| section.row.title.as_str())
+    }
+    pub(crate) fn preferred(self, kind: super::SecKind) -> Option<usize> {
+        self.0.preferred[kind.index()]
+    }
+    pub(crate) fn kind_fetch(self, kind: super::SecKind) -> SecFetch {
+        self.0.kind_fetch[kind.index()]
+    }
+    pub(crate) fn epoch(self) -> Option<u32> {
+        self.0.stamp.map(|s| s.0)
+    }
+    pub(crate) fn current(self) -> Option<usize> {
+        self.0
+            .stamp
+            .map(|s| s.2)
+            .filter(|&i| i < self.0.data.sections.len())
+    }
+    pub(crate) fn sources(self) -> &'a [(ServerId, super::SrcGroup)] {
+        &self.0.data.sources
+    }
+    pub(crate) fn sections(self) -> &'a [SectionView] {
+        &self.0.data.sections
+    }
+    pub(crate) fn source(self) -> Option<&'a (ServerId, super::SrcGroup)> {
+        self.sources().get(self.0.source?)
+    }
+    pub(crate) fn source_fetch(self) -> SecFetch {
+        self.0.source_fetch
+    }
+    pub(crate) fn discovery(self) -> SecFetch {
+        self.0.discovery
+    }
+    /// Press-time section, not necessarily the committed one during a page fade.
+    pub(crate) fn rows_for(self, section: usize) -> impl Iterator<Item = &'a super::SrcRow> {
+        let kind = self.sections().get(section).map(|s| s.kind);
+        self.sections()
+            .iter()
+            .filter(move |s| Some(s.kind) == kind && s.row.pinned)
+            .map(|s| &s.row)
+    }
+
+    /// Favourite libraries represented by the current type pill, with their table indices.
+    pub(crate) fn favorite_sections_for(
+        self,
+        section: usize,
+    ) -> impl Iterator<Item = (usize, &'a SectionView)> {
+        self.rows_for(section)
+            .filter_map(move |row| self.sections().get(row.section).map(|s| (row.section, s)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn listing_page_delta_names_only_the_replaced_immutable_page() {
+        let sid = ServerId::from_raw(0);
+        let movie = |i| crate::catalog_fetch::PmsMovie {
+            sid,
+            rk: format!("{i}"),
+            ..Default::default()
+        };
+        let first = ListingSnapshot::fixture(
+            sid,
+            (0..super::super::PAGE).map(|i| Some(movie(i))).collect(),)
+        .with_total(10_000);
+        let second = first.clone().with_page(
+            super::super::PAGE,
+            (super::super::PAGE..super::super::PAGE * 2)
+                .map(movie)
+                .collect(),
+        );
+        assert_eq!(
+            second
+                .view()
+                .changed_page_ranges(first.view())
+                .unwrap()
+                .collect::<Vec<_>>(),
+            vec![super::super::PAGE..super::super::PAGE * 2]
+        );
+        assert!(second
+            .view()
+            .changed_page_ranges(second.view())
+            .unwrap()
+            .next()
+            .is_none());
+    }
+
+    #[test]
+    fn directory_retains_identity_and_refreshes_prose_only_on_change() {
+        let _guard = nj_base::testlock::serial();
+        let mut state = super::super::BrowseState::default();
+        super::super::seed_two_source_table_for_owner_test(&mut state);
+        state.source_mut(0).unwrap().sid = ServerId::from_raw(0);
+        state.source_mut(1).unwrap().sid = ServerId::from_raw(1);
+        state.set_cur(0);
+        let mut directory = DirectorySnapshot::default();
+        directory.capture_from(&mut state);
+        let old = directory.clone();
+        directory.capture_from(&mut state);
+        assert!(Arc::ptr_eq(&old.data, &directory.data));
+        let view = old.view();
+        assert_eq!(view.sections()[0].key, view.sections()[2].key);
+        assert_ne!(view.sections()[0].sid, view.sections()[2].sid);
+        assert_eq!(view.sources().len(), 2);
+        assert_eq!(view.current(), Some(0));
+        assert_eq!(view.source().unwrap().0, view.sections()[0].sid.unwrap());
+        assert_eq!(view.source_fetch(), state.cur_source_state());
+        assert_eq!(view.discovery(), state.discovery_state());
+        assert_eq!(
+            view.rows_for(0).cloned().collect::<Vec<_>>(),
+            state.source_rows_for(0)
+        );
+        assert_eq!(
+            view.rows_for(1).cloned().collect::<Vec<_>>(),
+            state.source_rows_for(1)
+        );
+        assert_eq!(view.rows_for(999).count(), 0);
+        state.source_mut(0).unwrap().name = "Changed".into();
+        state.bump_source_facts_gen();
+        directory.capture_from(&mut state);
+        assert_eq!(directory.view().sources()[0].1.name, "Changed");
+        assert_ne!(old.view().sources()[0].1.name, "Changed");
+        state.set_cur(1);
+        directory.capture_from(&mut state);
+        assert_eq!(directory.view().current(), Some(1));
+        assert!(directory.view().sections()[1].row.current);
+        assert!(!directory.view().sections()[0].row.current);
+        state.reset();
+        directory.capture_from(&mut state);
+        assert_ne!(directory.view().epoch(), old.view().epoch());
+        assert!(directory.view().sections().is_empty());
+        assert!(directory.view().current().is_none());
+        assert_eq!(old.view().sections().len(), 4);
+    }
+
+    #[test]
+    fn query_and_menus_are_one_retained_publication() {
+        let _guard = nj_base::testlock::serial();
+        let mut owner = super::super::BrowseState::default();
+        super::super::seed_two_source_table_for_owner_test(&mut owner);
+        owner.set_cur(0);
+        let (sorts, genres) = {
+            let section = owner.state_mut(0).unwrap();
+            section.sorts = Arc::new(vec![SortEntry {
+                desc_key: String::new(),
+                key: "titleSort".into(),
+                title: nj_platform::i18n::msg::browse_library_title().into(),
+                default_desc: false,
+            }]);
+            section.dims[FilterDim::Genre].values = Arc::new(vec![GenreEntry {
+                id: "7".into(),
+                title: "Drama".into(),
+            }]);
+            section.total = 7;
+            (section.sorts.clone(), section.dims[FilterDim::Genre].values.clone())
+        };
+        let initial = owner.listing_snapshot();
+        assert!(Arc::ptr_eq(
+            &initial.data.as_ref().unwrap().sorts,
+            &sorts
+        ));
+        assert!(Arc::ptr_eq(
+            &initial.data.as_ref().unwrap().values[FilterDim::Genre],
+            &genres
+        ));
+        assert_eq!(initial.view().sort_index(), 0);
+        assert!(!initial.view().sort_desc());
+        assert_eq!(initial.view().sorts()[0].key, "titleSort");
+        assert_eq!(initial.view().genres()[0].id, "7");
+        assert!(initial.view().rail_available());
+        owner.set_pick_by_id(FilterDim::Genre, Some("7"));
+        owner.set_unwatched(true);
+        owner.set_sort_by_key("titleSort", true);
+        let filtered = owner.listing_snapshot();
+        assert!(filtered.view().unwatched());
+        assert!(filtered.view().sort_desc());
+        assert_eq!(filtered.view().genre().unwrap().id, "7");
+        assert!(!filtered.view().rail_available());
+        assert!(initial.view().genre().is_none());
+        assert!(!initial.view().unwatched());
+        assert!(initial.view().rail_available());
+        assert!(Arc::ptr_eq(
+            &initial.data.as_ref().unwrap().sorts,
+            &filtered.data.as_ref().unwrap().sorts
+        ));
+        owner.reset();
+        assert_eq!(filtered.view().genre().unwrap().title, "Drama");
+        assert!(!owner.listing_snapshot().view().rail_available());
+    }
+
+    #[test]
+    fn retained_listing_survives_edit_requery_and_reset() {
+        let _guard = nj_base::testlock::serial();
+        let mut state = super::super::BrowseState::default();
+        super::super::seed_two_source_table_for_owner_test(&mut state);
+        super::super::seed_items_for_owner_test(&mut state, 2);
+        let first = state.listing_snapshot();
+        let id = first.view().id().unwrap();
+        let before = first.view().item(0).unwrap().clone();
+        let retained = &first.data.as_ref().unwrap().items.pages;
+        assert!(std::sync::Arc::ptr_eq(
+            retained,
+            &state.cur_state().unwrap().items.pages
+        ));
+        state.set_watched_local(before.sid, &before.rk, false);
+        assert!(state.listing_snapshot().view().item(0).unwrap().unwatched);
+        assert_eq!(first.view().item(0).unwrap().unwatched, before.unwatched);
+        state.requery();
+        assert_ne!(state.listing_snapshot().view().id().unwrap().query, id.query);
+        assert_eq!(first.view().total(), 2);
+        assert_eq!(first.view().fetch(), SecFetch::Ready);
+        state.reset();
+        assert!(state.listing_snapshot().view().id().is_none());
+        assert_eq!(state.listing_snapshot().view().total(), -1);
+        assert_eq!(first.view().id(), Some(id));
+        assert_eq!(first.view().item(0).unwrap().rk, before.rk);
+    }
+}

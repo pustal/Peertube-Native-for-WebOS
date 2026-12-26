@@ -1,0 +1,3060 @@
+{
+  "settings.title": {
+    "value": "Settings",
+    "description": "Settings, account, onboarding or privacy UI: settings.title"
+  },
+  "settings.libraries.section": {
+    "value": "Libraries",
+    "description": "Settings, account, onboarding or privacy UI: settings.libraries.section"
+  },
+  "settings.libraries.title": {
+    "value": "Favorite libraries",
+    "description": "Settings, account, onboarding or privacy UI: settings.libraries.title"
+  },
+  "settings.libraries.detail": {
+    "value": "Which libraries this television shows.",
+    "description": "Settings, account, onboarding or privacy UI: settings.libraries.detail"
+  },
+  "settings.privacy.section": {
+    "value": "Privacy",
+    "description": "Settings, account, onboarding or privacy UI: settings.privacy.section"
+  },
+  "settings.privacy.title": {
+    "value": "Privacy & data",
+    "description": "Settings, account, onboarding or privacy UI: settings.privacy.title"
+  },
+  "settings.privacy.detail": {
+    "value": "Optional reports, privacy information and local data.",
+    "description": "Settings, account, onboarding or privacy UI: settings.privacy.detail"
+  },
+  "settings.legal.title": {
+    "value": "Legal notices",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.title"
+  },
+  "settings.legal.detail": {
+    "value": "Privacy, licences, source code, trademarks and contact.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.detail"
+  },
+  "settings.system.section": {
+    "value": "System",
+    "description": "Settings, account, onboarding or privacy UI: settings.system.section"
+  },
+  "settings.auto_sign_in.title": {
+    "value": "Automatically Sign In",
+    "description": "Settings, account, onboarding or privacy UI: settings.auto_sign_in.title"
+  },
+  "settings.auto_sign_in.detail": {
+    "value": "Skip the profile list when the app starts.",
+    "description": "Settings, account, onboarding or privacy UI: settings.auto_sign_in.detail"
+  },
+  "settings.cinema.title": {
+    "value": "Cinema Mode",
+    "description": "Cinema Mode switch in Settings: title"
+  },
+  "settings.cinema.detail": {
+    "value": "Play server intros and trailers before movies.",
+    "description": "Cinema Mode switch in Settings: detail"
+  },
+  "settings.clock.title": {
+    "value": "Show clock",
+    "description": "Settings root, System section: title of the on/off switch that shows the time of day at the top right"
+  },
+  "settings.clock.detail": {
+    "value": "The time at the top right of the screen.",
+    "description": "Settings root, System section: the line under the Show clock switch. While a film plays the clock is only on screen with the playback controls."
+  },
+  "settings.compression.title": {
+    "value": "Compress library data",
+    "description": "Library compression switch in Settings: title"
+  },
+  "settings.compression.detail": {
+    "value": "Smaller lists and details. Video and images unchanged.",
+    "description": "Library compression switch in Settings: detail"
+  },
+  "settings.trailers.title": {
+    "value": "Play trailers automatically",
+    "description": "Settings, account, onboarding or privacy UI: settings.trailers.title"
+  },
+  "settings.trailers.detail": {
+    "value": "After a moment on a title, play its trailer with sound.",
+    "description": "Settings, account, onboarding or privacy UI: settings.trailers.detail"
+  },
+  "settings.hold_acceleration.title": {
+    "value": "Hold acceleration",
+    "description": "Settings root, System section: title of the on/off switch that makes a held arrow key (in lists, poster grids, the seek bar) move faster the longer it is held"
+  },
+  "settings.hold_acceleration.detail": {
+    "value": "A held direction speeds up the longer you hold it.",
+    "description": "Settings root, System section: the line under the Hold acceleration switch, explaining it"
+  },
+  "settings.about.title": {
+    "value": "About Native Stash",
+    "description": "Settings, account, onboarding or privacy UI: settings.about.title"
+  },
+  "settings.about.section": {
+    "value": "About",
+    "description": "Settings, account, onboarding or privacy UI: settings.about.section"
+  },
+  "settings.about.detail": {
+    "value": "Version, copyright and project information.",
+    "description": "Settings, account, onboarding or privacy UI: settings.about.detail"
+  },
+  "settings.root.copy": {
+    "value": "Manage this television and your account preferences. Playback defaults and the app language apply to this television.",
+    "description": "Settings, account, onboarding or privacy UI: settings.root.copy"
+  },
+  "settings.libraries.count": {
+    "value": {
+      "one": "{count} favorite",
+      "other": "{count} favorites"
+    },
+    "description": "Settings, account, onboarding or privacy UI: settings.libraries.count",
+    "args": {
+      "count": "i64"
+    }
+  },
+  "settings.account.title": {
+    "value": "Account",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.title"
+  },
+  "settings.account.change_profile": {
+    "value": "Change profile",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.change_profile"
+  },
+  "settings.account.sign_in": {
+    "value": "Sign in",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.sign_in"
+  },
+  "settings.account.sign_out": {
+    "value": "Sign out",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.sign_out"
+  },
+  "settings.account.settings": {
+    "value": "Settings",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.settings"
+  },
+  "settings.account.diagnostics": {
+    "value": "Send diagnostics",
+    "description": "Settings, account, onboarding or privacy UI: settings.account.diagnostics"
+  },
+  "settings.profiles.title": {
+    "value": "Who's watching?",
+    "description": "Settings, account, onboarding or privacy UI: settings.profiles.title"
+  },
+  "settings.onboard.title": {
+    "value": "Which libraries do you want?",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.title"
+  },
+  "settings.onboard.start": {
+    "value": "Start watching",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.start"
+  },
+  "settings.done": {
+    "value": "Done",
+    "description": "Settings, account, onboarding or privacy UI: settings.done"
+  },
+  "settings.retry": {
+    "value": "Try again",
+    "description": "Settings, account, onboarding or privacy UI: settings.retry"
+  },
+  "settings.onboard.failed": {
+    "value": "Couldn't load libraries",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.failed"
+  },
+  "settings.onboard.failed_reason": {
+    "value": "Check the connection, then try again.",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.failed_reason"
+  },
+  "settings.onboard.copy": {
+    "value": "Choose the libraries this television shows. Your favorites fill Home's shelves and the Library's own tabs; Settings lists every one you have.",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.copy"
+  },
+  "settings.onboard.shared": {
+    "value": {
+      "one": "{names} has shared libraries with you. Pick your favorites — they are what Home and the Library show, and you can change them in Settings whenever you like.",
+      "other": "{names} have shared libraries with you. Pick your favorites — they are what Home and the Library show, and you can change them in Settings whenever you like."
+    },
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.shared",
+    "args": {
+      "count": "i64",
+      "names": "str"
+    }
+  },
+  "settings.onboard.names": {
+    "value": "{names} and {last}",
+    "description": "Settings, account, onboarding or privacy UI: settings.onboard.names",
+    "args": {
+      "last": "str",
+      "names": "str"
+    }
+  },
+  "settings.root_back.title": {
+    "value": "Back on Home",
+    "description": "Settings row and page title: what the remote's BACK button does on the app's Home screen."
+  },
+  "settings.root_back.detail": {
+    "value": "What BACK does when there is nowhere further to go.",
+    "description": "Detail under the row on the Settings root."
+  },
+  "settings.root_back.copy": {
+    "value": "Choose what the BACK button does on Home.",
+    "description": "Explanation under the title of the page."
+  },
+  "settings.root_back.home": {
+    "value": "Show LG Home",
+    "description": "Choice: BACK shows the television's own Home. The app keeps running."
+  },
+  "settings.root_back.home_detail": {
+    "value": "The app stays open in the background.",
+    "description": "Detail under the Show LG Home choice."
+  },
+  "settings.root_back.exit": {
+    "value": "Exit the app",
+    "description": "Choice: BACK closes the app."
+  },
+  "settings.root_back.exit_detail": {
+    "value": "The TV then shows its launcher. Use this with a custom launcher.",
+    "description": "Detail under the Exit the app choice."
+  },
+  "settings.root_back.app": {
+    "value": "Open another app",
+    "description": "Choice: BACK opens the installed app whose id the viewer types."
+  },
+  "settings.root_back.app_detail": {
+    "value": "Enter its app ID, such as com.example.launcher.",
+    "description": "Detail under the Open another app choice while no id has been entered."
+  },
+  "settings.root_back.invalid": {
+    "value": "That is not a valid app ID. Use only letters, numbers, dots, hyphens, plus signs and underscores.",
+    "description": "Shown under the title when the typed id cannot be an app id."
+  },
+  "settings.root_back.save_failed": {
+    "value": "Could not save this choice. Try again.",
+    "description": "Shown under the title when the choice could not be written."
+  },
+  "settings.language.title": {
+    "value": "Language",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.title"
+  },
+  "settings.language.detail": {
+    "value": "Choose the language used by Native Stash.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.detail"
+  },
+  "settings.language.system": {
+    "value": "System default",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.system"
+  },
+  "settings.language.copy": {
+    "value": "Choose the app language for everyone on this television. Changes apply after restarting Native Stash.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.copy"
+  },
+  "settings.language.pending": {
+    "value": "Restart Native Stash to apply this change.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.pending"
+  },
+  "settings.language.save_failed": {
+    "value": "Could not save the language. Try again.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.save_failed"
+  },
+  "settings.language.help": {
+    "value": "Help translate the app.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.help"
+  },
+  "settings.language.contribute": {
+    "value": "Contribute on GitHub",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.contribute"
+  },
+  "settings.language.contribute_copy": {
+    "value": "Scan the code with your phone to read the translation guide and contribute on GitHub.",
+    "description": "Settings, account, onboarding or privacy UI: settings.language.contribute_copy"
+  },
+  "settings.language.contribute_body": {
+    "value": "Translation guide",
+    "description": "Caption above the translation guide address; the canonical URL is drawn separately and must never be translated."
+  },
+  "settings.consent.crash.title": {
+    "value": "Share crash reports?",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.title"
+  },
+  "settings.consent.product.title": {
+    "value": "Share product analytics?",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.product.title"
+  },
+  "settings.consent.crash.body": {
+    "value": "If Native Stash crashes, or signing in fails, it can send technical details that help find and fix the problem. Reports may include the signal, code addresses, thread information and device compatibility details, or which sign-in step failed and how the connection answered, plus a random crash report identifier, created when you turn this on and deleted when you turn it off or delete all local data, so that repeated crashes under one crash report identifier are counted once rather than once each. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or the product analytics identifier.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.body"
+  },
+  "settings.consent.product.body": {
+    "value": "Native Stash can share which screens and features are used and broad sign-in and playback outcomes. Reports carry a random Analytics ID, created when you turn this on and deleted when you turn it off or delete all local data, and can include the app version, webOS version, television model and SoC, and whether a selected server is local, remote or relayed. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or exact viewing history.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.product.body"
+  },
+  "settings.consent.crash.row": {
+    "value": "Crash reports",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.row"
+  },
+  "settings.consent.crash.detail": {
+    "value": "Optional technical crash reports.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.detail"
+  },
+  "settings.consent.usage.row": {
+    "value": "Product analytics",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.usage.row"
+  },
+  "settings.consent.usage.detail": {
+    "value": "Optional feature and playback outcomes.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.usage.detail"
+  },
+  "settings.consent.crash.document": {
+    "value": "Crashes / Errors",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.document"
+  },
+  "settings.consent.usage.document": {
+    "value": "Analytics / Usage",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.usage.document"
+  },
+  "settings.consent.example": {
+    "value": "See an example report",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.example"
+  },
+  "settings.consent.policy": {
+    "value": "Privacy policy",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.policy"
+  },
+  "settings.consent.analytics_id": {
+    "value": "Analytics ID",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics_id"
+  },
+  "settings.consent.crash_id": {
+    "value": "Crash report ID",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash_id"
+  },
+  "settings.consent.delete": {
+    "value": "Delete all local data",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.delete"
+  },
+  "settings.consent.delete_scope": {
+    "value": "This signs out and removes Native Stash data stored on this television. It does not delete data already sent to your Stash server, Sentry or PostHog.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.delete_scope"
+  },
+  "settings.consent.settings_copy": {
+    "value": "Control optional reporting, review exactly what may be shared, and manage data stored by Native Stash on this television.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.settings_copy"
+  },
+  "settings.consent.reporting": {
+    "value": "Reporting",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.reporting"
+  },
+  "settings.consent.information": {
+    "value": "Information",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.information"
+  },
+  "settings.consent.on_tv": {
+    "value": "On this TV",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.on_tv"
+  },
+  "settings.consent.preview_crash": {
+    "value": "Field-by-field preview of the crash/error report.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_crash"
+  },
+  "settings.consent.preview_usage": {
+    "value": "Field-by-field preview of product analytics events.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_usage"
+  },
+  "settings.consent.preview_policy": {
+    "value": "The complete Native Stash privacy policy for this build.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_policy"
+  },
+  "settings.consent.preview_errors_id": {
+    "value": "Your crash report identifier and how to have reports deleted.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_errors_id"
+  },
+  "settings.consent.preview_analytics_id": {
+    "value": "The identifier on your analytics, and how to have it deleted.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_analytics_id"
+  },
+  "settings.consent.delete_detail": {
+    "value": "Sign out and remove Native Stash data from this TV.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.delete_detail"
+  },
+  "settings.consent.errors_subtitle": {
+    "value": "The random identifier attached to crash and error reports from this sign-in, and how to have those reports deleted.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.errors_subtitle"
+  },
+  "settings.consent.analytics_subtitle": {
+    "value": "The random identifier attached to product analytics from this sign-in, and how to have those events deleted.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics_subtitle"
+  },
+  "settings.consent.policy_subtitle": {
+    "value": "How Native Stash handles local data, your Stash server and optional reporting.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.policy_subtitle"
+  },
+  "settings.consent.crash_subtitle": {
+    "value": "What is actually sent: the exact fields a crash or error report can carry — only when error reporting is on.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.crash_subtitle"
+  },
+  "settings.consent.usage_subtitle": {
+    "value": "What is actually sent: the exact fields a product analytics event can carry — only when usage reporting is on.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.usage_subtitle"
+  },
+  "settings.consent.share_analytics": {
+    "value": "Share",
+    "description": "Short affirmative action for the consent question above; keep paired actions on one row."
+  },
+  "settings.consent.share_reports": {
+    "value": "Share",
+    "description": "Short affirmative action for the consent question above; keep paired actions on one row."
+  },
+  "settings.consent.do_not_share": {
+    "value": "Don’t share",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.do_not_share"
+  },
+  "settings.consent.delete_question": {
+    "value": "Delete all local data?",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.delete_question"
+  },
+  "settings.cancel": {
+    "value": "Cancel",
+    "description": "Settings, account, onboarding or privacy UI: settings.cancel"
+  },
+  "settings.delete": {
+    "value": "Delete",
+    "description": "Settings, account, onboarding or privacy UI: settings.delete"
+  },
+  "settings.legal.privacy.title": {
+    "value": "Privacy policy",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.title"
+  },
+  "settings.legal.opensource.title": {
+    "value": "Open-source licences",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.opensource.title"
+  },
+  "settings.legal.ffmpeg.title": {
+    "value": "FFmpeg & source offer",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.ffmpeg.title"
+  },
+  "settings.legal.source.title": {
+    "value": "Native Stash source code",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.source.title"
+  },
+  "settings.legal.trademarks.title": {
+    "value": "Trademarks & non-affiliation",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.trademarks.title"
+  },
+  "settings.legal.contact.title": {
+    "value": "Privacy & security contact",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.contact.title"
+  },
+  "settings.legal.privacy.subtitle": {
+    "value": "How Native Stash handles local data and optional reports.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.subtitle"
+  },
+  "settings.legal.opensource.subtitle": {
+    "value": "Components, copyright holders and licence texts.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.opensource.subtitle"
+  },
+  "settings.legal.ffmpeg.subtitle": {
+    "value": "LGPL notice, replaceability and corresponding source.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.ffmpeg.subtitle"
+  },
+  "settings.legal.source.subtitle": {
+    "value": "Project source, build scripts and release materials.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.source.subtitle"
+  },
+  "settings.legal.trademarks.subtitle": {
+    "value": "Independent-client status and trademark attribution.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.trademarks.subtitle"
+  },
+  "settings.legal.contact.subtitle": {
+    "value": "How to ask a privacy question or report a vulnerability.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.contact.subtitle"
+  },
+  "settings.legal.section": {
+    "value": "Legal",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.section"
+  },
+  "settings.legal.copy": {
+    "value": "Read the notices that apply to this build, its open-source components and its relationship with Stash, Native Jelly, PlxNative and LG.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.copy"
+  },
+  "settings.about.subtitle": {
+    "value": "A native Stash client built for LG webOS.",
+    "description": "Settings, account, onboarding or privacy UI: settings.about.subtitle"
+  },
+  "settings.legal.privacy.responsible": {
+    "value": "RESPONSIBLE FOR NATIVE STASH DATA",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.responsible"
+  },
+  "settings.legal.privacy.responsible_body": {
+    "value": "pustal, who makes Native Stash, is responsible only for the data Native Stash stores on this television. Native Stash has no account or online service of its own.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.responsible_body"
+  },
+  "settings.legal.privacy.servers": {
+    "value": "YOUR STASH SERVER",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.servers"
+  },
+  "settings.legal.privacy.servers_body": {
+    "value": "Native Stash is an independent client for Stash. Apart from the optional reports described below, it has no account or online service of its own: signing in, browsing and playing media, watch progress and every other server feature go directly to the Stash server whose address you enter, and are handled by that server and whoever operates it. Native Stash’s developer does not receive any of it.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.servers_body"
+  },
+  "settings.legal.privacy.local": {
+    "value": "ON THIS TELEVISION",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.local"
+  },
+  "settings.legal.privacy.local_body": {
+    "value": "Native Stash stores the address, name, identifier and version of the Stash server you signed in to, and for each person signed in on this television (up to twelve, listed on the Who's watching? screen) their user name, user identifier and profile picture tag there, the access token that server issued to this television and the device identifier it was issued under. It never stores your password. It also keeps downloaded artwork (posters, backdrops, cast images and the profile pictures of the people signed in, cached as bounded files for reuse across restarts), each person's Home library choices and recent searches, kept apart from everyone else's, your playback quality, Direct Play and app language preferences, and local technical logs: a small rotating event log and a bounded storage status snapshot. It also stores your answers to the two optional-reporting questions, the random Crash report ID if you turned crash reports on, the random Analytics ID if you turned product analytics on, any report waiting to be sent, and a marker recording how much of the crash log has already been read. It keeps no bookmark of its own for where you stopped watching: playback position is held by your Stash server. Delete all local data in Settings signs out and removes Native Stash data from this television.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.local_body"
+  },
+  "settings.legal.privacy.crashes": {
+    "value": "OPTIONAL CRASH REPORTS",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.crashes"
+  },
+  "settings.legal.privacy.crashes_body": {
+    "value": "Native Stash's own releases have no crash-report service, so they send no crash reports and Settings does not offer them. A build made with a reporting service would send technical crash details to Sentry in Germany: the signal, code addresses, thread information and device compatibility details. Each report would carry a random Crash report ID created on this television when you turned crash reports on, not derived from your account, your television or anything about you, and never sent with product analytics. Settings shows it as your Crash report ID while crash reports are on.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.crashes_body"
+  },
+  "settings.legal.privacy.analytics": {
+    "value": "OPTIONAL PRODUCT ANALYTICS",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.analytics"
+  },
+  "settings.legal.privacy.analytics_body": {
+    "value": "Native Stash's own releases have no analytics service either, so they send no usage data and Settings does not offer it. A build made with one would send screen and feature events and broad sign-in and playback outcomes to PostHog in Germany, with a random Analytics ID created when you turned product analytics on. Settings shows that identifier as your Analytics ID while product analytics is on.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.analytics_body"
+  },
+  "settings.legal.privacy.excluded": {
+    "value": "NEVER INCLUDED",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.excluded"
+  },
+  "settings.legal.privacy.excluded_body": {
+    "value": "Titles, account names, searches, server names or addresses, tokens, subtitle text and exact viewing history are not included in either optional report type. Both choices are independent and can be changed at any time in Settings.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.excluded_body"
+  },
+  "settings.legal.privacy.retention": {
+    "value": "RETENTION",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.retention"
+  },
+  "settings.legal.privacy.retention_body": {
+    "value": "Different things here have different lifetimes, so this is stated for each. Signing out removes that one person's Stash sign-in from this television (their user name and identifier there, and the access token) and asks the server to revoke the token; everyone else signed in stays. When the last person signs out, the address, name and identifier of the server signed in to last are kept, with no user or token, so the sign-in screen can offer it under Recent; signing in to another server replaces it. Each person's library choices, searches and subtitle adjustments are kept apart from everyone else's. Signing out does not currently remove anything else Native Stash keeps, including that server, the signed-out person's library choices and searches, your answers to the two optional-reporting questions and the Crash report ID and Analytics ID if they exist: turn a category off, or use Delete all local data, to remove those. A report waiting to be sent is deleted once it is sent, and a queued report of a category you switch off is deleted at that moment; one report that the sender had already picked up at that moment may still be sent, and no further report is picked up after it. The event log rotates continuously and the storage snapshot is replaced when its bounded status changes. Delete all local data removes all of it. A report that has already been sent is held by the service that received it, under that service’s own retention schedule; ask through the contact below what those periods currently are. The app language preference belongs to this television and is kept when you sign out; Delete all local data resets it.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.retention_body"
+  },
+  "settings.legal.privacy.choices": {
+    "value": "YOUR CHOICES AND HOW TO ASK",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.choices"
+  },
+  "settings.legal.privacy.choices_body": {
+    "value": "Both optional reports are off until you turn them on, and either can be turned off again at any time in Settings. A one-off sign-in problem report is sent only when you press Send report. Delete all local data removes what Native Stash stored on this television; it does not reach anything already sent. To ask what crash reports or product analytics hold for your installation, or to have them deleted, ask through the contact below and quote your Crash report ID or Analytics ID from Settings, or the Report ID shown after a one-off report. Each identifier is the only handle its reports carry. Turning a category off deletes its identifier from this television, and so does Delete all local data; reports already sent keep the old one, so copy it down first if you intend to ask for their deletion.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.choices_body"
+  },
+  "settings.legal.privacy.processing": {
+    "value": "WHERE DATA IS PROCESSED",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.processing"
+  },
+  "settings.legal.privacy.processing_body": {
+    "value": "Optional crash reports are processed by Sentry in Germany and optional product analytics by PostHog in Germany. A Stash server you connect to may be located anywhere and is operated by whoever runs it, not by Native Stash’s developer.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.processing_body"
+  },
+  "settings.legal.privacy.uninstall": {
+    "value": "UNINSTALLING",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.uninstall"
+  },
+  "settings.legal.privacy.uninstall_body": {
+    "value": "Removing Native Stash removes the application, but webOS gives an application no way to run code as it is removed, so anything kept outside the application’s own directory can survive. Your sign-in is deliberately kept there so that reinstalling does not sign you out. Your optional-reporting answers and their Crash report ID and Analytics ID are kept with that sign-in, so that a decision you have already made is not put to you again after a reinstall. Your app language preference is also kept there. Use Delete all local data BEFORE uninstalling if you want nothing of Native Stash left on this television.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.uninstall_body"
+  },
+  "settings.legal.privacy.contact": {
+    "value": "CONTACT",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.contact"
+  },
+  "settings.legal.privacy.contact_body": {
+    "value": "Privacy questions: github.com/pustal/native-stash-webos/issues",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.contact_body"
+  },
+  "settings.legal.ffmpeg.body": {
+    "value": "This software uses libraries from the FFmpeg project under the LGPLv2.1. FFmpeg is copyright (c) the FFmpeg developers; Native Stash does not own FFmpeg.\n\nThe FFmpeg libraries are unmodified and loaded dynamically, and may be replaced with an interface-compatible build. The complete corresponding FFmpeg 9.0 source, exact configure line and build script are published with every Native Stash release.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.ffmpeg.body"
+  },
+  "settings.legal.trademarks.body": {
+    "value": "Stash and the Stash logo belong to the Stash project. They are used here only to say which server software Native Stash works with.\n\nLG and webOS are trademarks of LG Electronics Inc.\n\nNative Stash is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. The Native Jelly and PlxNative names, logos and artwork are not used as Native Stash's identity.\n\nNative Stash is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with the Stash project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.trademarks.body"
+  },
+  "settings.legal.contact.body": {
+    "value": "Privacy questions can be asked through github.com/pustal/native-stash-webos/issues. Issues there are public, so do not post anything you would not want others to read.\n\nSecurity vulnerabilities may be reported privately through GitHub Security Advisories for pustal/native-stash-webos. Please do not include access tokens, server addresses or personal media information in a report.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.contact.body"
+  },
+  "settings.legal.opensource.body": {
+    "value": "Native Stash is open-source software licensed under GPL-3.0-or-later. Copyright (c) 2026 pustal. Based on Native Jelly, copyright (c) 2026 sostk, and on PlxNative, copyright (c) 2026 Gleb Linnik and contributors. You may modify and redistribute it under these terms. There is no warranty, to the extent permitted by law.\n\nThird-party components retain their own licences. The package includes THIRD-PARTY-NOTICES.md and licence texts for the Rust runtime and crates, FFmpeg, Sentry Native, libunwind, NanoSVG, fonts and icons. Platform libraries have separate terms.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.opensource.body"
+  },
+  "settings.legal.source.body": {
+    "value": "Source for build {build}:\n\nhttps://github.com/pustal/native-stash-webos/tree/{build}\n\nNative Stash is based on Native Jelly, whose source is at https://github.com/sostk/native-jelly, and on PlxNative, whose source is at https://github.com/GLinnik21/plx-native.\n\nA published binary is accompanied by its version-specific complete source bundle and build instructions; a moving branch is not the corresponding-source record. See LICENSING.md in the package.",
+    "description": "Settings, account, onboarding or privacy UI: settings.legal.source.body",
+    "args": {
+      "build": "str"
+    }
+  },
+  "settings.about.body": {
+    "value": "Version {version}\nBuild {build}\n\nDeveloped by pustal\n© 2026 pustal\n\nBased on Native Jelly by sostk\nNative Jelly © 2026 sostk\n\nBased on PlxNative by Gleb Linnik\nPlxNative © 2026 Gleb Linnik\n\nOpen source under GPL-3.0-or-later\ngithub.com/pustal/native-stash-webos\n\nNative Stash is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with the Stash project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
+    "description": "Settings, account, onboarding or privacy UI: settings.about.body",
+    "args": {
+      "build": "str",
+      "version": "str"
+    }
+  },
+  "settings.consent.preview.crash_intro": {
+    "value": "Crashes / Errors — what is actually sent to Sentry in Germany, and only when error reporting is on. Random and build-specific values are placeholders; fixed classes below are representative values from the closed domains in the Privacy notice. Nothing else is sent. The crash report identifier is random, is created only when crash reports are enabled, and is shown here as a placeholder.\n\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.crash_intro"
+  },
+  "settings.consent.preview.usage_intro": {
+    "value": "Analytics / Usage — what is actually sent to PostHog in Germany, and only when usage reporting is on, with a random Analytics ID. Random and build-specific values are placeholders; fixed classes below are representative values from the closed domains in the Privacy notice. Nothing else is sent. The usage identifier is random and is created only when product analytics is enabled.\n\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.usage_intro"
+  },
+  "settings.consent.preview.native": {
+    "value": "Native crash report (only when error reporting is on):\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.native"
+  },
+  "settings.consent.preview.fallback": {
+    "value": " (only if native capture is unavailable):\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.fallback"
+  },
+  "settings.consent.preview.handled": {
+    "value": "\n\nHandled playback error (only when error reporting is on):\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.handled"
+  },
+  "settings.consent.analytics.absent": {
+    "value": "NO ANALYTICS ID\n\nProduct analytics is off, so this installation has no analytics identifier and is sending no analytics events.\n\nAn identifier is created only when you turn product analytics on, and deleting it is what turning it off does. If you had analytics on before and want events from that period deleted, ask through {contact} — but note that the identifier they carry was destroyed when analytics was turned off, so it can no longer be looked up from this television.\n\nCrash reports do not use this identifier. They carry a separate Crash report ID, shown on its own row while crash reports are on.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics.absent",
+    "args": {
+      "contact": "str"
+    }
+  },
+  "settings.consent.analytics.present": {
+    "value": "YOUR ANALYTICS ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned product analytics on. It is attached to analytics events so they can be counted as coming from one Analytics ID: one uninterrupted opt-in on one television. It is not derived from your account, your television or anything about you, and it is never sent with crash reports, which carry a separate Crash report ID of their own.\n\nHOW TO HAVE THESE EVENTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these events carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning product analytics off deletes this identifier, and turning analytics on again creates a different one. Delete all local data removes it as well. Signing out of Stash does not, so turn analytics off first if you want it gone when you sign out. Events already sent keep the old identifier, which is why it is worth copying down before you turn analytics off if you intend to ask for their deletion.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics.present",
+    "args": {
+      "contact": "str",
+      "id": "str"
+    }
+  },
+  "settings.consent.errors.absent": {
+    "value": "NO CRASH REPORT ID\n\nCrash reports are off, so this installation has no crash report identifier and is sending no crash or error reports.\n\nAn identifier is created only when you turn crash reports on, and deleting it is what turning them off does. If you had crash reports on before and want reports from that period deleted, ask through {contact} — but note that the identifier they carry was destroyed when crash reports were turned off, so it can no longer be looked up from this television.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.errors.absent",
+    "args": {
+      "contact": "str"
+    }
+  },
+  "settings.consent.errors.present": {
+    "value": "YOUR CRASH REPORT ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned crash reports on. It is attached to every crash and error report so that repeated crashes under one Crash report ID are counted once, which is what tells a problem that hit many people apart from one television that hit it many times. It is not derived from your account, your television or anything about you, and it is never sent with product analytics, which has a separate Analytics ID of its own.\n\nHOW TO HAVE THESE REPORTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these reports carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning crash reports off deletes this identifier, and turning them on again creates a different one. Delete all local data removes it as well. Signing out of Stash does not, so turn crash reports off first if you want it gone when you sign out. Reports already sent keep the old identifier, which is why it is worth copying down before you turn crash reports off if you intend to ask for their deletion.",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.errors.present",
+    "args": {
+      "contact": "str",
+      "id": "str"
+    }
+  },
+  "settings.consent.preview.usage_heading": {
+    "value": "Usage events (only when usage reporting is on):\n",
+    "description": "Settings, account, onboarding or privacy UI: settings.consent.preview.usage"
+  },
+  "settings.back": {
+    "value": "Back",
+    "description": "Settings, consent or sign-in UI: settings.back"
+  },
+  "settings.playback.section": {
+    "value": "Playback",
+    "description": "Settings, consent or sign-in UI: settings.playback.section"
+  },
+  "settings.playback.title": {
+    "value": "Video & playback",
+    "description": "Settings, consent or sign-in UI: settings.playback.title"
+  },
+  "settings.playback.detail": {
+    "value": "Default quality and Direct Play.",
+    "description": "Settings, consent or sign-in UI: settings.playback.detail"
+  },
+  "settings.audio.title": {
+    "value": "Audio & subtitle languages",
+    "description": "Settings, consent or sign-in UI: settings.audio.title"
+  },
+  "settings.audio.detail": {
+    "value": "Language preferences for your account.",
+    "description": "Settings, consent or sign-in UI: settings.audio.detail"
+  },
+  "settings.playback.quality": {
+    "value": "Default quality",
+    "description": "Settings, consent or sign-in UI: settings.playback.quality"
+  },
+  "settings.playback.direct_play": {
+    "value": "Direct Play",
+    "description": "Settings, consent or sign-in UI: settings.playback.direct_play"
+  },
+  "settings.playback.subtitle_size": {
+    "value": "Subtitle size",
+    "description": "Settings, consent or sign-in UI: the client-rendered subtitle caption's text size."
+  },
+  "settings.playback.subtitle_size.small": {
+    "value": "Small",
+    "description": "Subtitle size picker option: the smallest client-rendered caption size. Also names the player logo's size, as in \"Logo · Large\"."
+  },
+  "settings.playback.subtitle_size.medium": {
+    "value": "Medium",
+    "description": "Subtitle size picker option: the default client-rendered caption size. Also names the player logo's size, as in \"Logo · Large\"."
+  },
+  "settings.playback.subtitle_size.large": {
+    "value": "Large",
+    "description": "Subtitle size picker option: a larger client-rendered caption size. Also names the player logo's size, as in \"Logo · Large\"."
+  },
+  "settings.playback.subtitle_size.extra_large": {
+    "value": "Extra Large",
+    "description": "Subtitle size picker option: the largest client-rendered caption size. Also names the player logo's size, as in \"Logo · Large\"."
+  },
+  "settings.playback.player_title": {
+    "value": "Title during playback",
+    "description": "Playback setting: how the playing title is shown on the player controls."
+  },
+  "settings.playback.player_title.copy": {
+    "value": "Show the film's or show's logo at the top left instead of its title. Titles without a logo stay as text.",
+    "description": "Explanation under the title of the Title during playback picker."
+  },
+  "settings.playback.player_title.text": {
+    "value": "Text",
+    "description": "Picker option: the title is written as text (the default)."
+  },
+  "settings.playback.player_title.logo": {
+    "value": "Logo",
+    "description": "Picker option: the artwork logo is shown instead of the text title."
+  },
+  "settings.playback.subtitle_position": {
+    "value": "Subtitle position",
+    "description": "Settings, consent or sign-in UI: how high above the bottom edge the client-rendered subtitle caption sits."
+  },
+  "settings.playback.subtitle_font": {
+    "value": "Subtitle font",
+    "description": "Settings, consent or sign-in UI: which font text subtitles are drawn in."
+  },
+  "settings.playback.subtitle_font.copy": {
+    "value": "The font for text subtitles, from your server's fallback fonts. Picture and styled subtitles keep their own.",
+    "description": "Explanation under the title of the Subtitle font picker. The fonts are files the server administrator offers as Stash fallback fonts; PGS/VobSub picture subtitles and ASS/SSA styled subtitles are not affected."
+  },
+  "settings.playback.subtitle_font.default": {
+    "value": "Default (Inter)",
+    "description": "Subtitle font picker option: the font built into the app. Inter is a font name."
+  },
+  "settings.playback.subtitle_position.lowest": {
+    "value": "Lowest",
+    "description": "Subtitle position picker option: the caption sits at the very bottom, in the black bar under a widescreen film."
+  },
+  "settings.playback.subtitle_position.low": {
+    "value": "Low",
+    "description": "Subtitle position picker option: the caption sits near the bottom edge (the default)."
+  },
+  "settings.playback.subtitle_position.middle": {
+    "value": "Middle",
+    "description": "Subtitle position picker option: the caption sits further up the picture."
+  },
+  "settings.playback.subtitle_position.high": {
+    "value": "High",
+    "description": "Subtitle position picker option: the caption sits near the top of the safe area."
+  },
+  "settings.playback.next_episode": {
+    "value": "Next episode",
+    "description": "Settings, consent or sign-in UI: what the player does at an episode's credits when another episode is queued."
+  },
+  "settings.playback.next_episode.countdown": {
+    "value": "Up Next countdown",
+    "description": "Next episode picker option (the default): the Up Next card appears over the credits and counts down to the next episode."
+  },
+  "settings.playback.next_episode.after_credits": {
+    "value": "After credits",
+    "description": "Next episode picker option: nothing is shown during the credits; the next episode starts when this one ends."
+  },
+  "settings.playback.next_episode.off": {
+    "value": "Off",
+    "description": "Next episode picker option: nothing is shown during the credits and the next episode does not start by itself."
+  },
+  "settings.playback.still_watching": {
+    "value": "Still watching prompt",
+    "description": "Playback settings row and picker title: when the player asks \"Are you still watching?\" before the next episode starts by itself."
+  },
+  "settings.playback.still_watching.after": {
+    "value": {
+      "one": "{count} episode or {minutes} minutes",
+      "other": "{count} episodes or {minutes} minutes"
+    },
+    "description": "Still watching prompt picker option and row read-out: ask after this many episodes (2, 3, 5 or 8) or this many minutes (60, 90, 150 or 240) without any input, whichever comes first. The Off option is settings.playback.next_episode.off.",
+    "args": {
+      "count": "i64",
+      "minutes": "i64"
+    }
+  },
+  "settings.playback.skip_interval": {
+    "value": "Skip interval",
+    "description": "Settings, consent or sign-in UI: how far one Left or Right press jumps while watching."
+  },
+  "settings.playback.skip_interval.seconds": {
+    "value": {
+      "one": "{count} second",
+      "other": "{count} seconds"
+    },
+    "description": "Skip interval picker option and row read-out: the length of one jump, in seconds (5, 10, 15, 30 or 60).",
+    "args": {
+      "count": "i64"
+    }
+  },
+  "settings.audio.language": {
+    "value": "Preferred audio language",
+    "description": "Settings, consent or sign-in UI: settings.audio.language"
+  },
+  "settings.audio.subtitles": {
+    "value": "Subtitles",
+    "description": "Settings, consent or sign-in UI: settings.audio.subtitles"
+  },
+  "settings.audio.subtitle_language": {
+    "value": "Subtitle language",
+    "description": "Settings, consent or sign-in UI: settings.audio.subtitle_language"
+  },
+  "settings.audio.default_track": {
+    "value": "Default audio track",
+    "description": "Settings, Audio & subtitle languages: row title for Stash's PlayDefaultAudioTrack (play the track the file marks as default even when it is not in the preferred audio language)"
+  },
+  "settings.playback.force_body": {
+    "value": "Bypasses playback compatibility checks and always uses original quality. Playback may have no sound, display incorrectly, freeze, or crash the app. Native Stash will not automatically switch to compatible playback and may not recover gracefully.\n\nEnable this only if you understand these risks and know how to restart the app and return Direct Play to Auto.",
+    "description": "Settings, consent or sign-in UI: settings.playback.force_body"
+  },
+  "settings.playback.force_note": {
+    "value": "Advanced override. Playback may fail or crash; automatic fallback is off. Return to Auto if problems occur.",
+    "description": "Settings, consent or sign-in UI: settings.playback.force_note"
+  },
+  "settings.audio.account_note": {
+    "value": "Saved to your Stash user on the server, so your other Stash apps use them too. Changes apply from the next playback.",
+    "description": "Settings, consent or sign-in UI: settings.audio.account_note"
+  },
+  "settings.playback.copy": {
+    "value": "Playback defaults for this television. Changes here apply to the next playback.",
+    "description": "Explanation under the title of the Video & playback page itself. Each picker opened from it has its own explanation (settings.playback.<field>.copy), so this one is about the page as a whole, not about any single setting."
+  },
+  "settings.playback.quality.copy": {
+    "value": "The highest quality a video plays at. Larger files are converted by your Stash server to fit. Also available in the player's More menu.",
+    "description": "Explanation under the title of the Default quality picker (Settings, Video & playback). Describes the ceiling and says the same control is in the player's More menu (the More menu drops its Quality section only under Forced Direct Play, where this text is replaced by the Force note)."
+  },
+  "settings.playback.direct_play.copy": {
+    "value": "Auto plays the original file when this television can; otherwise your Stash server converts it. Disabled always converts. Force skips every check: for troubleshooting only.",
+    "description": "Explanation under the title of the Direct Play picker. Names its three modes in order: Auto, Disabled and Force (the picker's third option, 'Force Direct Play (advanced)'). While Force is on the Force note replaces it."
+  },
+  "settings.playback.subtitle_size.copy": {
+    "value": "How large subtitle text is. Picture and styled subtitles keep their own size. Also under Style in the player's Subtitles menu.",
+    "description": "Explanation under the title of the Subtitle size picker. Picture subtitles (PGS, VobSub) and styled (ASS/SSA) subtitles carry their own geometry, so the setting does not reach them; the same control is the Size row under Style on the Subtitles tab of the player's track menu."
+  },
+  "settings.playback.subtitle_position.copy": {
+    "value": "How high subtitles sit on the picture. Picture and styled subtitles keep their own position. Also under Style in the player's Subtitles menu.",
+    "description": "Explanation under the title of the Subtitle position picker. Picture subtitles (PGS, VobSub) and styled (ASS/SSA) subtitles carry their own geometry, so the setting does not reach them; the same control is the Position row under Style on the Subtitles tab of the player's track menu."
+  },
+  "settings.playback.next_episode.copy": {
+    "value": "Up Next countdown shows a Next episode button when the credits start. After credits lets them play, then starts the next episode. Off closes the player instead.",
+    "description": "Explanation under the title of the Next episode picker. It names the three options by their picker labels (Up Next countdown, After credits, Off); keep those words identical to settings.playback.next_episode.countdown, .after_credits and .off. Only credits that run to the end of the item trigger the button."
+  },
+  "settings.playback.still_watching.copy": {
+    "value": "Asks whether you are still watching before the next episode starts, when no button was pressed for this long. No effect when Next episode is Off.",
+    "description": "Explanation under the title of the Still watching prompt picker. It names the Next episode setting and its Off option; keep those words identical to settings.playback.next_episode and settings.playback.next_episode.off."
+  },
+  "settings.playback.skip_interval.copy": {
+    "value": "How far one press of Left or Right jumps in the player.",
+    "description": "Explanation under the title of the Skip interval picker. One value for both directions; it also sets the hop in the trailer transport."
+  },
+  "settings.playback.enable_force": {
+    "value": "Enable Force",
+    "description": "Settings, consent or sign-in UI: settings.playback.enable_force"
+  },
+  "settings.playback.force_question": {
+    "value": "Force Direct Play?",
+    "description": "Settings, consent or sign-in UI: settings.playback.force_question"
+  },
+  "settings.audio.saving": {
+    "value": "Saving to your account…",
+    "description": "Settings, consent or sign-in UI: settings.audio.saving"
+  },
+  "settings.audio.loading": {
+    "value": "Loading your account preferences…",
+    "description": "Settings, consent or sign-in UI: settings.audio.loading"
+  },
+  "settings.playback.saving": {
+    "value": "Saving playback preference…",
+    "description": "Settings, consent or sign-in UI: settings.playback.saving"
+  },
+  "settings.audio.manual": {
+    "value": "Off (manual selection)",
+    "description": "Settings, consent or sign-in UI: settings.audio.manual"
+  },
+  "settings.audio.foreign": {
+    "value": "When audio isn't in the subtitle language",
+    "description": "Subtitles picker option: show subtitles when the audio that plays is not in the Subtitle language"
+  },
+  "settings.audio.foreign.short": {
+    "value": "When audio isn't in the subtitle language",
+    "description": "Settings, consent or sign-in UI: the trailing value beside the 'Subtitles' row for the 'when audio isn't in the subtitle language' mode (not the picker, which uses the long settings.audio.foreign string). It must still name the subtitle language; the long form fits in English."
+  },
+  "settings.audio.always": {
+    "value": "Always",
+    "description": "Settings, consent or sign-in UI: settings.audio.always"
+  },
+  "settings.audio.mode_default": {
+    "value": "As the file marks them",
+    "description": "Subtitles picker option (Stash SubtitleMode Default): load subtitles the file flags as default or forced"
+  },
+  "settings.audio.mode_default.short": {
+    "value": "As the file marks them",
+    "description": "Settings, Audio & subtitle languages: SHORT trailing value beside the 'Subtitles' row for the 'As the file marks them' option"
+  },
+  "settings.audio.default_track.on": {
+    "value": "Play the file's default track",
+    "description": "Default audio track picker option: the track the file marks as default plays, whatever its language"
+  },
+  "settings.audio.default_track.on.short": {
+    "value": "File's default",
+    "description": "Settings, Audio & subtitle languages: SHORT trailing value beside the 'Default audio track' row when it is on"
+  },
+  "settings.audio.default_track.off": {
+    "value": "Prefer my audio language",
+    "description": "Default audio track picker option: the preferred audio language wins over the file's default track"
+  },
+  "settings.audio.default_track.off.short": {
+    "value": "My language",
+    "description": "Settings, Audio & subtitle languages: SHORT trailing value beside the 'Default audio track' row when it is off"
+  },
+  "settings.audio.only_forced": {
+    "value": "Only forced subtitles",
+    "description": "Settings, consent or sign-in UI: settings.audio.only_forced"
+  },
+  "settings.audio.only_forced.short": {
+    "value": "Forced only",
+    "description": "Settings, consent or sign-in UI: a SHORT trailing value shown beside the 'Forced Subtitles' row label (not the picker, which still uses the long settings.audio.only_forced string). Keep it a few words in the same grammatical form as its sibling Forced Subtitles values."
+  },
+  "settings.audio.no_preference": {
+    "value": "No preference",
+    "description": "Settings, consent or sign-in UI: settings.audio.no_preference"
+  },
+  "settings.audio.not_set": {
+    "value": "Not set",
+    "description": "Settings, consent or sign-in UI: settings.audio.not_set"
+  },
+  "settings.playback.overridden": {
+    "value": "Forced Direct Play: original quality.",
+    "description": "Sub-line under the Default Quality row while Force Direct Play is on. One line, no wrap (about 580px at most in Belarusian): keep it short and say the same thing in every language."
+  },
+  "settings.audio.retry": {
+    "value": "Retry",
+    "description": "Settings, consent or sign-in UI: settings.audio.retry"
+  },
+  "settings.audio.retry_detail": {
+    "value": "Try the account request again.",
+    "description": "Settings, consent or sign-in UI: settings.audio.retry_detail"
+  },
+  "settings.audio.sign_in_again": {
+    "value": "Sign in again to edit your account preferences.",
+    "description": "Settings, consent or sign-in UI: settings.audio.sign_in_again"
+  },
+  "settings.playback.save_failed": {
+    "value": "Could not save or load this preference. Please try again.",
+    "description": "Settings, consent or sign-in UI: settings.playback.save_failed"
+  },
+  "settings.playback.auto": {
+    "value": "Auto",
+    "description": "Settings, consent or sign-in UI: settings.playback.auto"
+  },
+  "settings.playback.forced": {
+    "value": "Force Direct Play (advanced)",
+    "description": "Long picker label for the forced Direct Play mode; the row beside 'Direct Play' shows settings.playback.forced.short instead. Same grammatical form as settings.playback.auto and settings.playback.disabled. Must fit the picker row (about 757px in Belarusian)."
+  },
+  "settings.playback.forced.short": {
+    "value": "Forced",
+    "description": "Settings, consent or sign-in UI: a SHORT trailing value shown beside the 'Direct Play' label on its row (not the picker, which still uses the long settings.playback.forced string). Must match the grammatical gender/form of the sibling values settings.playback.auto and settings.playback.disabled, since all three describe the same mode noun."
+  },
+  "settings.playback.disabled": {
+    "value": "Disabled",
+    "description": "Settings, consent or sign-in UI: settings.playback.disabled"
+  },
+  "settings.plaintext.not_now": {
+    "value": "Not now",
+    "description": "Settings, consent or sign-in UI: settings.plaintext.not_now"
+  },
+  "settings.plaintext.question": {
+    "value": "Connect without encryption?",
+    "description": "Settings, consent or sign-in UI: settings.plaintext.question"
+  },
+  "settings.plaintext.section": {
+    "value": "Unencrypted connections",
+    "description": "Settings, consent or sign-in UI: settings.plaintext.section"
+  },
+  "settings.plaintext.denied": {
+    "value": "Not allowed. Only encrypted connections.",
+    "description": "Settings, consent or sign-in UI: settings.plaintext.denied"
+  },
+  "settings.plaintext.connected": {
+    "value": "Allowed on this network. Connected without encryption.",
+    "description": "Settings, consent or sign-in UI: settings.plaintext.connected"
+  },
+  "settings.plaintext.allowed": {
+    "value": "Allowed on this network when a secure connection fails.",
+    "description": "Sub-line under a server's unencrypted-connection switch when it is on but no plaintext connection is in use. One line, no wrap (about 685px at most): keep it short."
+  },
+  "settings.login.send_report": {
+    "value": "Send report",
+    "description": "Settings, consent or sign-in UI: settings.login.send_report"
+  },
+  "settings.login.close": {
+    "value": "Close",
+    "description": "Settings, consent or sign-in UI: settings.login.close"
+  },
+  "settings.login.unknown_device": {
+    "value": "unknown set",
+    "description": "Settings, consent or sign-in UI: settings.login.unknown_device"
+  },
+  "settings.language.saving": {
+    "value": "Saving language…",
+    "description": "Settings, consent or sign-in UI: settings.language.saving"
+  },
+  "settings.language.restart_question": {
+    "value": "Restart to change the language?",
+    "description": "Title of the alert offered after a different app language was saved."
+  },
+  "settings.language.restart_body": {
+    "value": "The new language applies when Native Stash restarts.",
+    "description": "Body of that alert: the language changes only when the app starts again."
+  },
+  "settings.language.restart_now": {
+    "value": "Restart now",
+    "description": "Button on that alert: restart the app now so the new language applies."
+  },
+  "settings.language.restart_later": {
+    "value": "Later",
+    "description": "Button on that alert: keep the current language until the next start."
+  },
+  "settings.audio.error_retry": {
+    "value": "{reason} Select Retry.",
+    "description": "Settings, consent or sign-in UI: settings.audio.error_retry",
+    "args": {
+      "reason": "str"
+    }
+  },
+  "settings.legal.privacy.plaintext_body": {
+    "description": "In-app privacy disclosure, aligned with PRIVACY.md.",
+    "value": "When you enter an address without http:// or https://, Native Stash tries plain http first for an address on your home network and https first for a domain name, and falls back to the other if the first does not answer. Over http, your password, access token and everything Native Stash exchanges with the server travel over the network without encryption. Enter the full https:// address for a server you reach over the internet. Native Stash sends nothing that signs you in over plain http until you allow it for that server. It asks once; the answer covers that server at that address only. Each time it connects, it first checks that the same server answers there. The answers are kept when you sign out; Settings › Unencrypted connections turns each one off, and Delete all local data removes them."
+  },
+  "settings.legal.privacy.signin_body": {
+    "description": "In-app privacy disclosure, aligned with PRIVACY.md.",
+    "value": "If signing in fails, the same channel can carry a sign-in problem report: which sign-in step failed (or which fixed kind of failure inside the app stopped it), how the connection answered (an error class with its HTTP status or network error number), rounded try counts and durations, how many codes were shown, and, when a sign-in could not be saved, a storage failure class, which key-service step it stopped at and the key service's own numeric error code, fixed storage-helper failure stages and error codes, storage-candidate errno numbers (never file paths or owners), the app version and when it happened. It never includes your account name, tokens, PIN, sign-in code or network addresses. With crash reports on, it is sent automatically under your Crash report ID, and the sign-in screen shows its Report ID. Otherwise it is sent only if you press Send report on the sign-in screen, once, without any Crash report ID and with a random Report ID that identifies only that one report."
+  },
+  "settings.consent.preview.incident": {
+    "value": "\n\nSign-in problem report (automatically only when error reporting is on; otherwise only when you press Send report, and then without the crash report identifier):\n",
+    "description": "Heading in the crash-report preview above the sign-in problem report sample. Privacy disclosure: keep the conditions exact. 'Send report' names the button."
+  },
+  "settings.consent.placeholder.address": {
+    "value": "address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.flags": {
+    "value": "flags",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.fault_address": {
+    "value": "fault address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.caller_address": {
+    "value": "caller address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.symbol_address": {
+    "value": "symbol address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.compiled_function": {
+    "value": "compiled function",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.source_line": {
+    "value": "source line",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.source_column": {
+    "value": "source column",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.source_location": {
+    "value": "validated compile-time source:line",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.record_id": {
+    "value": "stable id for this crash-log record",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.crashed_build_id": {
+    "value": "crashed ELF build id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.running_build_id": {
+    "value": "running ELF build id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.error_event_id": {
+    "value": "random per-error event id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.crash_event_id": {
+    "value": "random id for this crash",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.message_hash": {
+    "value": "message hash",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.load_address": {
+    "value": "load address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.mapped_bytes": {
+    "value": "mapped bytes",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.kernel_release": {
+    "value": "kernel release",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.kernel_build": {
+    "value": "kernel build suffix",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.debug_id": {
+    "value": "ELF debug id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.build_id": {
+    "value": "ELF build id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.code_id": {
+    "value": "ELF code id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.virtual_address": {
+    "value": "ELF virtual address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.bytes": {
+    "value": "bytes",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.thread_address": {
+    "value": "thread instruction address",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.thread_id": {
+    "value": "thread id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.thread_label": {
+    "value": "internal thread label",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.webos_release": {
+    "value": "webOS release",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.webos_codename": {
+    "value": "webOS release codename",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.webos_api": {
+    "value": "webOS API version",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.soc_class": {
+    "value": "SoC/platform class",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.revision_class": {
+    "value": "hardware revision class",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.model_class": {
+    "value": "device model class",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.crash_time": {
+    "value": "crash time",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.crash_report_id": {
+    "value": "crash report id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.session_id": {
+    "value": "random session id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.event_time": {
+    "value": "event time",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.random_id": {
+    "value": "random id",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.project_key": {
+    "value": "project key",
+    "description": "Placeholder in the consent screen's payload preview, shown between angle brackets where a real report carries a random or device-specific value. Name what the value is; lower case."
+  },
+  "settings.consent.placeholder.app_version": {
+    "value": "app version",
+    "description": "Placeholder shown inside angle brackets in the data preview, standing for this app's version number."
+  },
+  "settings.consent.placeholder.webos_codename_short": {
+    "value": "webOS codename",
+    "description": "Placeholder shown inside angle brackets in the data preview, standing for the TV software's release codename."
+  },
+  "settings.account.switch_user": {
+    "value": "Switch user",
+    "description": "Account menu row: show the screen of everyone signed in to Stash on this TV and switch to one of them"
+  },
+  "settings.account.add_user": {
+    "value": "Add user",
+    "description": "Account menu row and Who's watching tile: sign another person in to the same Stash server"
+  },
+  "settings.account.loading": {
+    "value": "Your account is still loading. If this stays, restart Native Stash.",
+    "description": "Account menu note shown while the app's saved sign-in cannot be read yet (its storage service has not answered); Settings is still offered below it"
+  },
+  "settings.account.sign_out_of": {
+    "value": "Sign out of {name}",
+    "description": "Account menu row: sign this one user out of Stash on this TV; others stay signed in. {name} is the user's own name",
+    "args": {
+      "name": "str"
+    }
+  },
+  "settings.stash.section": {
+    "value": "Stash server",
+    "description": "Settings root section heading for the Stash server's own tools"
+  },
+  "settings.stash_tasks.title": {
+    "value": "Library tasks",
+    "description": "Settings row and page title: run Stash library tasks"
+  },
+  "settings.stash_tasks.detail": {
+    "value": "Scan, generate, auto tag, identify or clean the library.",
+    "description": "Settings row detail for Library tasks"
+  },
+  "settings.stash_tasks.copy_idle": {
+    "value": "Tasks run on your Stash server, with the options saved in its Tasks page. Stash is idle.",
+    "description": "Library tasks page text while no task runs"
+  },
+  "settings.stash_tasks.copy_running": {
+    "value": "Running: {task}",
+    "description": "Library tasks page text: the running task, in Stash's own words",
+    "args": {
+      "task": "str"
+    }
+  },
+  "settings.stash_tasks.copy_progress": {
+    "value": "Running: {task} · {percent}%",
+    "description": "Library tasks page text: the running task and how far along it is",
+    "args": {
+      "task": "str",
+      "percent": "i64"
+    }
+  },
+  "settings.stash_tasks.copy_stopping": {
+    "value": "Stopping: {task}",
+    "description": "Library tasks page text while a task is being stopped",
+    "args": {
+      "task": "str"
+    }
+  },
+  "settings.stash_tasks.copy_started": {
+    "value": "Stash has started the task.",
+    "description": "Library tasks page text right after a task was started"
+  },
+  "settings.stash_tasks.copy_failed": {
+    "value": "That did not work. Check that Stash is running, then try again.",
+    "description": "Library tasks page text when a task could not be started or the status read"
+  },
+  "settings.stash_tasks.copy_clean_confirm": {
+    "value": "Clean removes scenes, images and galleries whose files are gone from the database. Press OK on Clean again to start it.",
+    "description": "Library tasks page text asking to confirm Clean"
+  },
+  "settings.stash_tasks.scan": {
+    "value": "Scan for new files",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.scan_detail": {
+    "value": "Finds new and changed files in your library folders.",
+    "description": "Library tasks row detail"
+  },
+  "settings.stash_tasks.generate": {
+    "value": "Generate",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.generate_detail": {
+    "value": "Makes the covers and previews set in Stash's Tasks page.",
+    "description": "Library tasks row detail"
+  },
+  "settings.stash_tasks.auto_tag": {
+    "value": "Auto tag",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.auto_tag_detail": {
+    "value": "Matches performers, studios and tags in file paths.",
+    "description": "Library tasks row detail"
+  },
+  "settings.stash_tasks.clean": {
+    "value": "Clean",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.clean_detail": {
+    "value": "Removes entries whose files are gone.",
+    "description": "Library tasks row detail"
+  },
+  "settings.stash_tasks.stop": {
+    "value": "Stop",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.stop_detail": {
+    "value": "Stops every running and queued task.",
+    "description": "Library tasks row detail"
+  },
+  "settings.pin_lock.title": {
+    "value": "PIN lock",
+    "description": "Settings row and page title: the PIN lock"
+  },
+  "settings.pin_lock.detail": {
+    "value": "Asks for a PIN to open the app.",
+    "description": "Settings row detail for the PIN lock"
+  },
+  "settings.pin_lock.on": {
+    "value": "On",
+    "description": "Settings row value: the PIN lock is on"
+  },
+  "settings.pin_lock.off": {
+    "value": "Off",
+    "description": "Settings row value: the PIN lock is off"
+  },
+  "settings.pin_lock.copy_on": {
+    "value": "The app asks for the PIN when it opens and when it comes back from the background. It keeps children and guests out; it is not encryption. If you forget the PIN, reinstall the app.",
+    "description": "PIN lock page text while a PIN is set"
+  },
+  "settings.pin_lock.copy_off": {
+    "value": "Lock the app with a 4-digit PIN, typed with the remote's number keys or the on-screen keypad.",
+    "description": "PIN lock page text while no PIN is set"
+  },
+  "settings.pin_lock.set": {
+    "value": "Set a PIN",
+    "description": "PIN lock row"
+  },
+  "settings.pin_lock.set_detail": {
+    "value": "Choose 4 digits, then type them again.",
+    "description": "PIN lock row detail"
+  },
+  "settings.pin_lock.change": {
+    "value": "Change PIN",
+    "description": "PIN lock row"
+  },
+  "settings.pin_lock.change_detail": {
+    "value": "Type the current PIN, then the new one.",
+    "description": "PIN lock row detail"
+  },
+  "settings.pin_lock.turn_off": {
+    "value": "Turn off",
+    "description": "PIN lock row"
+  },
+  "settings.pin_lock.turn_off_detail": {
+    "value": "Type the current PIN to remove the lock.",
+    "description": "PIN lock row detail"
+  },
+  "settings.pin_lock.pad_enter": {
+    "value": "Enter PIN",
+    "description": "PIN keypad title on the lock screen"
+  },
+  "settings.pin_lock.pad_current": {
+    "value": "Current PIN",
+    "description": "PIN keypad title: the PIN that is set now"
+  },
+  "settings.pin_lock.pad_new": {
+    "value": "New PIN",
+    "description": "PIN keypad title: choosing a new PIN"
+  },
+  "settings.pin_lock.pad_new_hint": {
+    "value": "Choose 4 digits.",
+    "description": "PIN keypad line under the title when choosing a PIN"
+  },
+  "settings.pin_lock.pad_repeat": {
+    "value": "Type the new PIN again",
+    "description": "PIN keypad title: confirming the new PIN"
+  },
+  "settings.pin_lock.pad_wrong": {
+    "value": "Wrong PIN",
+    "description": "PIN keypad line: the PIN typed was wrong"
+  },
+  "settings.pin_lock.pad_mismatch": {
+    "value": "The PINs did not match. Choose again.",
+    "description": "PIN keypad line: the new PIN and its repeat differ"
+  },
+  "settings.pin_lock.pad_wait": {
+    "value": "Too many wrong PINs. Try again in {seconds} s.",
+    "description": "PIN keypad line: the wait after too many wrong PINs, counting down",
+    "args": {
+      "seconds": "i64"
+    }
+  },
+  "settings.pin_lock.pad_failed": {
+    "value": "The PIN could not be saved. Try again.",
+    "description": "PIN keypad line: the PIN could not be saved"
+  },
+  "settings.stash_edit.title": {
+    "value": "Edit scene",
+    "description": "Scene editor page title"
+  },
+  "settings.stash_edit.details_section": {
+    "value": "Details",
+    "description": "Scene editor section heading"
+  },
+  "settings.stash_edit.title_field": {
+    "value": "Title",
+    "description": "Scene editor row: the scene's title"
+  },
+  "settings.stash_edit.date": {
+    "value": "Date",
+    "description": "Scene editor row: the scene's date"
+  },
+  "settings.stash_edit.date_detail": {
+    "value": "YYYY-MM-DD, or empty for no date.",
+    "description": "Scene editor: how to type a date"
+  },
+  "settings.stash_edit.code": {
+    "value": "Studio code",
+    "description": "Scene editor row: the studio's code for the scene"
+  },
+  "settings.stash_edit.director": {
+    "value": "Director",
+    "description": "Scene editor row"
+  },
+  "settings.stash_edit.description": {
+    "value": "Description",
+    "description": "Scene editor row: the scene's description"
+  },
+  "settings.stash_edit.empty": {
+    "value": "None",
+    "description": "Scene editor row value: the field is empty"
+  },
+  "settings.stash_edit.rating_section": {
+    "value": "Rating",
+    "description": "Scene editor section heading"
+  },
+  "settings.stash_edit.rating": {
+    "value": "Rating",
+    "description": "Scene editor row and page title: the scene's rating"
+  },
+  "settings.stash_edit.no_rating": {
+    "value": "No rating",
+    "description": "Rating choice: no rating"
+  },
+  "settings.stash_edit.o_count": {
+    "value": "O-count",
+    "description": "Scene editor row: Stash's O-count"
+  },
+  "settings.stash_edit.o_count_detail": {
+    "value": "OK adds one.",
+    "description": "Scene editor row detail for the O-count"
+  },
+  "settings.stash_edit.o_remove": {
+    "value": "Take one off the O-count",
+    "description": "Scene editor row: one fewer O"
+  },
+  "settings.stash_edit.organized": {
+    "value": "Organized",
+    "description": "Scene editor row: Stash's Organized flag"
+  },
+  "settings.stash_edit.organized_detail": {
+    "value": "Marked as organized in Stash.",
+    "description": "Scene editor row detail for Organized"
+  },
+  "settings.stash_edit.copy": {
+    "value": "Changes are saved to Stash as soon as you make them.",
+    "description": "Scene editor page text"
+  },
+  "settings.stash_edit.copy_loading": {
+    "value": "Reading from Stash…",
+    "description": "Scene editor page text while the scene is read"
+  },
+  "settings.stash_edit.copy_read_failed": {
+    "value": "This could not be read. Check that Stash is running, then open the editor again.",
+    "description": "Scene editor page text when the scene could not be read"
+  },
+  "settings.stash_edit.copy_save_failed": {
+    "value": "That change could not be saved. Check that Stash is running, then try again.",
+    "description": "Scene editor text when a change could not be saved"
+  },
+  "settings.stash_edit.text_hint": {
+    "value": "Type with the TV's keyboard. OK saves, BACK cancels.",
+    "description": "Text editor line: how to type and save"
+  },
+  "settings.stash_edit.saving": {
+    "value": "Saving…",
+    "description": "Text editor line while saving"
+  },
+  "settings.stash_edit.bad_date": {
+    "value": "Type the date as YYYY-MM-DD, or leave it empty.",
+    "description": "Text editor line: the typed date is not a date"
+  },
+  "settings.stash_edit.links_section": {
+    "value": "Links",
+    "description": "Scene editor section heading: studio, performers, tags"
+  },
+  "settings.stash_edit.studio": {
+    "value": "Studio",
+    "description": "Scene editor row and page title: the scene's studio"
+  },
+  "settings.stash_edit.performers": {
+    "value": "Performers",
+    "description": "Scene editor row and page title: the scene's performers"
+  },
+  "settings.stash_edit.tags": {
+    "value": "Tags",
+    "description": "Scene editor row and page title: the scene's tags"
+  },
+  "settings.stash_edit.choose_studio": {
+    "value": "Choose a studio",
+    "description": "Links page row: pick a studio by name"
+  },
+  "settings.stash_edit.add_performer": {
+    "value": "Add a performer",
+    "description": "Links page row: add a performer by name"
+  },
+  "settings.stash_edit.add_tag": {
+    "value": "Add a tag",
+    "description": "Links page row: add a tag by name"
+  },
+  "settings.stash_edit.no_studio": {
+    "value": "No studio",
+    "description": "Links page row: remove the scene's studio"
+  },
+  "settings.stash_edit.links_copy_studio": {
+    "value": "The scene's studio. Choose one by name, or none.",
+    "description": "Studio page text"
+  },
+  "settings.stash_edit.links_copy": {
+    "value": "OK on a name removes it from the scene.",
+    "description": "Performers/tags page text"
+  },
+  "settings.stash_edit.find_studio": {
+    "value": "Find a studio",
+    "description": "Text editor title: searching for a studio"
+  },
+  "settings.stash_edit.find_performer": {
+    "value": "Find a performer",
+    "description": "Text editor title: searching for a performer"
+  },
+  "settings.stash_edit.find_tag": {
+    "value": "Find a tag",
+    "description": "Text editor title: searching for a tag"
+  },
+  "settings.stash_edit.find_hint": {
+    "value": "Type part of the name, then OK.",
+    "description": "Text editor line when searching"
+  },
+  "settings.stash_edit.pick_searching": {
+    "value": "Searching Stash…",
+    "description": "Results page text while searching"
+  },
+  "settings.stash_edit.pick_copy": {
+    "value": "OK adds it to the scene.",
+    "description": "Results page text"
+  },
+  "settings.stash_edit.pick_nothing": {
+    "value": "Nothing in Stash has that name. You can create it.",
+    "description": "Results page text when nothing matched"
+  },
+  "settings.stash_edit.pick_failed": {
+    "value": "The search did not work. Check that Stash is running.",
+    "description": "Results page text when the search failed"
+  },
+  "settings.stash_edit.create": {
+    "value": "Create “{name}”",
+    "description": "Results page row: make a new studio, performer or tag with the typed name",
+    "args": {
+      "name": "str"
+    }
+  },
+  "settings.stash_edit.delete_section": {
+    "value": "Delete",
+    "description": "Scene editor section heading"
+  },
+  "settings.stash_edit.delete": {
+    "value": "Delete scene",
+    "description": "Scene editor row"
+  },
+  "settings.stash_edit.delete_detail": {
+    "value": "Removes it from Stash. Its file stays.",
+    "description": "Scene editor row detail"
+  },
+  "settings.stash_edit.delete_files": {
+    "value": "Delete scene and its file",
+    "description": "Scene editor row"
+  },
+  "settings.stash_edit.delete_files_detail": {
+    "value": "Also deletes the file from disk.",
+    "description": "Scene editor row detail"
+  },
+  "settings.stash_edit.delete_confirm": {
+    "value": "Press OK again to delete the scene from Stash. This cannot be undone.",
+    "description": "Scene editor text asking to confirm a delete"
+  },
+  "settings.stash_edit.delete_files_confirm": {
+    "value": "Press OK again to delete the scene and its file from disk. This cannot be undone.",
+    "description": "Scene editor text asking to confirm deleting the file too"
+  },
+  "settings.stash_edit.delete_failed": {
+    "value": "The scene could not be deleted. Check that Stash is running, then try again.",
+    "description": "Scene editor text when the delete failed"
+  },
+  "settings.stash_edit.markers": {
+    "value": "Markers",
+    "description": "Scene editor row and page title: the scene's markers"
+  },
+  "settings.stash_edit.markers_copy": {
+    "value": "Markers show as chapters in the player. OK on one changes or deletes it.",
+    "description": "Markers page text"
+  },
+  "settings.stash_edit.add_marker": {
+    "value": "Add a marker",
+    "description": "Markers page row and new marker page title"
+  },
+  "settings.stash_edit.marker": {
+    "value": "Marker",
+    "description": "Marker page title"
+  },
+  "settings.stash_edit.marker_time": {
+    "value": "Time",
+    "description": "Marker page row and text editor title: where the marker starts"
+  },
+  "settings.stash_edit.marker_title": {
+    "value": "Title",
+    "description": "Marker page row and text editor title"
+  },
+  "settings.stash_edit.marker_tag": {
+    "value": "Tag",
+    "description": "Marker page row and results page crumb: the marker's tag"
+  },
+  "settings.stash_edit.create_marker": {
+    "value": "Create marker",
+    "description": "New marker page row"
+  },
+  "settings.stash_edit.delete_marker": {
+    "value": "Delete marker",
+    "description": "Marker page row"
+  },
+  "settings.stash_edit.delete_marker_confirm": {
+    "value": "Press OK again to delete the marker.",
+    "description": "Marker page text asking to confirm a delete"
+  },
+  "settings.stash_edit.new_marker_copy": {
+    "value": "Choose a time and a tag; the title is optional. Then create the marker.",
+    "description": "New marker page text"
+  },
+  "settings.stash_edit.time_hint": {
+    "value": "Type the time as 1:30 or 1:02:03. OK saves.",
+    "description": "Text editor line for a marker's time"
+  },
+  "settings.stash_edit.bad_time": {
+    "value": "That is not a time inside the scene. Type it as 1:30 or 1:02:03.",
+    "description": "Text editor line: the typed time is not a time inside the scene"
+  },
+  "settings.stash_edit.pick_marker_copy": {
+    "value": "OK makes it the marker's tag.",
+    "description": "Results page text when choosing a marker's tag"
+  },
+  "settings.stash_edit.title_gallery": {
+    "value": "Edit gallery",
+    "description": "Gallery editor page title"
+  },
+  "settings.stash_edit.title_group": {
+    "value": "Edit group",
+    "description": "Group editor page title"
+  },
+  "settings.stash_edit.name": {
+    "value": "Name",
+    "description": "Group editor row: the group's name"
+  },
+  "settings.stash_edit.photographer": {
+    "value": "Photographer",
+    "description": "Gallery editor row"
+  },
+  "settings.stash_edit.aliases": {
+    "value": "Aliases",
+    "description": "Group editor row: the group's other names"
+  },
+  "settings.stash_edit.delete_gallery": {
+    "value": "Delete gallery",
+    "description": "Gallery editor row"
+  },
+  "settings.stash_edit.delete_gallery_files": {
+    "value": "Delete gallery and its file",
+    "description": "Gallery editor row"
+  },
+  "settings.stash_edit.delete_group": {
+    "value": "Delete group",
+    "description": "Group editor row"
+  },
+  "settings.stash_edit.delete_group_detail": {
+    "value": "Removes it from Stash. Its scenes stay.",
+    "description": "Group editor row detail"
+  },
+  "settings.stash_edit.delete_gallery_confirm": {
+    "value": "Press OK again to delete the gallery from Stash. This cannot be undone.",
+    "description": "Gallery editor text asking to confirm a delete"
+  },
+  "settings.stash_edit.delete_gallery_files_confirm": {
+    "value": "Press OK again to delete the gallery and its file from disk. This cannot be undone.",
+    "description": "Gallery editor text asking to confirm deleting the file too"
+  },
+  "settings.stash_edit.delete_group_confirm": {
+    "value": "Press OK again to delete the group from Stash. Its scenes stay. This cannot be undone.",
+    "description": "Group editor text asking to confirm a delete"
+  },
+  "settings.stash_edit.title_performer": {
+    "value": "Edit performer",
+    "description": "Performer editor page title"
+  },
+  "settings.stash_edit.title_studio": {
+    "value": "Edit studio",
+    "description": "Studio editor page title"
+  },
+  "settings.stash_edit.title_tag": {
+    "value": "Edit tag",
+    "description": "Tag editor page title"
+  },
+  "settings.stash_edit.birth_date": {
+    "value": "Birth date",
+    "description": "Performer editor row"
+  },
+  "settings.stash_edit.death_date": {
+    "value": "Death date",
+    "description": "Performer editor row"
+  },
+  "settings.stash_edit.disambiguation": {
+    "value": "Disambiguation",
+    "description": "Performer editor row: tells two performers of one name apart"
+  },
+  "settings.stash_edit.country": {
+    "value": "Country",
+    "description": "Performer editor row"
+  },
+  "settings.stash_edit.height": {
+    "value": "Height (cm)",
+    "description": "Performer editor row: height in centimetres"
+  },
+  "settings.stash_edit.height_hint": {
+    "value": "Type the height in centimetres, or leave it empty.",
+    "description": "Text editor line for a height"
+  },
+  "settings.stash_edit.bad_height": {
+    "value": "Type the height as a whole number of centimetres, or leave it empty.",
+    "description": "Text editor line: the typed height is not a whole number"
+  },
+  "settings.stash_edit.gender": {
+    "value": "Gender",
+    "description": "Performer editor row and page title"
+  },
+  "settings.stash_edit.gender_female": {
+    "value": "Female",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.gender_male": {
+    "value": "Male",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.gender_trans_female": {
+    "value": "Trans woman",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.gender_trans_male": {
+    "value": "Trans man",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.gender_intersex": {
+    "value": "Intersex",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.gender_non_binary": {
+    "value": "Non-binary",
+    "description": "Gender choice"
+  },
+  "settings.stash_edit.favourite": {
+    "value": "Favourite",
+    "description": "Editor row: the item is a favourite"
+  },
+  "settings.stash_edit.parent_studio": {
+    "value": "Parent studio",
+    "description": "Studio editor row: the studio this one belongs to"
+  },
+  "settings.stash_edit.delete_performer": {
+    "value": "Delete performer",
+    "description": "Performer editor row"
+  },
+  "settings.stash_edit.delete_studio": {
+    "value": "Delete studio",
+    "description": "Studio editor row"
+  },
+  "settings.stash_edit.delete_tag": {
+    "value": "Delete tag",
+    "description": "Tag editor row"
+  },
+  "settings.stash_edit.delete_item_confirm": {
+    "value": "Press OK again to delete it from Stash. Its scenes stay. This cannot be undone.",
+    "description": "Performer/studio/tag editor text asking to confirm a delete"
+  },
+  "settings.stash_edit.scrape": {
+    "value": "Scrape",
+    "description": "Editor row and page title: fill in details from a scraper"
+  },
+  "settings.stash_edit.scrape_detail": {
+    "value": "Fill in details from a scraper or stash-box.",
+    "description": "Editor row detail for Scrape"
+  },
+  "settings.stash_edit.scrape_copy": {
+    "value": "Choose where to look. Nothing changes until you review and apply what is found.",
+    "description": "Scrape page text"
+  },
+  "settings.stash_edit.scrape_url": {
+    "value": "From a page URL",
+    "description": "Scrape page row: scrape from a typed page address"
+  },
+  "settings.stash_edit.scrape_url_detail": {
+    "value": "A scraper that reads that site must be set up in Stash.",
+    "description": "Scrape page row detail"
+  },
+  "settings.stash_edit.page_url": {
+    "value": "Page URL",
+    "description": "Text editor title: a page address to scrape"
+  },
+  "settings.stash_edit.url_hint": {
+    "value": "Type the page's full address, then OK.",
+    "description": "Text editor line for a page address"
+  },
+  "settings.stash_edit.scraping": {
+    "value": "Scraping…",
+    "description": "Scrape page text while scraping"
+  },
+  "settings.stash_edit.scrape_nothing": {
+    "value": "That found nothing. Try another scraper.",
+    "description": "Scrape page text when the scraper found nothing"
+  },
+  "settings.stash_edit.scrape_failed": {
+    "value": "The scrape did not work. Check that Stash is running and the scraper is set up.",
+    "description": "Scrape page text when the scrape failed"
+  },
+  "settings.stash_edit.no_scrapers": {
+    "value": "Stash has no scrapers for this. Add them in Stash's settings, or try a page URL.",
+    "description": "Scrape page text when Stash has no scrapers for this"
+  },
+  "settings.stash_edit.stash_box": {
+    "value": "stash-box",
+    "description": "Scrape page row detail: the source is a stash-box server"
+  },
+  "settings.stash_edit.review": {
+    "value": "Review",
+    "description": "Scrape review page title"
+  },
+  "settings.stash_edit.review_copy": {
+    "value": "Turn off what you don't want, then apply. Missing studios, performers and tags are created.",
+    "description": "Scrape review page text"
+  },
+  "settings.stash_edit.review_nothing": {
+    "value": "The scrape found nothing new.",
+    "description": "Scrape review page text when nothing would change"
+  },
+  "settings.stash_edit.apply": {
+    "value": "Apply",
+    "description": "Scrape review row: save the kept changes"
+  },
+  "settings.stash_edit.links": {
+    "value": "Links",
+    "description": "Scrape review row: page links"
+  },
+  "settings.stash_edit.cover": {
+    "value": "Cover",
+    "description": "Scrape review row: a scene's cover image"
+  },
+  "settings.stash_edit.new_value": {
+    "value": "New",
+    "description": "Scrape review row value: there is a new one"
+  },
+  "settings.stash_edit.performer": {
+    "value": "Performer",
+    "description": "Scrape review row: a performer to add"
+  },
+  "settings.stash_edit.will_create": {
+    "value": "New in Stash",
+    "description": "Scrape review row value: this will be created in Stash"
+  },
+  "settings.stash_edit.scrape_url_failed": {
+    "value": "That page could not be scraped. Stash may have no scraper for that site.",
+    "description": "Scrape page text when scraping a typed page URL failed"
+  },
+  "settings.stash_server.title": {
+    "value": "Server settings",
+    "description": "Settings row and page title: the Stash server's own settings"
+  },
+  "settings.stash_server.detail": {
+    "value": "Library folders and transcoding, saved in Stash.",
+    "description": "Settings row detail for Stash server"
+  },
+  "settings.stash_server.copy": {
+    "value": "These are your Stash server's own settings, shared with its web interface.",
+    "description": "Stash server page text"
+  },
+  "settings.stash_server.loading": {
+    "value": "Reading…",
+    "description": "Stash server page text while reading"
+  },
+  "settings.stash_server.read_failed": {
+    "value": "The settings could not be read. Check that Stash is running.",
+    "description": "Stash server page text when the settings could not be read"
+  },
+  "settings.stash_server.save_failed": {
+    "value": "That was not saved. Check that Stash is running and try again.",
+    "description": "Stash server page text when a save failed"
+  },
+  "settings.stash_server.folders": {
+    "value": "Library folders",
+    "description": "Stash server section: library folders"
+  },
+  "settings.stash_server.add_folder": {
+    "value": "Add a folder",
+    "description": "Stash server row and page title: add a library folder"
+  },
+  "settings.stash_server.add_folder_detail": {
+    "value": "Browse the server's folders.",
+    "description": "Add a folder row detail"
+  },
+  "settings.stash_server.videos_and_images": {
+    "value": "Videos and images",
+    "description": "Folder contents: videos and images"
+  },
+  "settings.stash_server.videos": {
+    "value": "Videos",
+    "description": "Folder contents: videos only"
+  },
+  "settings.stash_server.images": {
+    "value": "Images",
+    "description": "Folder contents: images only"
+  },
+  "settings.stash_server.transcoding": {
+    "value": "Transcoding and tasks",
+    "description": "Stash server section: transcoding and tasks"
+  },
+  "settings.stash_server.max_transcode": {
+    "value": "Largest generated transcode",
+    "description": "Stash server row: largest transcode Generate makes"
+  },
+  "settings.stash_server.max_transcode_detail": {
+    "value": "Made by Generate.",
+    "description": "Row detail"
+  },
+  "settings.stash_server.max_streaming": {
+    "value": "Largest live transcode",
+    "description": "Stash server row: largest live transcode"
+  },
+  "settings.stash_server.max_streaming_detail": {
+    "value": "Made while a scene plays.",
+    "description": "Row detail"
+  },
+  "settings.stash_server.hardware": {
+    "value": "Hardware acceleration",
+    "description": "Stash server row: hardware acceleration"
+  },
+  "settings.stash_server.hardware_detail": {
+    "value": "Lets ffmpeg use the server's video hardware.",
+    "description": "Row detail"
+  },
+  "settings.stash_server.parallel": {
+    "value": "Parallel tasks",
+    "description": "Stash server row: parallel tasks"
+  },
+  "settings.stash_server.parallel_detail": {
+    "value": "How many tasks Stash runs at once.",
+    "description": "Row detail"
+  },
+  "settings.stash_server.original": {
+    "value": "Original",
+    "description": "Transcode size: no limit"
+  },
+  "settings.stash_server.automatic": {
+    "value": "Automatic",
+    "description": "Parallel tasks: automatic"
+  },
+  "settings.stash_server.choice_copy": {
+    "value": "Saved in Stash as soon as you choose.",
+    "description": "Choice page text"
+  },
+  "settings.stash_server.scan_for": {
+    "value": "Scan for",
+    "description": "Folder page section: what to scan the folder for"
+  },
+  "settings.stash_server.folder_copy": {
+    "value": "What Stash looks for in this folder when it scans.",
+    "description": "Folder page text"
+  },
+  "settings.stash_server.remove_folder": {
+    "value": "Remove folder",
+    "description": "Folder page row: remove from the library"
+  },
+  "settings.stash_server.remove_folder_detail": {
+    "value": "Its files stay on the disk.",
+    "description": "Row detail"
+  },
+  "settings.stash_server.confirm_remove": {
+    "value": "Press OK again to remove it. Run Clean afterwards to drop what Stash knew of its files.",
+    "description": "Folder page text asking to confirm removal"
+  },
+  "settings.stash_server.add_this": {
+    "value": "Add this folder",
+    "description": "Browse page row: add the folder shown"
+  },
+  "settings.stash_server.up": {
+    "value": "Up one folder",
+    "description": "Browse page row: go to the parent folder"
+  },
+  "settings.stash_server.inside": {
+    "value": "Folders inside",
+    "description": "Browse page section: folders inside"
+  },
+  "settings.stash_server.browse_copy": {
+    "value": "Open a folder, then add it. Stash scans it for videos and images.",
+    "description": "Browse page text"
+  },
+  "settings.stash_server.already": {
+    "value": "This folder is already a library folder.",
+    "description": "Browse page text when the folder shown is already in the library"
+  },
+  "settings.stash_server.browse_failed": {
+    "value": "That folder could not be read.",
+    "description": "Browse page text when a folder could not be read"
+  },
+  "settings.stash_plugins.title": {
+    "value": "Plugins",
+    "description": "Settings row and page title: the Stash server's plugins"
+  },
+  "settings.stash_plugins.detail": {
+    "value": "Turn plugins on or off, change their settings, run their tasks.",
+    "description": "Settings row detail for Plugins"
+  },
+  "settings.stash_plugins.copy": {
+    "value": "Choose a plugin to turn it on or off, change its settings or run its tasks.",
+    "description": "Plugins page text"
+  },
+  "settings.stash_plugins.none": {
+    "value": "No plugins are installed in Stash. Add them in Stash's web interface, then reload.",
+    "description": "Plugins page text when none are installed"
+  },
+  "settings.stash_plugins.installed": {
+    "value": "Installed",
+    "description": "Plugins page section"
+  },
+  "settings.stash_plugins.reload": {
+    "value": "Reload plugins",
+    "description": "Plugins page row: re-read plugin files"
+  },
+  "settings.stash_plugins.reload_detail": {
+    "value": "After adding or changing one on the server.",
+    "description": "Row detail"
+  },
+  "settings.stash_plugins.on": {
+    "value": "On",
+    "description": "Plugin state"
+  },
+  "settings.stash_plugins.off": {
+    "value": "Off",
+    "description": "Plugin state"
+  },
+  "settings.stash_plugins.enabled": {
+    "value": "Turned on",
+    "description": "Plugin page row: the plugin is turned on"
+  },
+  "settings.stash_plugins.version": {
+    "value": "Version {version}",
+    "description": "Plugin page row detail: its version",
+    "args": {
+      "version": "str"
+    }
+  },
+  "settings.stash_plugins.tasks": {
+    "value": "Tasks",
+    "description": "Plugin page section"
+  },
+  "settings.stash_plugins.settings": {
+    "value": "Settings",
+    "description": "Plugin page section"
+  },
+  "settings.stash_plugins.started": {
+    "value": "{task} started. Library tasks shows how it is going.",
+    "description": "Plugin page text after a task started",
+    "args": {
+      "task": "str"
+    }
+  },
+  "settings.stash_plugins.run_failed": {
+    "value": "The task did not start. Check that the plugin is on and Stash is running.",
+    "description": "Plugin page text when a task did not start"
+  },
+  "settings.stash_plugins.not_a_number": {
+    "value": "That setting takes a number.",
+    "description": "Plugin page text when a number setting got text"
+  },
+  "settings.stash_plugins.number_hint": {
+    "value": "Type a number, or leave it empty to clear it.",
+    "description": "Text editor line for a plugin's number setting"
+  },
+  "settings.stash_packages.scrapers": {
+    "value": "Scrapers",
+    "description": "Settings row and page title: scraper packages"
+  },
+  "settings.stash_packages.scrapers_detail": {
+    "value": "Install, update or remove scrapers.",
+    "description": "Settings row detail"
+  },
+  "settings.stash_packages.plugins": {
+    "value": "Install or update plugins",
+    "description": "Plugins page row and page title: plugin packages"
+  },
+  "settings.stash_packages.plugins_detail": {
+    "value": "From Stash's plugin sources.",
+    "description": "Row detail"
+  },
+  "settings.stash_packages.copy": {
+    "value": "Stash downloads these from its package sources.",
+    "description": "Packages page text"
+  },
+  "settings.stash_packages.none": {
+    "value": "Nothing is installed, and Stash has no package sources.",
+    "description": "Packages page text when nothing is installed and there are no sources"
+  },
+  "settings.stash_packages.working": {
+    "value": "Working… Stash is downloading and setting them up.",
+    "description": "Packages page text while a job runs"
+  },
+  "settings.stash_packages.done": {
+    "value": "Done.",
+    "description": "Packages page text after a job finished"
+  },
+  "settings.stash_packages.failed": {
+    "value": "That did not work. Check that Stash can reach the internet.",
+    "description": "Packages page text when a job failed"
+  },
+  "settings.stash_packages.installed": {
+    "value": "Installed",
+    "description": "Packages page section"
+  },
+  "settings.stash_packages.install_from": {
+    "value": "Install from",
+    "description": "Packages page section: sources to install from"
+  },
+  "settings.stash_packages.update_all": {
+    "value": "Update all",
+    "description": "Packages page row"
+  },
+  "settings.stash_packages.remove": {
+    "value": "Remove",
+    "description": "Installed package row"
+  },
+  "settings.stash_packages.remove_detail": {
+    "value": "Removes it from Stash.",
+    "description": "Row detail"
+  },
+  "settings.stash_packages.confirm_remove": {
+    "value": "Press OK again to remove it.",
+    "description": "Installed package text asking to confirm"
+  },
+  "settings.stash_packages.installed_copy": {
+    "value": "Installed in Stash.",
+    "description": "Installed package page text"
+  },
+  "settings.stash_packages.is_installed": {
+    "value": "Installed",
+    "description": "Source page row value: already installed"
+  },
+  "settings.stash_packages.fetching": {
+    "value": "Fetching the list… this can take a few seconds.",
+    "description": "Source page text while the index is fetched"
+  },
+  "settings.stash_packages.source_copy": {
+    "value": "Choose one to install it.",
+    "description": "Source page text"
+  },
+  "settings.stash_packages.source_empty": {
+    "value": "This source offers nothing.",
+    "description": "Source page text when it offers nothing"
+  },
+  "settings.stash_packages.source_failed": {
+    "value": "The list could not be fetched. Check that Stash can reach the internet.",
+    "description": "Source page text when the index could not be read"
+  },
+  "settings.stash_packages.update_to": {
+    "value": "Update to {version}",
+    "description": "Installed package row value and button: update to a version",
+    "args": {
+      "version": "str"
+    }
+  },
+  "settings.stash_packages.update_all_detail": {
+    "value": "{count} with an update",
+    "description": "Update all row detail",
+    "args": {
+      "count": "i64"
+    }
+  },
+  "settings.stash_packages.failed_because": {
+    "value": "That did not work: {reason}",
+    "description": "Packages page text when a job failed, with Stash's reason",
+    "args": {
+      "reason": "str"
+    }
+  },
+  "settings.stash_boxes.title": {
+    "value": "Stash-box servers",
+    "description": "Settings row and page title"
+  },
+  "settings.stash_boxes.detail": {
+    "value": "StashDB and other servers scenes are matched against.",
+    "description": "Settings row detail"
+  },
+  "settings.stash_boxes.copy": {
+    "value": "Scenes are matched against these when you scrape or identify them.",
+    "description": "Stash-box list page text"
+  },
+  "settings.stash_boxes.none": {
+    "value": "No stash-box servers yet. StashDB is the one most people add.",
+    "description": "Stash-box list page text when there are none"
+  },
+  "settings.stash_boxes.servers": {
+    "value": "Servers",
+    "description": "Stash-box list section"
+  },
+  "settings.stash_boxes.add": {
+    "value": "Add a stash-box server",
+    "description": "Stash-box list row and add page title"
+  },
+  "settings.stash_boxes.add_detail": {
+    "value": "You need its address and your API key.",
+    "description": "Row detail"
+  },
+  "settings.stash_boxes.remove": {
+    "value": "Remove server",
+    "description": "Stash-box page row"
+  },
+  "settings.stash_boxes.remove_detail": {
+    "value": "Stash stops matching scenes against it.",
+    "description": "Row detail"
+  },
+  "settings.stash_boxes.confirm_remove": {
+    "value": "Press OK again to remove it.",
+    "description": "Stash-box page text asking to confirm"
+  },
+  "settings.stash_boxes.name": {
+    "value": "Name",
+    "description": "Add page field"
+  },
+  "settings.stash_boxes.endpoint": {
+    "value": "Address",
+    "description": "Add page field: the server's GraphQL address"
+  },
+  "settings.stash_boxes.api_key": {
+    "value": "API key",
+    "description": "Add page field"
+  },
+  "settings.stash_boxes.api_key_detail": {
+    "value": "From your account page on the server.",
+    "description": "Row detail"
+  },
+  "settings.stash_boxes.key_typed": {
+    "value": "Typed",
+    "description": "Add page value: a key has been typed (never shown)"
+  },
+  "settings.stash_boxes.add_server": {
+    "value": "Add server",
+    "description": "Add page button"
+  },
+  "settings.stash_boxes.add_server_detail": {
+    "value": "The server checks the key first.",
+    "description": "Row detail"
+  },
+  "settings.stash_boxes.add_copy": {
+    "value": "StashDB's name and address are filled in; type your API key.",
+    "description": "Add page text"
+  },
+  "settings.stash_boxes.checking": {
+    "value": "Checking with the server…",
+    "description": "Add page text while checking"
+  },
+  "settings.stash_boxes.refused": {
+    "value": "The server refused that address or key.",
+    "description": "Add page text when the server refused"
+  },
+  "settings.stash_boxes.duplicate": {
+    "value": "That server is already in the list.",
+    "description": "Add page text when the server is already in the list"
+  },
+  "settings.stash_boxes.refused_because": {
+    "value": "The server refused it: {reason}",
+    "description": "Add page text when the server refused, with its reason",
+    "args": {
+      "reason": "str"
+    }
+  },
+  "settings.stash_boxes.bad_key": {
+    "value": "The server refused that API key. Check it on your account page there.",
+    "description": "Add page text when the server refused the API key"
+  },
+  "settings.stash_security.title": {
+    "value": "Security",
+    "description": "Settings row and page title"
+  },
+  "settings.stash_security.detail": {
+    "value": "Stash's username, password and API key.",
+    "description": "Settings row detail"
+  },
+  "settings.stash_security.sign_in": {
+    "value": "Sign-in",
+    "description": "Security page section"
+  },
+  "settings.stash_security.set": {
+    "value": "Set a username and password",
+    "description": "Security row when Stash has no password"
+  },
+  "settings.stash_security.set_detail": {
+    "value": "Stash then asks for them; this TV signs in again by itself.",
+    "description": "Row detail"
+  },
+  "settings.stash_security.change": {
+    "value": "Change username and password",
+    "description": "Security row when Stash has a password"
+  },
+  "settings.stash_security.change_detail": {
+    "value": "This TV signs in again by itself.",
+    "description": "Row detail"
+  },
+  "settings.stash_security.new_key": {
+    "value": "Make a new API key",
+    "description": "Security row"
+  },
+  "settings.stash_security.new_key_detail": {
+    "value": "The old key stops working; other apps need the new one.",
+    "description": "Row detail"
+  },
+  "settings.stash_security.remove": {
+    "value": "Remove the password",
+    "description": "Security row"
+  },
+  "settings.stash_security.remove_detail": {
+    "value": "Anyone on your network can then open Stash.",
+    "description": "Row detail"
+  },
+  "settings.stash_security.no_password": {
+    "value": "Stash has no password: anyone on your network can open it.",
+    "description": "Security page text when Stash has no password"
+  },
+  "settings.stash_security.confirm_remove": {
+    "value": "Press OK again to remove the password. Anyone on your network can then open Stash.",
+    "description": "Text asking to confirm removal"
+  },
+  "settings.stash_security.confirm_key": {
+    "value": "Press OK again for a new key. This TV switches to it; other apps need it typed in again.",
+    "description": "Text asking to confirm a new key"
+  },
+  "settings.stash_security.removed": {
+    "value": "The password was removed. This TV carries on without one.",
+    "description": "Text after the password was removed"
+  },
+  "settings.stash_security.key_made": {
+    "value": "A new API key was made, and this TV now uses it.",
+    "description": "Text after a new key was made"
+  },
+  "settings.stash_security.username": {
+    "value": "Username",
+    "description": "Credentials field"
+  },
+  "settings.stash_security.password": {
+    "value": "New password",
+    "description": "Credentials field"
+  },
+  "settings.stash_security.again": {
+    "value": "Password again",
+    "description": "Credentials field"
+  },
+  "settings.stash_security.save": {
+    "value": "Save",
+    "description": "Credentials button"
+  },
+  "settings.stash_security.save_detail": {
+    "value": "Stash asks for these from now on.",
+    "description": "Row detail"
+  },
+  "settings.stash_security.credentials_title": {
+    "value": "Username and password",
+    "description": "Credentials page title"
+  },
+  "settings.stash_security.credentials_copy": {
+    "value": "Type the username, then the new password twice.",
+    "description": "Credentials page text"
+  },
+  "settings.stash_security.mismatch": {
+    "value": "The two passwords are not the same.",
+    "description": "Credentials text when passwords differ"
+  },
+  "settings.stash_security.signed_out": {
+    "value": "Saved in Stash, but this TV could not sign in with them. Sign in again from the sign-in screen.",
+    "description": "Credentials text when saved but sign-in failed"
+  },
+  "settings.stash_security.has_password": {
+    "value": "Stash asks for a password (user “{name}”).",
+    "description": "Security page text when Stash has a password",
+    "args": {
+      "name": "str"
+    }
+  },
+  "settings.stash_tasks.identify": {
+    "value": "Identify",
+    "description": "Library tasks row"
+  },
+  "settings.stash_tasks.identify_detail": {
+    "value": "Looks every scene up in Identify's sources.",
+    "description": "Row detail"
+  },
+  "settings.stash_tasks.copy_no_identify_sources": {
+    "value": "Identify has no sources yet. Add some under Task options → Identify sources.",
+    "description": "Library tasks text when Identify has no sources"
+  },
+  "settings.stash_options.title": {
+    "value": "Task options",
+    "description": "Library tasks row and page title"
+  },
+  "settings.stash_options.detail": {
+    "value": "What Scan and Generate do, and Identify's sources.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.copy": {
+    "value": "Saved in Stash; its Tasks page uses them too.",
+    "description": "Task options page text"
+  },
+  "settings.stash_options.scan": {
+    "value": "Scan options",
+    "description": "Row and page title"
+  },
+  "settings.stash_options.scan_detail": {
+    "value": "What Scan makes as it finds files.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.generate": {
+    "value": "Generate options",
+    "description": "Row and page title"
+  },
+  "settings.stash_options.generate_detail": {
+    "value": "What Generate makes.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.identify": {
+    "value": "Identify sources",
+    "description": "Row and page title"
+  },
+  "settings.stash_options.identify_detail": {
+    "value": "Where Identify looks scenes up, in order.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.switches_copy": {
+    "value": "Each switch is saved in Stash as you change it.",
+    "description": "Switches page text"
+  },
+  "settings.stash_options.tried_in_order": {
+    "value": "Tried in this order",
+    "description": "Sources page section"
+  },
+  "settings.stash_options.sources_copy": {
+    "value": "For each scene, Identify uses the first source that knows it.",
+    "description": "Sources page text"
+  },
+  "settings.stash_options.no_sources": {
+    "value": "No sources yet. Add a stash-box server such as StashDB, or a scraper.",
+    "description": "Sources page text when empty"
+  },
+  "settings.stash_options.add_source": {
+    "value": "Add a source",
+    "description": "Sources page row and add page title"
+  },
+  "settings.stash_options.add_source_detail": {
+    "value": "A stash-box server or a scraper.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.add_copy": {
+    "value": "Choose one to add it at the end of the list.",
+    "description": "Add page text"
+  },
+  "settings.stash_options.nothing_to_add": {
+    "value": "Every scraper and stash-box server is already in the list.",
+    "description": "Add page text when nothing is left"
+  },
+  "settings.stash_options.move_up": {
+    "value": "Move up",
+    "description": "Source page row"
+  },
+  "settings.stash_options.move_up_detail": {
+    "value": "Tried before the one above it.",
+    "description": "Row detail"
+  },
+  "settings.stash_options.remove_source": {
+    "value": "Remove from the list",
+    "description": "Source page row"
+  },
+  "settings.stash_options.source_copy": {
+    "value": "Identify stops using it; the scraper or server itself stays.",
+    "description": "Source page text"
+  },
+  "settings.stash_options.rescan": {
+    "value": "Rescan unchanged files",
+    "description": "Task option"
+  },
+  "settings.stash_options.covers": {
+    "value": "Covers",
+    "description": "Task option"
+  },
+  "settings.stash_options.previews": {
+    "value": "Video previews",
+    "description": "Task option"
+  },
+  "settings.stash_options.image_previews": {
+    "value": "Animated previews",
+    "description": "Task option"
+  },
+  "settings.stash_options.sprites": {
+    "value": "Seek sprites",
+    "description": "Task option"
+  },
+  "settings.stash_options.phashes": {
+    "value": "Perceptual hashes",
+    "description": "Task option"
+  },
+  "settings.stash_options.image_phashes": {
+    "value": "Image perceptual hashes",
+    "description": "Task option"
+  },
+  "settings.stash_options.thumbnails": {
+    "value": "Image thumbnails",
+    "description": "Task option"
+  },
+  "settings.stash_options.clip_previews": {
+    "value": "Image clip previews",
+    "description": "Task option"
+  },
+  "settings.stash_options.markers": {
+    "value": "Marker previews",
+    "description": "Task option"
+  },
+  "settings.stash_options.marker_image_previews": {
+    "value": "Animated marker previews",
+    "description": "Task option"
+  },
+  "settings.stash_options.marker_screenshots": {
+    "value": "Marker screenshots",
+    "description": "Task option"
+  },
+  "settings.stash_options.transcodes": {
+    "value": "Transcodes",
+    "description": "Task option"
+  },
+  "settings.stash_options.force_transcodes": {
+    "value": "Force transcodes",
+    "description": "Task option"
+  },
+  "settings.stash_options.heatmaps": {
+    "value": "Interactive heatmaps",
+    "description": "Task option"
+  },
+  "settings.stash_options.overwrite": {
+    "value": "Overwrite existing files",
+    "description": "Task option"
+  },
+  "settings.links.project_title": {
+    "value": "GitHub",
+    "description": "About row and page title: the project on GitHub"
+  },
+  "settings.links.project_detail": {
+    "value": "Source code, issues and new releases.",
+    "description": "Row detail"
+  },
+  "settings.links.project_subtitle": {
+    "value": "Native Stash is free and open source.",
+    "description": "Page subtitle"
+  },
+  "settings.links.project_caption": {
+    "value": "Scan with your phone to open the project page.",
+    "description": "QR caption"
+  },
+  "settings.links.support_title": {
+    "value": "Support on Ko-fi",
+    "description": "About row and page title: the developer's Ko-fi"
+  },
+  "settings.links.support_detail": {
+    "value": "If you enjoy Native Stash, buy pustal a coffee.",
+    "description": "Row detail"
+  },
+  "settings.links.support_subtitle": {
+    "value": "Native Stash is free. Thank you for your support!",
+    "description": "Page subtitle"
+  },
+  "settings.links.support_caption": {
+    "value": "Scan with your phone to open Ko-fi.",
+    "description": "QR caption"
+  },
+  "settings.stash_more.f_generated_path": {
+    "value": "Generated files",
+    "description": "Server setting label (generatedPath)"
+  },
+  "settings.stash_more.f_metadata_path": {
+    "value": "Metadata folder",
+    "description": "Server setting label (metadataPath)"
+  },
+  "settings.stash_more.f_cache_path": {
+    "value": "Cache folder",
+    "description": "Server setting label (cachePath)"
+  },
+  "settings.stash_more.f_blobs_path": {
+    "value": "Images folder (blobs)",
+    "description": "Server setting label (blobsPath)"
+  },
+  "settings.stash_more.f_blobs_storage": {
+    "value": "Image storage",
+    "description": "Server setting label (blobsStorage)"
+  },
+  "settings.stash_more.f_database_path": {
+    "value": "Database file",
+    "description": "Server setting label (databasePath)"
+  },
+  "settings.stash_more.f_backup_directory_path": {
+    "value": "Backup folder",
+    "description": "Server setting label (backupDirectoryPath)"
+  },
+  "settings.stash_more.f_delete_trash_path": {
+    "value": "Trash folder",
+    "description": "Server setting label (deleteTrashPath)"
+  },
+  "settings.stash_more.f_scrapers_path": {
+    "value": "Scrapers folder",
+    "description": "Server setting label (scrapersPath)"
+  },
+  "settings.stash_more.f_plugins_path": {
+    "value": "Plugins folder",
+    "description": "Server setting label (pluginsPath)"
+  },
+  "settings.stash_more.f_ffmpeg_path": {
+    "value": "ffmpeg program",
+    "description": "Server setting label (ffmpegPath)"
+  },
+  "settings.stash_more.f_ffprobe_path": {
+    "value": "ffprobe program",
+    "description": "Server setting label (ffprobePath)"
+  },
+  "settings.stash_more.f_python_path": {
+    "value": "Python program",
+    "description": "Server setting label (pythonPath)"
+  },
+  "settings.stash_more.f_custom_performer_image_location": {
+    "value": "Custom performer images",
+    "description": "Server setting label (customPerformerImageLocation)"
+  },
+  "settings.stash_more.f_video_extensions": {
+    "value": "Video extensions",
+    "description": "Server setting label (videoExtensions)"
+  },
+  "settings.stash_more.f_image_extensions": {
+    "value": "Image extensions",
+    "description": "Server setting label (imageExtensions)"
+  },
+  "settings.stash_more.f_gallery_extensions": {
+    "value": "Gallery archive extensions",
+    "description": "Server setting label (galleryExtensions)"
+  },
+  "settings.stash_more.f_excludes": {
+    "value": "Excluded video paths",
+    "description": "Server setting label (excludes)"
+  },
+  "settings.stash_more.f_image_excludes": {
+    "value": "Excluded image paths",
+    "description": "Server setting label (imageExcludes)"
+  },
+  "settings.stash_more.f_calculate_md5": {
+    "value": "Calculate MD5 checksums",
+    "description": "Server setting label (calculateMD5)"
+  },
+  "settings.stash_more.f_video_file_naming_algorithm": {
+    "value": "File naming hash",
+    "description": "Server setting label (videoFileNamingAlgorithm)"
+  },
+  "settings.stash_more.f_create_galleries_from_folders": {
+    "value": "Galleries from folders",
+    "description": "Server setting label (createGalleriesFromFolders)"
+  },
+  "settings.stash_more.f_gallery_cover_regex": {
+    "value": "Gallery cover pattern",
+    "description": "Server setting label (galleryCoverRegex)"
+  },
+  "settings.stash_more.f_write_image_thumbnails": {
+    "value": "Save image thumbnails",
+    "description": "Server setting label (writeImageThumbnails)"
+  },
+  "settings.stash_more.f_create_image_clips_from_videos": {
+    "value": "Image clips from videos",
+    "description": "Server setting label (createImageClipsFromVideos)"
+  },
+  "settings.stash_more.f_preview_audio": {
+    "value": "Previews with sound",
+    "description": "Server setting label (previewAudio)"
+  },
+  "settings.stash_more.f_preview_segments": {
+    "value": "Preview segments",
+    "description": "Server setting label (previewSegments)"
+  },
+  "settings.stash_more.f_preview_segment_duration": {
+    "value": "Segment length (seconds)",
+    "description": "Server setting label (previewSegmentDuration)"
+  },
+  "settings.stash_more.f_preview_exclude_start": {
+    "value": "Skip at the start",
+    "description": "Server setting label (previewExcludeStart)"
+  },
+  "settings.stash_more.f_preview_exclude_end": {
+    "value": "Skip at the end",
+    "description": "Server setting label (previewExcludeEnd)"
+  },
+  "settings.stash_more.f_preview_preset": {
+    "value": "Preview encoding speed",
+    "description": "Server setting label (previewPreset)"
+  },
+  "settings.stash_more.f_max_marker_preview_duration": {
+    "value": "Longest marker preview",
+    "description": "Server setting label (maxMarkerPreviewDuration)"
+  },
+  "settings.stash_more.f_default_marker_preview_duration": {
+    "value": "Marker preview length",
+    "description": "Server setting label (defaultMarkerPreviewDuration)"
+  },
+  "settings.stash_more.f_use_custom_sprite_interval": {
+    "value": "Custom sprite interval",
+    "description": "Server setting label (useCustomSpriteInterval)"
+  },
+  "settings.stash_more.f_sprite_interval": {
+    "value": "Sprite interval (seconds)",
+    "description": "Server setting label (spriteInterval)"
+  },
+  "settings.stash_more.f_minimum_sprites": {
+    "value": "Fewest sprites",
+    "description": "Server setting label (minimumSprites)"
+  },
+  "settings.stash_more.f_maximum_sprites": {
+    "value": "Most sprites",
+    "description": "Server setting label (maximumSprites)"
+  },
+  "settings.stash_more.f_sprite_screenshot_size": {
+    "value": "Sprite size",
+    "description": "Server setting label (spriteScreenshotSize)"
+  },
+  "settings.stash_more.f_draw_funscript_heatmap_range": {
+    "value": "Heatmap range",
+    "description": "Server setting label (drawFunscriptHeatmapRange)"
+  },
+  "settings.stash_more.f_transcode_input_args": {
+    "value": "Transcode input arguments",
+    "description": "Server setting label (transcodeInputArgs)"
+  },
+  "settings.stash_more.f_transcode_output_args": {
+    "value": "Transcode output arguments",
+    "description": "Server setting label (transcodeOutputArgs)"
+  },
+  "settings.stash_more.f_live_transcode_input_args": {
+    "value": "Live input arguments",
+    "description": "Server setting label (liveTranscodeInputArgs)"
+  },
+  "settings.stash_more.f_live_transcode_output_args": {
+    "value": "Live output arguments",
+    "description": "Server setting label (liveTranscodeOutputArgs)"
+  },
+  "settings.stash_more.f_log_level": {
+    "value": "Log level",
+    "description": "Server setting label (logLevel)"
+  },
+  "settings.stash_more.f_log_file": {
+    "value": "Log file",
+    "description": "Server setting label (logFile)"
+  },
+  "settings.stash_more.f_log_out": {
+    "value": "Log to the terminal",
+    "description": "Server setting label (logOut)"
+  },
+  "settings.stash_more.f_log_access": {
+    "value": "Log every request",
+    "description": "Server setting label (logAccess)"
+  },
+  "settings.stash_more.f_log_file_max_size": {
+    "value": "Largest log file (MB)",
+    "description": "Server setting label (logFileMaxSize)"
+  },
+  "settings.stash_more.f_max_session_age": {
+    "value": "Sign-in lasts (seconds)",
+    "description": "Server setting label (maxSessionAge)"
+  },
+  "settings.stash_more.f_server_name": {
+    "value": "Server name",
+    "description": "Server setting label (serverName)"
+  },
+  "settings.stash_more.f_enabled": {
+    "value": "Start with Stash",
+    "description": "Server setting label (enabled)"
+  },
+  "settings.stash_more.f_port": {
+    "value": "Port",
+    "description": "Server setting label (port)"
+  },
+  "settings.stash_more.f_whitelisted_i_ps": {
+    "value": "Allowed IP addresses",
+    "description": "Server setting label (whitelistedIPs)"
+  },
+  "settings.stash_more.f_interfaces": {
+    "value": "Network interfaces",
+    "description": "Server setting label (interfaces)"
+  },
+  "settings.stash_more.f_video_sort_order": {
+    "value": "Video sort order",
+    "description": "Server setting label (videoSortOrder)"
+  },
+  "settings.stash_more.f_scraper_user_agent": {
+    "value": "Scraper user agent",
+    "description": "Server setting label (scraperUserAgent)"
+  },
+  "settings.stash_more.f_scraper_cdp_path": {
+    "value": "Chrome for scrapers (CDP)",
+    "description": "Server setting label (scraperCDPPath)"
+  },
+  "settings.stash_more.f_scraper_cert_check": {
+    "value": "Check site certificates",
+    "description": "Server setting label (scraperCertCheck)"
+  },
+  "settings.stash_more.f_exclude_tag_patterns": {
+    "value": "Tags to leave out",
+    "description": "Server setting label (excludeTagPatterns)"
+  },
+  "settings.stash_more.settings": {
+    "value": "Settings",
+    "description": "More page section"
+  },
+  "settings.stash_more.server": {
+    "value": "Server",
+    "description": "More page section"
+  },
+  "settings.stash_more.title": {
+    "value": "More server settings",
+    "description": "Settings row and page title"
+  },
+  "settings.stash_more.detail": {
+    "value": "Paths, previews, logs, DLNA, the database and more.",
+    "description": "Settings row detail"
+  },
+  "settings.stash_more.copy": {
+    "value": "The rest of your Stash server's own settings.",
+    "description": "More page text"
+  },
+  "settings.stash_more.paths": {
+    "value": "Paths",
+    "description": "Group"
+  },
+  "settings.stash_more.paths_detail": {
+    "value": "Where Stash keeps its files and programs.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.paths_copy": {
+    "value": "Stash uses changed paths after it restarts.",
+    "description": "Paths page text"
+  },
+  "settings.stash_more.files": {
+    "value": "Files",
+    "description": "Group"
+  },
+  "settings.stash_more.files_detail": {
+    "value": "Which files are scanned, and how they're named.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.previews": {
+    "value": "Previews and sprites",
+    "description": "Group"
+  },
+  "settings.stash_more.previews_detail": {
+    "value": "How Generate makes previews and seek sprites.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.transcoding": {
+    "value": "Transcoding arguments",
+    "description": "Group"
+  },
+  "settings.stash_more.transcoding_detail": {
+    "value": "Extra ffmpeg arguments for transcodes.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.logs": {
+    "value": "Log settings",
+    "description": "Group"
+  },
+  "settings.stash_more.logs_detail": {
+    "value": "How much Stash writes to its log, and where.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.session": {
+    "value": "Session length",
+    "description": "Group"
+  },
+  "settings.stash_more.session_detail": {
+    "value": "How long a web sign-in lasts.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.dlna": {
+    "value": "DLNA",
+    "description": "Group"
+  },
+  "settings.stash_more.dlna_detail": {
+    "value": "Share the library with other TVs and players.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.dlna_now": {
+    "value": "DLNA server running now",
+    "description": "DLNA page row"
+  },
+  "settings.stash_more.dlna_now_detail": {
+    "value": "Until Stash restarts.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.scraping": {
+    "value": "Scraping",
+    "description": "Group"
+  },
+  "settings.stash_more.scraping_detail": {
+    "value": "How scrapers reach sites.",
+    "description": "Group detail"
+  },
+  "settings.stash_more.group_copy": {
+    "value": "Each change is saved in Stash at once.",
+    "description": "Group page text"
+  },
+  "settings.stash_more.web_only": {
+    "value": "Edit this one in Stash's web interface.",
+    "description": "Row detail for a list that can't be typed here"
+  },
+  "settings.stash_more.log": {
+    "value": "Show the log",
+    "description": "More page row and log page title"
+  },
+  "settings.stash_more.log_detail": {
+    "value": "The server's recent messages.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.log_copy": {
+    "value": "Newest first. Choose a line to read it in full.",
+    "description": "Log page text"
+  },
+  "settings.stash_more.log_empty": {
+    "value": "The log is empty.",
+    "description": "Log page text when empty"
+  },
+  "settings.stash_more.database": {
+    "value": "Database",
+    "description": "More page row and database page title"
+  },
+  "settings.stash_more.database_detail": {
+    "value": "Back it up, or optimise it.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.database_copy": {
+    "value": "Backups go to the backup folder set in Paths.",
+    "description": "Database page text"
+  },
+  "settings.stash_more.backup": {
+    "value": "Back up the database",
+    "description": "Database row"
+  },
+  "settings.stash_more.backup_detail": {
+    "value": "Saves a copy on the server.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.backing_up": {
+    "value": "Backing up…",
+    "description": "Database text while backing up"
+  },
+  "settings.stash_more.backed_up": {
+    "value": "The database was backed up.",
+    "description": "Database text after a backup"
+  },
+  "settings.stash_more.optimise": {
+    "value": "Optimise the database",
+    "description": "Database row"
+  },
+  "settings.stash_more.optimise_detail": {
+    "value": "Makes it smaller and faster; runs as a task.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.confirm_optimise": {
+    "value": "Press OK again to optimise. Stash may be slow while it runs.",
+    "description": "Database text asking to confirm"
+  },
+  "settings.stash_more.optimising": {
+    "value": "Optimising. Library tasks shows how it is going.",
+    "description": "Database text after optimising started"
+  },
+  "settings.stash_more.update": {
+    "value": "Check for a newer Stash",
+    "description": "More page row"
+  },
+  "settings.stash_more.update_detail": {
+    "value": "Stash asks GitHub for its latest release.",
+    "description": "Row detail"
+  },
+  "settings.stash_more.checking": {
+    "value": "Checking…",
+    "description": "More page text while checking"
+  },
+  "settings.stash_more.entries": {
+    "value": "{count} entries",
+    "description": "Row value: how many entries a list has",
+    "args": {
+      "count": "i64"
+    }
+  },
+  "settings.stash_more.backed_up_to": {
+    "value": "Backed up to {path}",
+    "description": "Database text after a backup, with where it went",
+    "args": {
+      "path": "str"
+    }
+  },
+  "settings.stash_more.newer": {
+    "value": "Stash {latest} is out; this server runs {running}.",
+    "description": "More page text when a newer Stash is out",
+    "args": {
+      "latest": "str",
+      "running": "str"
+    }
+  },
+  "settings.stash_more.current": {
+    "value": "This server runs the latest Stash ({running}).",
+    "description": "More page text when the server is up to date",
+    "args": {
+      "running": "str"
+    }
+  },
+  "settings.stash_more.unknown": {
+    "value": "This server runs Stash {running}; it could not reach GitHub to compare.",
+    "description": "More page text when the latest release can't be found",
+    "args": {
+      "running": "str"
+    }
+  }
+}

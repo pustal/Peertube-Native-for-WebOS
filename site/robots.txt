@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pustal.github.io/native-stash-webos/sitemap.xml

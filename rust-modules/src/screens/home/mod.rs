@@ -1,0 +1,2669 @@
+//! Owned Home page for restructure phase 8.
+//!
+//! The instance owns carousel, snap and render motion. The input engine owns the only focus and
+//! every group cursor; this module reads them through `Cx::focus` and never mirrors them. Catalog
+//! reads come exclusively from the rig-retained `HubsView`, and stable provider/item identities
+//! are interned into `HomeMemory` so reorder and eviction preserve meaning rather than position.
+//! Shared top chrome is container-owned: Home declares the strip doors and handles semantic strip
+//! activation, but neither draws the bar nor stores a bar cursor.
+//! The container's first-`Cover`/last-`Uncover` lifecycle pauses hero auto-rotation beneath every
+//! modal style and restarts its countdown when the page becomes active again.
+
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use crate::catalog_fetch::{HeroRef, HubIdentity, HubRef, HubsView, PmsMovie};
+use crate::stores::hubs::HubsCmd;
+use crate::stores::{StoreCmd, StoreId, StoreWork};
+use crate::ui::card_row::{self, CardRow, RowStyle};
+use crate::ui::consts::*;
+use crate::ui::frame::Budget;
+use crate::ui::hero_logo::{self, HeroLogo, LogoRung};
+use crate::ui::icons::Icon;
+use crate::ui::landing_hero::{
+    base_scrim_ramp, stack_top as hero_stack_top, COL_W as HERO_COL_W,
+    TEXT_BOTTOM as HERO_TEXT_BOTTOM,
+};
+use nj_machine::machine::{
+    Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputEvent,
+    InputKind, InstanceId, Key, LogicalState, Machine, MachineId, Measure, Tick,
+};
+use nj_machine::present::{PresentEvent, Provenance};
+use crate::ui::screen::{
+    Activate, At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, Focusable,
+    GroupKind, GroupSpec, Hover, Link, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step,
+    Stop,
+};
+use crate::ui::text_view::TextView;
+use crate::ui::theme;
+use crate::ui::widgets::{
+    AmbientWash, Art, Button, CircleButton, ControlPalette, CtlPop, PageDots, PageGround,
+    StatusKind, StatusOverlay,
+};
+use crate::ui::{hero_alpha, on_axis, Env, Painter, Rect, Spring, View};
+
+use super::registry::{
+    Compaction, RowSeats, RowDiff, tile_facts, AppFx, AppMsg, HomeCmd, HomeGroupKey, HomeHubIdentity, HomeItemIdentity, HomeItemKey, HomeLike,
+    HomeMemory, HomeReq, HomeTab, LoopReq, PageMemory,
+};
+
+const HERO_GROUP: GroupId = GroupId(0);
+const FIRST_HUB_GROUP: u32 = 0x100;
+const HERO_PLAY_ELEM: u32 = 0;
+const HERO_INFO_ELEM: u32 = 1;
+const FIRST_ITEM_ELEM: u32 = 0x1000;
+const HERO_NBTN: usize = 2;
+
+/// Parent/container semantic strip keys. Positions are deliberately not encoded here.
+#[cfg(test)]
+pub(crate) const STRIP_HOME_ELEM: u32 = HomeTab::Home.strip_elem();
+#[cfg(test)]
+pub(crate) const STRIP_MOVIES_ELEM: u32 = HomeTab::Movies.strip_elem();
+#[cfg(test)]
+pub(crate) const STRIP_SHOWS_ELEM: u32 = HomeTab::Shows.strip_elem();
+#[cfg(test)]
+pub(crate) const STRIP_SEARCH_ELEM: u32 = HomeTab::Search.strip_elem();
+pub(crate) const STRIP_ACCOUNT_ELEM: u32 = crate::ui::dispatch::STRIP_BASE + 4;
+
+const MAX_ITEMS: usize = crate::catalog_fetch::MAX_SHELF_ITEMS;
+const HERO_FLIP_CD: f32 = 0.35;
+const HERO_AUTO_S: f32 = 8.0;
+const K_SLIDE: f32 = 130.0;
+const HERO_SLIDE_REST_PX: f32 = 0.5;
+/// How near its target the snap dive has to be, in snap units (0 = hero, 1 = grid), before this
+/// page calls the dive over — **together with [`SNAP_REST_VEL`], never alone.** `K_SNAP` is
+/// critically damped, so the dive spends its last dozen frames inside any position threshold worth
+/// picking while the picture is still visibly moving. Read by the present gate.
+const SNAP_REST_POS: f32 = 0.002;
+/// The velocity half of [`SNAP_REST_POS`], in snap units per second — the term that sees the
+/// critically damped tail the position test is blind to.
+const SNAP_REST_VEL: f32 = 0.01;
+const HERO_PREFETCH: usize = 1;
+const HERO_ART_CULL: f32 = 0.996;
+const HERO_WASH_W: [f32; 4] = [0.55, 0.55, 0.40, 0.40];
+
+const HERO_ROW_Y: f32 = HERO_TEXT_BOTTOM + theme::space::MD;
+const HERO_CTRL_D: f32 = StatusOverlay::CTRL_H;
+const HERO_CTRL_GAP: f32 = crate::ui::widgets::CTRL_GAP;
+const HERO_PAGER_D: f32 = HERO_CTRL_D * crate::ui::widgets::DISC_ICON_RATIO;
+const HERO_PAGER_BEARING: f32 =
+    HERO_PAGER_D * crate::ui::icons::ink_x(crate::ui::icons::Icon::Chevron).0;
+const HERO_PAGER_PAD: f32 = HERO_CTRL_GAP - HERO_PAGER_BEARING;
+
+// The same screen-side measurement seam as `screens/detail/hero.rs`. The frame produced here is
+// handed to `Button::draw`, so focus geometry and paint share one capability-derived width. The
+// widget should eventually expose these two private terms through `Button::pill_w_with`.
+const HERO_ICON_RATIO: f32 = 1.15;
+const HERO_ICON_GAP: f32 = 12.0;
+
+pub(crate) const SHAPE: &str = "HomeScreen{snap_target:f32,snap:{pos:f32,vel:f32},hero_flip_cd:f32,hero_auto:f32,covered:bool,visible_activation:Option<u32>,cta_available:bool,strip_chosen:bool,next_group:u32,next_elem:u32,groups:[HomeGroupKey{identity:HomeHubIdentity,group:u32}],items:[HomeItemKey{identity:HomeItemIdentity,elem:u32,last_row:u32,last_col:u32}],carousel:Option<(sid:u32,rk:str)>,outgoing:Option<(sid:u32,rk:str)>,hero_slide:{pos:f32,vel:f32},hero_dir:f32,hero_pop:{sp:[Spring{pos:f32,vel:f32};2],focused:Option<u32>},projected_generation:Option<u32>,grid:{scroll_y:{pos:f32,vel:f32},scroll_target:f32,rows:[{identity:HomeHubIdentity,group:u32,elems:[u32],motion:CardRow{pops:[(cell:i32,Spring);16],scroll_x:Spring,lift:Spring,band:Spring,focus:i32,base_y:f32}}]},restored_scroll:[(group:u32,scroll:f32)],restore_reveal:bool}";
+
+#[derive(Clone)]
+struct HubProjection {
+    identity: HomeHubIdentity,
+    group: GroupId,
+    elems: Vec<u32>,
+    // Keys depend on ordered server/item identities, not changing title/resume metadata.
+    // Empty rating keys carry the publication generation and are always rebuilt.
+    basis: Vec<(crate::catalog::ServerId, String)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Located {
+    Hero(usize),
+    Item(usize, usize),
+}
+
+impl Located {
+    /// On the shelves rather than the hero.
+    fn on_grid(self) -> bool {
+        matches!(self, Self::Item(..))
+    }
+}
+
+/// What a row index past the grid reads: a shelf at rest, so a stale index never panics.
+static RESTING: CardRow = CardRow::new();
+
+struct Grid {
+    /// One motion row per published row: `shelves.len() == rows.len()` once `sync_catalog` returns.
+    shelves: Vec<CardRow>,
+    scroll_y: Spring,
+    scroll_target: f32,
+}
+
+impl Grid {
+    fn new() -> Self {
+        Self {
+            shelves: Vec::new(),
+            scroll_y: Spring::at(0.0),
+            scroll_target: 0.0,
+        }
+    }
+
+    fn shelf(&self, row: usize) -> &CardRow {
+        self.shelves.get(row).unwrap_or(&RESTING)
+    }
+
+    fn eff_scroll(&self, row: usize, snap: f32) -> f32 {
+        self.shelf(row).scroll_x() * snap
+    }
+}
+
+struct Backdrop {
+    wash: AmbientWash,
+    grid_target: [[f32; 4]; 4],
+    art: Spring,
+    outgoing_art: Spring,
+    tex: (u32, f32, f32),
+    outgoing_tex: (u32, f32, f32),
+    keyed: Option<(crate::catalog::ServerId, String)>,
+}
+
+impl Backdrop {
+    fn new() -> Self {
+        Self {
+            wash: AmbientWash::flat(theme::SURFACE_APP),
+            grid_target: [theme::SURFACE_APP; 4],
+            art: Spring::at(0.0),
+            outgoing_art: Spring::at(0.0),
+            tex: (0, 0.0, 0.0),
+            outgoing_tex: (0, 0.0, 0.0),
+            keyed: None,
+        }
+    }
+
+    /// **Bind both art layers to the heroes the page names NOW**: resolve the selected and the
+    /// outgoing backdrop, and re-key the reveal springs when the selection changed. Idempotent —
+    /// a second call with the same heroes changes nothing — so it runs twice a frame: from
+    /// [`Self::update`] on the `Tick`, and again from `draw_page` immediately before the draw.
+    ///
+    /// The second call is the correctness half. A MANUAL flip is the hero's at-edge Left/Right,
+    /// which the dispatcher re-delivers to the page only once the focus engine reports the edge —
+    /// BEHIND the frame's `Tick` (`ui::dispatch`, `Outcome::Edge(EdgeRule::Screen)`). Layers bound
+    /// only on the tick were therefore the PREVIOUS pair on the press frame, drawn at the new
+    /// pair's slide offsets: the x = 0 slot showed whatever the last tick had called outgoing —
+    /// the hero two flips back while the previous slide was still settling, nothing (the bare
+    /// wash) on a settled billboard — for exactly one frame (owner report 2026-09-30). The
+    /// auto-advance flips inside `tick`, before `update`, and never showed it. Binding at the draw
+    /// makes the layers a function of the state the draw reads, whatever event changed it.
+    fn bind(
+        &mut self,
+        hero: Option<HeroRef<'_>>,
+        outgoing: Option<HeroRef<'_>>,
+        selected: Option<&(crate::catalog::ServerId, String)>,
+        snap: f32,
+    ) {
+        let resolve = |h: Option<HeroRef<'_>>| {
+            h.map(|h| crate::ui::widgets::resolve_tex_wh_on(h.item.sid.raw(), &h.item.art, 1280, 720, 0))
+                .unwrap_or((0, 0.0, 0.0))
+        };
+        if snap < HERO_ART_CULL {
+            self.tex = resolve(hero);
+            self.outgoing_tex = resolve(outgoing);
+        } else {
+            self.tex = (0, 0.0, 0.0);
+            self.outgoing_tex = (0, 0.0, 0.0);
+        }
+
+        let changed = match (self.keyed.as_ref(), selected) {
+            (Some((a, x)), Some((b, y))) => a != b || x != y,
+            (None, None) => false,
+            _ => true,
+        };
+        if changed {
+            nj_gfx::gfx::control_ground_invalidate();
+            self.outgoing_art.jump(self.art.pos);
+            self.art.jump(f32::from(self.tex.0 != 0));
+            if self.keyed.is_none() {
+                self.wash
+                    .jump(wash_corners(hero.map(|h| h.item), self.grid_target, snap));
+            }
+            self.keyed = selected.cloned();
+        }
+    }
+
+    fn update(
+        &mut self,
+        hero: Option<HeroRef<'_>>,
+        outgoing: Option<HeroRef<'_>>,
+        grid_item: Option<&PmsMovie>,
+        selected: Option<&(crate::catalog::ServerId, String)>,
+        snap: f32,
+        dt: f32,
+    ) {
+        self.bind(hero, outgoing, selected, snap);
+        // decorative hero-art reveal dissolve (same reason as the wash below)
+        nj_machine::idle::decorative(|| {
+            if self.tex.0 != 0 {
+                self.art.step(1.0, AmbientWash::K, dt);
+            }
+            if self.outgoing_tex.0 != 0 {
+                self.outgoing_art.step(1.0, AmbientWash::K, dt);
+            }
+        });
+        if let Some(item) = grid_item.filter(|m| m.has_blur) {
+            self.grid_target = AmbientWash::keyed(item.blur, PageGround::CARD_W);
+        }
+        // decorative colour dissolve under the page — must not hold the page-freeze snapshot
+        nj_machine::idle::decorative(|| {
+            self.wash.step(
+                wash_corners(hero.map(|h| h.item), self.grid_target, snap),
+                AmbientWash::K,
+                dt,
+            )
+        });
+    }
+
+    fn draw(&self, p: Painter, env: &Env, slide: Option<(f32, f32)>) {
+        let incoming_a = reveal(self.tex.0, &self.art);
+        let outgoing_a = reveal(self.outgoing_tex.0, &self.outgoing_art);
+        // THE GROUND: the wash, the one art layer dissolving over it (the snap dive, or the art
+        // fading in) and the atmospheric ramp over both, as ONE pass per pixel
+        // (`AmbientWash::draw_ground`). A hero FLIP slides two art layers, which one pass cannot
+        // carry, so there the art and the ramp stay layers of their own.
+        let wash = !wash_hidden(env.sp, incoming_a, slide.map(|_| outgoing_a))
+            && !self.wash.is_flat(theme::SURFACE_APP, AmbientWash::FLAT_EPS);
+        let art_in_ground = wash && slide.is_none() && env.sp < HERO_ART_CULL;
+        let ramp = (env.hero_a > 0.01 && slide.is_none()).then(|| hero_ramp(env.hero_a));
+        let ramp_in_ground = wash
+            && self.wash.draw_ground(
+                p,
+                Rect::FULL,
+                art_in_ground.then(|| hero_art(self.tex, env.sp, incoming_a)),
+                ramp,
+            );
+
+        let folded = !wash
+            && env.hero_a > 0.01
+            && env.sp < 0.001
+            && slide.is_none()
+            && self.tex.0 != 0
+            && incoming_a > 0.01
+            && crate::ui::widgets::hero_ground_armed();
+        if folded {
+            crate::ui::widgets::hero_ground(
+                p,
+                self.tex.0,
+                art_rect(self.tex, env.sp, 0.0),
+                incoming_a * (1.0 - env.sp),
+                base_scrim_ramp(env.hero_a),
+                env.hero_a,
+            );
+        }
+        if !folded && !art_in_ground && env.sp < HERO_ART_CULL {
+            if let Some((out_x, in_x)) = slide {
+                backdrop_art(p, self.outgoing_tex, env.sp, out_x, outgoing_a);
+                backdrop_art(p, self.tex, env.sp, in_x, incoming_a);
+            } else {
+                backdrop_art(p, self.tex, env.sp, 0.0, incoming_a);
+            }
+        }
+        if !folded && env.hero_a > 0.01 {
+            if !ramp_in_ground {
+                let [y0, knee, mid, foot] = base_scrim_ramp(env.hero_a);
+                p.rect(
+                    Rect::new(0.0, y0, SCR_W, knee - y0),
+                    0.0,
+                    theme::scrim(0.0),
+                    theme::scrim(mid),
+                    0.0,
+                );
+                p.rect(
+                    Rect::new(0.0, knee, SCR_W, SCR_H - knee),
+                    0.0,
+                    theme::scrim(mid),
+                    theme::scrim(foot),
+                    0.0,
+                );
+            }
+            crate::ui::widgets::hero_scrim(p, env.hero_a, false);
+        }
+    }
+}
+
+/// A card named by borrowed parts, so a lookup in the key table clones nothing.
+#[derive(Clone, Copy)]
+enum ItemRef<'a> {
+    Item { sid: crate::catalog::ServerId, rk: &'a str },
+    Slot { generation: u32, ordinal: u32 },
+}
+
+/// One hub's entries in the key table: positions in `HomeScreen::items`.
+#[derive(Default)]
+struct HubKeys {
+    by_rk: HashMap<Arc<str>, Vec<(crate::catalog::ServerId, usize)>>,
+    slots: HashMap<(u32, u32), usize>,
+}
+
+impl HubKeys {
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.by_rk.values().map(Vec::len).sum::<usize>() + self.slots.len()
+    }
+}
+
+pub(crate) struct HomeScreen {
+    entry: EntryId,
+    instance: InstanceId,
+
+    groups: Vec<HomeGroupKey>,
+    /// Shared with `memory()`: an unchanged republication leaves it shared, and only a real
+    /// write (a new key, a moved card, a prune) copies it. Mutate through `Arc::make_mut`.
+    items: Arc<Vec<HomeItemKey>>,
+    next_group: u32,
+    next_elem: u32,
+    rows: Vec<HubProjection>,
+    /// `elem` -> `(row, col)` for every card in `rows`, so [`HomeScreen::locate`] is a lookup
+    /// rather than a scan of every row. Derived in `sync_catalog`; not canon.
+    elem_at: HashMap<u32, (u32, u32)>,
+    /// `items` / `groups` looked up by identity, so keying a card is a hash probe rather than a
+    /// scan of the whole table. Positions into the two `Vec`s; kept in step by `push_item` /
+    /// `push_group`, the only places either grows. A prune compacts the tables and follows the
+    /// surviving index positions in place through `registry::Compaction`. Derived, not canon.
+    item_index: HashMap<HomeHubIdentity, HubKeys>,
+    group_index: HashMap<HomeHubIdentity, usize>,
+    projected_generation: Option<u32>,
+    projection_stale: bool,
+    volatile_keys: usize,
+    restored_scroll: Vec<(u32, f32)>,
+    restore_reveal: bool,
+
+    /// Selected hero ITEM identity. It is data, not focus.
+    carousel: Option<(crate::catalog::ServerId, String)>,
+    outgoing: Option<(crate::catalog::ServerId, String)>,
+    hero_flip_cd: f32,
+    hero_slide: Spring,
+    hero_dir: f32,
+    /// Seconds until the carousel auto-advances, hashed as logical state (`SHAPE`'s
+    /// `hero_auto:f32`). Deliberately still a raw per-frame decrement (phase 12 D4 did NOT move
+    /// this onto `motion::Ramp`): it is hashed across three committed replay fixtures, and a
+    /// `Ramp`'s absolute-`Tick.ms` math computes the same real quantity through a different float
+    /// operation sequence that measurably diverges the hash. `tick`'s own comment explains why
+    /// the timer deliberately reports no `Motion` while it counts.
+    hero_auto: f32,
+    /// `HomeCmd::PinHero` holds the billboard: the countdown above stops for the life of the page.
+    /// A screenshot pin only, never set by the product, and not logical state (no replay sets it).
+    hero_pinned: bool,
+    /// The container says this page is covered. For modals, `Navigation` emits `Cover` for the
+    /// first presentation and `Uncover` only when the last surface is dismissed, independent of
+    /// whether that surface's host-update policy is Live or Frozen.
+    covered: bool,
+
+    snap_target: f32,
+    /// **The page is where the pointer put it, not where focus would rest it.** Set by a wheel (the
+    /// pointer's edge glide, `app::input::EdgeScroll`) and by a hover, which moves focus but never
+    /// the page; cleared by a key's move and by a click, which bring the page back to the focused
+    /// shelf. While set, the tick does not pull `grid.scroll_target` to the focused row.
+    free: bool,
+    /// **A click that only brings a card into view.** A click on a shelf card the screen shows only
+    /// part of scrolls the page to it and does not open it: its press is dropped when it commits.
+    /// Cleared by any key.
+    reveal_press: Option<u32>,
+    /// Stable element still visible while the engine has already crossed the hero/grid door.
+    /// This is a press landing policy, not current focus, and retires at the visual midpoint.
+    visible_activation: Option<u32>,
+    cta_available: bool,
+    strip_chosen: bool,
+    snap: Spring,
+    status_ms: f32,
+    hero_pop: CtlPop<HERO_NBTN>,
+    backdrop: Backdrop,
+    grid: Grid,
+}
+
+impl HomeScreen {
+    pub(crate) fn new(entry: EntryId, id: InstanceId) -> Self {
+        Self {
+            entry,
+            instance: id,
+            groups: Vec::new(),
+            items: Arc::default(),
+            next_group: FIRST_HUB_GROUP,
+            next_elem: FIRST_ITEM_ELEM,
+            rows: Vec::new(),
+            elem_at: HashMap::new(),
+            item_index: HashMap::new(),
+            group_index: HashMap::new(),
+            projected_generation: None,
+            projection_stale: false,
+            volatile_keys: 0,
+            restored_scroll: Vec::new(),
+            restore_reveal: false,
+            carousel: None,
+            outgoing: None,
+            hero_flip_cd: 0.0,
+            hero_slide: Spring::at(1.0),
+            hero_dir: 1.0,
+            hero_auto: HERO_AUTO_S,
+            hero_pinned: false,
+            covered: false,
+            snap_target: 0.0,
+            free: false,
+            reveal_press: None,
+            visible_activation: None,
+            cta_available: false,
+            strip_chosen: false,
+            snap: Spring::at(0.0),
+            status_ms: 0.0,
+            hero_pop: CtlPop::new(),
+            backdrop: Backdrop::new(),
+            grid: Grid::new(),
+        }
+    }
+
+    pub(crate) fn restore(&mut self, memory: &HomeMemory) {
+        let mut taken_groups: HashSet<u32> = self.groups.iter().map(|k| k.group).collect();
+        for saved in &memory.groups {
+            if self.find_group(&saved.identity).is_none() {
+                assert!(taken_groups.insert(saved.group), "restored Home group collision");
+                self.push_group(saved.clone());
+            }
+        }
+        let mut taken_elems: HashSet<u32> = self.items.iter().map(|k| k.elem).collect();
+        for saved in memory.items.iter() {
+            if let Some(index) = self.find_item(&saved.identity) {
+                let existing = &self.items[index];
+                if (existing.last_row, existing.last_col) != (saved.last_row, saved.last_col) {
+                    let existing = &mut Arc::make_mut(&mut self.items)[index];
+                    existing.last_row = saved.last_row;
+                    existing.last_col = saved.last_col;
+                }
+            } else {
+                assert!(taken_elems.insert(saved.elem), "restored Home element collision");
+                self.push_item(saved.clone());
+            }
+        }
+        self.next_group = self.next_group.max(memory.next_group).max(FIRST_HUB_GROUP);
+        self.next_elem = self.next_elem.max(memory.next_elem).max(FIRST_ITEM_ELEM);
+        self.carousel = memory.carousel.clone();
+        self.strip_chosen = memory.strip_chosen;
+        self.grid.scroll_y.jump(memory.scroll_y);
+        self.grid.scroll_target = memory.scroll_y;
+        self.restored_scroll = memory.row_scroll.clone();
+        self.restore_reveal = true;
+        self.projection_stale = true;
+        self.projected_generation = None;
+    }
+
+    fn hub_identity(view: HubsView<'_>, row: usize, hub: HubRef<'_>) -> HomeHubIdentity {
+        match hub.identity {
+            Some(HubIdentity::ContinueWatching) => HomeHubIdentity::ContinueWatching,
+            Some(HubIdentity::Identifier { sid, id, key }) => HomeHubIdentity::Identifier {
+                sid,
+                id: id.into(),
+                key: key.into(),
+            },
+            Some(HubIdentity::Key { sid, key }) => HomeHubIdentity::Key {
+                sid,
+                key: key.into(),
+            },
+            None => HomeHubIdentity::Ephemeral {
+                generation: view.generation,
+                ordinal: row as u32,
+            },
+        }
+    }
+
+    fn find_group(&self, identity: &HomeHubIdentity) -> Option<usize> {
+        self.group_index.get(identity).copied()
+    }
+
+    fn push_group(&mut self, key: HomeGroupKey) {
+        Self::index_group(&mut self.group_index, &key, self.groups.len());
+        self.groups.push(key);
+    }
+
+    /// First wins, as the scan this replaced did.
+    fn index_group(index: &mut HashMap<HomeHubIdentity, usize>, key: &HomeGroupKey, at: usize) {
+        index.entry(key.identity.clone()).or_insert(at);
+    }
+
+    fn group_for(&mut self, identity: &HomeHubIdentity) -> GroupId {
+        if let Some(index) = self.find_group(identity) {
+            return GroupId(self.groups[index].group);
+        }
+        let group = self.next_group.max(FIRST_HUB_GROUP);
+        self.next_group = group
+            .checked_add(1)
+            .expect("Home group-key space exhausted");
+        self.push_group(HomeGroupKey {
+            identity: identity.clone(),
+            group,
+        });
+        GroupId(group)
+    }
+
+    /// Where `identity` sits in `items`. A probe by borrowed parts: no `String` is cloned.
+    fn find_item(&self, identity: &HomeItemIdentity) -> Option<usize> {
+        match identity {
+            HomeItemIdentity::Item { hub, sid, rk } => self.item_slot(hub, ItemRef::Item { sid: *sid, rk }),
+            HomeItemIdentity::Slot { hub, generation, ordinal } => {
+                self.item_slot(hub, ItemRef::Slot { generation: *generation, ordinal: *ordinal })
+            }
+        }
+    }
+
+    fn item_slot(&self, hub: &HomeHubIdentity, item: ItemRef<'_>) -> Option<usize> {
+        let keys = self.item_index.get(hub)?;
+        match item {
+            ItemRef::Item { sid, rk } => keys.by_rk.get(rk)?.iter().find(|(s, _)| *s == sid).map(|&(_, i)| i),
+            ItemRef::Slot { generation, ordinal } => keys.slots.get(&(generation, ordinal)).copied(),
+        }
+    }
+
+    fn push_item(&mut self, key: HomeItemKey) {
+        self.volatile_keys += usize::from(Self::volatile(&key));
+        Self::index_item(&mut self.item_index, &key, self.items.len());
+        Arc::make_mut(&mut self.items).push(key);
+    }
+
+    /// First wins, as the scan this replaced did.
+    fn index_item(index: &mut HashMap<HomeHubIdentity, HubKeys>, key: &HomeItemKey, at: usize) {
+        match &key.identity {
+            HomeItemIdentity::Item { hub, sid, rk } => {
+                let sids = index.entry(hub.clone()).or_default().by_rk.entry(rk.clone()).or_default();
+                if !sids.iter().any(|(s, _)| s == sid) {
+                    sids.push((*sid, at));
+                }
+            }
+            HomeItemIdentity::Slot { hub, generation, ordinal } => {
+                index.entry(hub.clone()).or_default().slots.entry((*generation, *ordinal)).or_insert(at);
+            }
+        }
+    }
+
+    /// The position of `item`'s key, minting one if the card has none.
+    fn item_registration(&mut self, hub: &HomeHubIdentity, item: ItemRef<'_>) -> usize {
+        if let Some(index) = self.item_slot(hub, item) {
+            return index;
+        }
+        let elem = self.next_elem.max(FIRST_ITEM_ELEM);
+        self.next_elem = elem
+            .checked_add(1)
+            .expect("Home element-key space exhausted");
+        let identity = match item {
+            ItemRef::Item { sid, rk } => HomeItemIdentity::Item { hub: hub.clone(), sid, rk: rk.into() },
+            ItemRef::Slot { generation, ordinal } => HomeItemIdentity::Slot { hub: hub.clone(), generation, ordinal },
+        };
+        self.push_item(HomeItemKey { identity, elem, last_row: 0, last_col: 0 });
+        self.items.len() - 1
+    }
+
+    /// Record where `index`'s card sits and return its elem. The table is written only when the
+    /// slot moved, so an unchanged republication leaves it shared with `memory()`.
+    fn place_item(&mut self, index: usize, row: u32, col: u32) -> u32 {
+        let key = &self.items[index];
+        if (key.last_row, key.last_col) != (row, col) {
+            let key = &mut Arc::make_mut(&mut self.items)[index];
+            key.last_row = row;
+            key.last_col = col;
+        }
+        self.items[index].elem
+    }
+
+    #[cfg(test)]
+    fn elem_for(&mut self, identity: HomeItemIdentity) -> u32 {
+        let (hub, item) = match &identity {
+            HomeItemIdentity::Item { hub, sid, rk } => (hub, ItemRef::Item { sid: *sid, rk }),
+            HomeItemIdentity::Slot { hub, generation, ordinal } => {
+                (hub, ItemRef::Slot { generation: *generation, ordinal: *ordinal })
+            }
+        };
+        let index = self.item_registration(hub, item);
+        self.items[index].elem
+    }
+
+    /// Reuse exact key projections at the same position; changed rows alone patch `elem_at`.
+    /// Payloads still come from the current view, so fresh metadata never needs key registration.
+    fn sync_catalog<H: HomeLike>(&mut self, cx: &Cx<'_, H>) {
+        let view = H::hubs(cx);
+        if self.projected_generation == Some(view.generation) { return; }
+        let mut seats = RowSeats::new(std::mem::take(&mut self.rows), view.hub_count());
+        let mut rows = Vec::with_capacity(view.hub_count());
+        let mut identities = HashSet::new();
+        let duplicate = (0..view.hub_count()).filter_map(|row| view.hub(row)?.identity)
+            .any(|identity| !identities.insert(identity));
+        for row in 0..view.hub_count() {
+            let Some(hub) = view.hub(row) else { continue };
+            let same = hub.identity.is_some() && seats.at(row)
+                .is_some_and(|old: &HubProjection| old.identity.borrowed() == hub.identity);
+            let cards = &hub.items[..hub.items.len().min(MAX_ITEMS)];
+            if same && !duplicate && !self.projection_stale && seats.at(row).is_some_and(|old|
+                old.basis.len() == cards.len()
+                    && old.basis.iter().zip(cards).all(|((sid, rk), item)|
+                        !item.rk.is_empty() && *sid == item.sid && *rk == item.rk)) {
+                rows.push(seats.keep(row));
+                continue;
+            }
+            let identity = Self::hub_identity(view, row, hub);
+            let from = seats.locate(row, same, &identity, |old| old.identity.clone());
+            let group = self.group_for(&identity);
+            let elems = cards.iter().enumerate().map(|(col, item)| {
+                let item = if item.rk.is_empty() {
+                    ItemRef::Slot { generation: view.generation, ordinal: col as u32 }
+                } else { ItemRef::Item { sid: item.sid, rk: &item.rk } };
+                let at = self.item_registration(&identity, item);
+                self.place_item(at, row as u32, col as u32)
+            }).collect();
+            seats.rebuilt(from);
+            rows.push(HubProjection { identity, group, elems,
+                basis: cards.iter().map(|item| (item.sid, item.rk.clone())).collect() });
+        }
+        let RowDiff { same_rows, matched, rebuilt, unclaimed } = seats.finish();
+        if !same_rows {
+            let old = std::mem::take(&mut self.grid.shelves);
+            self.grid.shelves = matched.iter().map(|from|
+                from.and_then(|at| old.get(at)).copied().unwrap_or_else(CardRow::new)).collect();
+        }
+        for (row, shelf) in rows.iter().zip(&mut self.grid.shelves) {
+            if let Some(&(_, scroll)) = self.restored_scroll.iter().find(|(group, _)| *group == row.group.0) {
+                shelf.restore_scroll(scroll, row.elems.len(), &RowStyle::HOME);
+            }
+        }
+        // Two provider rows may share identities and elements. A patch of one would otherwise
+        // remove the first-wins entry owned by its unchanged sibling; rebuild that map as before.
+        let patch = same_rows && !duplicate;
+        let was = if patch {
+            let mut was = HashMap::new();
+            for old in unclaimed {
+                for elem in old.elems {
+                    if let Some(at) = self.elem_at.remove(&elem) { was.insert(elem, at); }
+                }
+            }
+            for &row in &rebuilt {
+                for (col, &elem) in rows[row].elems.iter().enumerate() {
+                    self.elem_at.entry(elem).or_insert((row as u32, col as u32));
+                }
+            }
+            was
+        } else {
+            let was = std::mem::take(&mut self.elem_at);
+            for (row, hub) in rows.iter().enumerate() {
+                for (col, &elem) in hub.elems.iter().enumerate() {
+                    self.elem_at.entry(elem).or_insert((row as u32, col as u32));
+                }
+            }
+            was
+        };
+        self.rows = rows;
+        self.restored_scroll.retain(|(group, _)| {
+            view.state != crate::catalog_fetch::HubState::Ready
+                && !self.rows.iter().any(|row| row.group.0 == *group)
+        });
+        self.projected_generation = Some(view.generation);
+        self.projection_stale = false;
+        self.prune_keys(&was, view.generation, cx.focus.current.map(|key| key.elem));
+        self.reconcile_carousel(view);
+    }
+
+    fn volatile(key: &HomeItemKey) -> bool {
+        match &key.identity {
+            HomeItemIdentity::Slot { .. } => true,
+            HomeItemIdentity::Item { hub, .. } => matches!(hub, HomeHubIdentity::Ephemeral { .. }),
+        }
+    }
+
+    /// Bound the key tables. A key is only needed while its card is shown, was just shown (so a
+    /// focus on a card that rotated out can recover to its row), or is the focus. Volatile keys
+    /// (a `Slot` item, an item of an `Ephemeral` hub) carry their generation and can never match
+    /// again once their publication is gone, so those go at once; stable keys stay until the table
+    /// outgrows twice the shown cards plus 256, then the oldest go (elems are minted in order).
+    /// An `Ephemeral` group of an older generation is never projected again. A remembered cursor
+    /// older than what is retained recovers to the first row (`reconcile`). A Home whose hubs are
+    /// stable and whose cards carry rating keys, under the cap, drops nothing.
+    fn prune_keys(&mut self, was: &HashMap<u32, (u32, u32)>, generation: u32, focus: Option<u32>) {
+        let now = &self.elem_at;
+        if self.volatile_keys == 0 && self.items.len() <= 2 * now.len() + 256
+            && self.groups.iter().all(|key| !matches!(key.identity, HomeHubIdentity::Ephemeral { .. })) {
+            return;
+        }
+        let live = |elem: u32| now.contains_key(&elem) || was.contains_key(&elem) || Some(elem) == focus;
+        let mut drop: HashSet<u32> = self.items.iter()
+            .filter(|key| {
+                let volatile = match &key.identity {
+                    HomeItemIdentity::Slot { .. } => true,
+                    HomeItemIdentity::Item { hub, .. } => matches!(hub, HomeHubIdentity::Ephemeral { .. }),
+                };
+                volatile && !live(key.elem)
+            })
+            .map(|key| key.elem)
+            .collect();
+        let cap = 2 * now.len() + 256;
+        let kept = self.items.len() - drop.len();
+        if kept > cap {
+            let mut oldest: Vec<u32> = self.items.iter()
+                .map(|key| key.elem)
+                .filter(|&elem| !live(elem) && !drop.contains(&elem))
+                .collect();
+            oldest.sort_unstable();
+            drop.extend(oldest.into_iter().take(kept - cap));
+        }
+        let gone_groups = self.groups.iter().enumerate().filter_map(|(at, key)|
+            matches!(key.identity, HomeHubIdentity::Ephemeral { generation: g, .. } if g != generation).then_some(at)).collect();
+        if let Some(moved) = Compaction::remove(&mut self.groups, gone_groups) {
+            self.group_index.retain(|_, at| moved.follow(at));
+        }
+        if !drop.is_empty() {
+            let gone: Vec<_> = self.items.iter().enumerate().filter_map(|(at, key)| drop.contains(&key.elem).then_some(at)).collect();
+            self.volatile_keys -= self.items.iter().filter(|key| drop.contains(&key.elem) && Self::volatile(key)).count();
+            if let Some(moved) = Compaction::remove(Arc::make_mut(&mut self.items), gone) {
+                self.item_index.retain(|_, hub| {
+                    hub.by_rk.retain(|_, entries| { entries.retain_mut(|(_, at)| moved.follow(at)); !entries.is_empty() });
+                    hub.slots.retain(|_, at| moved.follow(at));
+                    !hub.by_rk.is_empty() || !hub.slots.is_empty()
+                });
+            }
+        }
+    }
+
+    fn identity_of(item: &PmsMovie) -> Option<(crate::catalog::ServerId, String)> {
+        (!item.rk.is_empty()).then(|| (item.sid, item.rk.clone()))
+    }
+
+    fn same_item(item: &PmsMovie, identity: &(crate::catalog::ServerId, String)) -> bool {
+        item.sid == identity.0 && item.rk == identity.1
+    }
+
+    fn hero_by_identity<'a>(
+        view: HubsView<'a>,
+        identity: &(crate::catalog::ServerId, String),
+    ) -> Option<HeroRef<'a>> {
+        (0..view.hero_count())
+            .filter_map(|i| view.hero(i))
+            .find(|h| Self::same_item(h.item, identity))
+    }
+
+    fn first_hero(view: HubsView<'_>) -> Option<HeroRef<'_>> {
+        view.hero(0).or_else(|| {
+            let hub = view.hub(0)?;
+            Some(HeroRef {
+                item: hub.items.first()?,
+            })
+        })
+    }
+
+    fn reconcile_carousel(&mut self, view: HubsView<'_>) {
+        if self
+            .carousel
+            .as_ref()
+            .and_then(|id| Self::hero_by_identity(view, id))
+            .is_some()
+        {
+            return;
+        }
+        self.outgoing = None;
+        self.hero_slide.jump(1.0);
+        self.carousel = Self::first_hero(view).and_then(|h| Self::identity_of(h.item));
+    }
+
+    fn selected_hero<'a>(&self, view: HubsView<'a>) -> Option<HeroRef<'a>> {
+        self.carousel
+            .as_ref()
+            .and_then(|id| Self::hero_by_identity(view, id))
+            .or_else(|| Self::first_hero(view))
+    }
+
+    fn outgoing_hero<'a>(&self, view: HubsView<'a>) -> Option<HeroRef<'a>> {
+        self.outgoing
+            .as_ref()
+            .and_then(|id| Self::hero_by_identity(view, id))
+    }
+
+    fn carousel_index(&self, view: HubsView<'_>) -> usize {
+        self.carousel
+            .as_ref()
+            .and_then(|id| {
+                (0..view.hero_count())
+                    .find(|&i| view.hero(i).is_some_and(|h| Self::same_item(h.item, id)))
+            })
+            .unwrap_or(0)
+    }
+
+    fn flip(&mut self, view: HubsView<'_>, dir: i32) -> bool {
+        let n = view.hero_count();
+        if n <= 1 || self.hero_flip_cd > 0.0 {
+            return false;
+        }
+        let cur = self.carousel_index(view).min(n - 1);
+        let next = (cur as i32 + dir).rem_euclid(n as i32) as usize;
+        let Some(current) = view.hero(cur).and_then(|h| Self::identity_of(h.item)) else {
+            return false;
+        };
+        let Some(incoming) = view.hero(next).and_then(|h| Self::identity_of(h.item)) else {
+            return false;
+        };
+        self.outgoing = Some(current);
+        self.carousel = Some(incoming);
+        self.hero_dir = dir as f32;
+        self.hero_slide.jump(0.0);
+        self.hero_flip_cd = HERO_FLIP_CD;
+        self.hero_auto = HERO_AUTO_S;
+        true
+    }
+
+    fn slide_offsets(&self) -> Option<(f32, f32)> {
+        self.outgoing.as_ref()?;
+        Some((
+            -self.hero_dir * self.hero_slide.pos * SCR_W,
+            self.hero_dir * (1.0 - self.hero_slide.pos) * SCR_W,
+        ))
+    }
+
+    fn locate(&self, elem: u32) -> Option<Located> {
+        match elem {
+            HERO_PLAY_ELEM => return Some(Located::Hero(0)),
+            HERO_INFO_ELEM => return Some(Located::Hero(1)),
+            _ => {}
+        }
+        self.elem_at
+            .get(&elem)
+            .map(|&(row, col)| Located::Item(row as usize, col as usize))
+    }
+
+    fn focused_loc(&self, focus: Option<FocusKey<u32>>) -> Option<Located> {
+        focus
+            .filter(|k| k.entry == self.entry)
+            .and_then(|k| self.locate(k.elem))
+    }
+
+    fn focused_grid(&self, focus: Option<FocusKey<u32>>) -> Option<(usize, usize)> {
+        match self.focused_loc(focus)? {
+            Located::Item(row, col) => Some((row, col)),
+            Located::Hero(_) => None,
+        }
+    }
+
+    /// The row whose label band is open (or opening) for `focus` — the focused card's row, and
+    /// `fallback` (the row a hero→grid door would open) otherwise.
+    fn band_row(&self, focus: Option<FocusKey<u32>>, fallback: usize) -> usize {
+        match self.focused_loc(focus) {
+            Some(Located::Item(row, _)) => row,
+            Some(Located::Hero(_)) | None => fallback,
+        }
+    }
+
+    fn visible_focus(&self, focus: Option<FocusKey<u32>>) -> Option<FocusKey<u32>> {
+        focus.map(|key| FocusKey {
+            entry: key.entry,
+            elem: self.activation_elem(key.elem),
+        })
+    }
+
+    fn hub<'a>(&self, view: HubsView<'a>, row: usize) -> Option<HubRef<'a>> {
+        (row < self.rows.len()).then(|| view.hub(row)).flatten()
+    }
+
+    fn item_at<'a>(&self, view: HubsView<'a>, row: usize, col: usize) -> Option<&'a PmsMovie> {
+        self.hub(view, row)?.items.get(col)
+    }
+
+    fn env(&self, dt: f32) -> Env {
+        let mut env = Env::inert();
+        env.dt = dt;
+        env.sp = self.snap.pos;
+        env.hero_a = hero_alpha(self.snap.pos, 0.55);
+        env
+    }
+
+    fn layout_grid(&mut self) {
+        let top = PEEK_Y + (GRID_TOP_Y - PEEK_Y) * self.snap.pos;
+        let mut flow = 0.0;
+        for shelf in &mut self.grid.shelves {
+            shelf.base_y = top + flow - self.grid.scroll_y.pos * self.snap.pos;
+            flow += card_row::ROW_PITCH_FIXED + shelf.under_band();
+        }
+    }
+
+    fn update_grid<H: HomeLike>(&mut self, view: HubsView<'_>, cx: &Cx<'_, H>, dt: f32) {
+        let focused = self.focused_grid(cx.focus.current);
+        let grid_live = self.snap.pos > 0.5;
+        for row in 0..self.grid.shelves.len() {
+            let count = self
+                .hub(view, row)
+                .map_or(0, |h| h.items.len().min(MAX_ITEMS));
+            let col = focused
+                .filter(|&(r, _)| grid_live && r == row)
+                .map(|(_, c)| c);
+            let Some(shelf) = self.grid.shelves.get_mut(row) else { continue };
+            // A row at exact rest is a fixed point of `update`: skipping it changes no bit.
+            if col.is_none() && shelf.at_exact_rest() {
+                continue;
+            }
+            shelf.update(count, col, &RowStyle::HOME, dt);
+        }
+        if let Some((row, _)) = focused.filter(|(r, _)| *r < self.rows.len() && !self.free) {
+            let (lo, hi) = row_reveal_band(shelf_top_settled(row, row));
+            self.grid.scroll_target = card_row::reveal(
+                self.grid.scroll_y.pos,
+                lo,
+                hi,
+                grid_max_scroll(self.rows.len()),
+            );
+        }
+        self.grid
+            .scroll_y
+            .step(self.grid.scroll_target, K_SCROLL, dt);
+        self.layout_grid();
+    }
+
+    fn tick<H: HomeLike>(&mut self, t: Tick, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
+        let dt = t.dt();
+        self.sync_catalog(cx);
+        let view = H::hubs(cx);
+        let cta_available = hero_group_len(view) > 0;
+        if cta_available
+            && !self.cta_available
+            && !self.strip_chosen
+            && cx
+                .focus
+                .current
+                .is_none_or(|key| key.elem >= crate::ui::dispatch::STRIP_BASE)
+        {
+            self.reseat(FocusTarget::ContainerGroup(HERO_GROUP), cx, fx);
+        }
+        self.cta_available = cta_available;
+        if self.rows.is_empty() {
+            self.snap_target = 0.0;
+            self.snap.jump(0.0);
+        }
+        self.status_ms = (self.status_ms + dt * 1000.0)
+            % (crate::ui::widgets::Spinner::PERIOD_MS as f32 * 1000.0);
+        self.hero_flip_cd = (self.hero_flip_cd - dt).max(0.0);
+        if self.outgoing.is_some() {
+            self.hero_slide.step(1.0, K_SLIDE, dt);
+            if (1.0 - self.hero_slide.pos).abs() * SCR_W < HERO_SLIDE_REST_PX {
+                self.hero_slide.jump(1.0);
+                self.outgoing = None;
+            }
+        }
+        if self.covered {
+            // Compact surfaces keep ticking their host page, unlike Sheet/Alert/Opaque surfaces.
+            // Cover/Uncover is the shared modal lifecycle across BOTH policies, so retain the
+            // countdown here and restart it exactly once when the last surface is dismissed.
+        } else if self.hero_pinned {
+            // Held by `HomeCmd::PinHero`: no countdown, no flip.
+        } else if self.snap.pos < 0.05 && view.hero_count() > 1 {
+            // Spelled as an assignment, not `-= dt`: bit-for-bit identical arithmetic to the
+            // pre-D4 accumulator, deliberately UNCHANGED — `hero_auto` is HASHED `LogicalState`
+            // (`SHAPE`'s `hero_auto:f32`) across three committed replay fixtures, and a
+            // `motion::Ramp`'s absolute-`Tick.ms` math computes the same real quantity through a
+            // different float operation sequence that measurably diverges the hash (verified:
+            // `tests/focusfp.sh --replay` on flow 1 disagreed from frame 7 on, once the arithmetic
+            // changed).
+            //
+            // It reports NO `Motion`, deliberately. Nothing draws `hero_auto`: it is a TIMER, not
+            // an animator (the `Timer` class of `docs/retui-invalidation-design.md`, not its
+            // `Ramp`), and the dispatcher delivers `Tick` to the page every loop iteration whether or not the
+            // frame presents (`nj_machine::idle`, "What this module does NOT do"), so the countdown runs
+            // on a closed gate while the page is uncovered and the flip it ends in is what wakes
+            // it — `outgoing` is set, and `moving` below reports the slide. Noting `Motion` on
+            // every countdown tick made a still billboard present at the full frame rate forever:
+            // every modal dismiss and every page pop came back to a Home that never went idle
+            // (~24 ms of GPU a frame on the TV), and the next transition's first frame paid that
+            // queue in its `glClear`.
+            // `a_settled_hero_counting_down_lets_the_gate_close_and_still_flips` holds both halves.
+            self.hero_auto = self.hero_auto - dt;
+            if self.hero_auto <= 0.0 {
+                self.hero_flip_cd = 0.0;
+                self.flip(view, 1);
+            }
+        } else {
+            self.hero_auto = HERO_AUTO_S;
+        }
+        self.snap
+            .step(pinned_snap(self.snap_target, self.rows.len()), K_SNAP, dt);
+        // ONE answer for "is the dive still running", read by the present gate below. See
+        // `SNAP_REST_POS`/`SNAP_REST_VEL` for why both terms are needed.
+        let snap_moving = (self.snap.pos - self.snap_target).abs() > SNAP_REST_POS
+            || self.snap.vel.abs() > SNAP_REST_VEL;
+        let engine_on_grid = self.focused_loc(cx.focus.current).is_some_and(Located::on_grid);
+        let picture_is_grid = self.snap.pos >= 0.5;
+        if engine_on_grid == picture_is_grid {
+            self.visible_activation = None;
+        }
+        let visible_focus = self.visible_focus(cx.focus.current);
+        let hero_focus = match self.focused_loc(visible_focus) {
+            Some(Located::Hero(i)) if status_read(view).is_none() => Some(i),
+            _ => None,
+        };
+        // decorative: an in-place scale of the focused control, no layout — must not hold the
+        // page-freeze snapshot (`idle::decorative`)
+        nj_machine::idle::decorative(|| self.hero_pop.step(hero_focus, dt));
+        let visible_cx: Cx<'_, H> = Cx {
+            views: cx.views,
+            tick: cx.tick,
+            measure: cx.measure,
+            press: cx.press,
+            focus: nj_machine::machine::FocusRead {
+                current: visible_focus,
+            ..Default::default() },
+            owner: cx.owner,
+        };
+        self.update_grid(view, &visible_cx, dt);
+
+        let grid_item = self
+            .focused_grid(visible_focus)
+            .and_then(|(r, c)| self.item_at(view, r, c));
+        let selected = self.selected_hero(view);
+        let outgoing = self.outgoing_hero(view);
+        self.backdrop.update(
+            selected,
+            outgoing,
+            grid_item,
+            self.carousel.as_ref(),
+            self.snap.pos,
+            dt,
+        );
+        self.prefetch(view);
+
+        let moving = self.outgoing.is_some()
+            || snap_moving
+            || matches!(status_read(view), Some((_, StatusKind::Working, _)));
+        if moving {
+            fx.note(PresentEvent::Motion);
+        }
+        // Route-owned work is queued only after this read-only step has completed.
+        fx.push(Fx::App(AppFx::StoreWork(StoreWork::Hubs)));
+        fx.push(Fx::App(AppFx::StoreWork(StoreWork::BrowseDiscovery)));
+    }
+
+    /// **The billboard's neighbours are HELD, not hoped for.** Both backdrops a flip can land on
+    /// (the carousel's ±[`HERO_PREFETCH`] slots, wrapping) are asked for through the DRAW path every
+    /// frame the billboard is up — from the moment an index is shown, busy pipeline or not, and
+    /// through the slide, so a flip re-arms its new neighbours on the flip itself. One mechanism
+    /// for the manual flip and the auto-advance alike: both call [`Self::flip`], and both land on
+    /// whatever this made resident.
+    ///
+    /// Why a draw probe and not a `warm`: a warm is speculation the source may drop — it runs only
+    /// into an idle pipeline, takes LRU age 0 (the FIRST victim of the next miss, so the two
+    /// neighbours and their logos evicted one another in a full store), and a warm never revives a
+    /// slot the render cache released. That was the manual-flip blink (owner report 2026-09-30):
+    /// a press within a second or so of the last flip found its backdrop not even requested, the
+    /// outgoing art slid off over the flat ground and the new one faded in afterwards, while the
+    /// 8 s countdown always gave the warm time to land. A probe is demand — LRU-touched,
+    /// evict-protected, re-armed after a release — and still goes through the source's queue and
+    /// the frame's upload [`Budget`] like every other picture. Its cost is the two neighbours'
+    /// residency (≈7.4 MB of the 44 MB ceiling) while Home's billboard is up.
+    ///
+    /// The neighbours' clearLogos stay speculative: a late logo is a small pop, not a blank panel.
+    fn prefetch(&self, view: HubsView<'_>) {
+        use crate::ui::tex::Warm;
+        if !neighbours_armed(self.snap.pos) {
+            return;
+        }
+        let mut order = [0i32; 2 * HERO_PREFETCH];
+        let count = prefetch_order(
+            self.carousel_index(view) as i32,
+            view.hero_count() as i32,
+            &mut order,
+        );
+        let neighbours = || order[..count].iter().filter_map(|&i| view.hero(i as usize));
+        for hero in neighbours() {
+            crate::ui::widgets::resolve_tex_wh_on(hero.item.sid.raw(), &hero.item.art, 1280, 720, 0);
+        }
+        if !(prefetch_armed(self.snap.pos, self.outgoing.is_some())
+            && crate::ui::tex::source_idle())
+        {
+            return;
+        }
+        for hero in neighbours() {
+            if crate::ui::tex::logo_warm(hero.item.sid.raw(), hero_logo_rk(hero.item))
+                == Warm::Claimed
+            {
+                return;
+            }
+        }
+    }
+
+    fn request_for_strip(elem: u32) -> Option<HomeReq> {
+        if elem == STRIP_ACCOUNT_ELEM { Some(HomeReq::Account) }
+        else { HomeTab::from_strip_elem(elem).map(HomeReq::Tab) }
+    }
+
+    fn reseat<H: HomeLike>(&mut self, focus: FocusTarget<u32>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
+        // Enter is queued behind this frame's Tick. Consume the CTA availability observed by
+        // this seating request now, so that Tick cannot queue an implicit initial Hero seat
+        // over the accepted target while the engine still holds its previous focus.
+        self.cta_available = hero_group_len(H::hubs(cx)) > 0;
+        fx.push(Fx::Deliver(
+            MachineId::Instance(self.instance),
+            Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus })),
+        ));
+    }
+
+    fn emit_item_menu<H: HomeLike>(&self, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
+        if self.snap.pos < 0.5 {
+            return Handled::No;
+        }
+        let Some((row, col)) = self.focused_grid(cx.focus.current) else {
+            return Handled::No;
+        };
+        let Some(item) = self.item_at(H::hubs(cx), row, col) else {
+            return Handled::No;
+        };
+        if item.rk.is_empty() {
+            return Handled::No;
+        }
+        fx.push(Fx::App(AppFx::Home(HomeReq::ItemMenu {
+            sid: item.sid,
+            rk: item.rk.clone(),
+        })));
+        fx.invalidate(Provenance::Input);
+        Handled::Yes
+    }
+
+    fn command<H: HomeLike>(
+        &mut self,
+        command: HomeCmd,
+        cx: &Cx<'_, H>,
+        fx: &mut Effects<'_, H>,
+    ) -> Handled {
+        match command {
+            HomeCmd::FocusGrid { row, col } => {
+                let Some(key) = self.dev_focus_key(row, col, cx) else {
+                    return Handled::No;
+                };
+                self.reseat(FocusTarget::Elem(key), cx, fx);
+            }
+            HomeCmd::Hero => {
+                self.strip_chosen = false;
+                self.reseat(FocusTarget::ContainerGroup(HERO_GROUP), cx, fx);
+            }
+            HomeCmd::FocusStrip(tab) => {
+                let elem = tab.strip_elem();
+                self.strip_chosen = true;
+                self.reseat(
+                    FocusTarget::Elem(FocusKey {
+                        entry: self.entry,
+                        elem,
+                    }),
+                    cx,
+                    fx,
+                );
+            }
+            HomeCmd::Flip(direction) => {
+                if direction == 0 || !self.flip(H::hubs(cx), direction.signum()) {
+                    return Handled::No;
+                }
+                fx.invalidate(Provenance::Input);
+            }
+            HomeCmd::SelectHero(index) | HomeCmd::PinHero(index) => {
+                let view = H::hubs(cx);
+                if view.hero_count() == 0 {
+                    return Handled::No;
+                }
+                let index = (index.max(0) as usize).min(view.hero_count() - 1);
+                let Some(hero) = view.hero(index) else {
+                    return Handled::No;
+                };
+                let Some(identity) = Self::identity_of(hero.item) else {
+                    return Handled::No;
+                };
+                self.carousel = Some(identity);
+                self.outgoing = None;
+                self.hero_slide.jump(1.0);
+                if matches!(command, HomeCmd::PinHero(_)) {
+                    self.hero_pinned = true;
+                    nj_base::eventlog::log(&format!("home: hero pinned at slot {index}"));
+                }
+                fx.invalidate(Provenance::Input);
+            }
+            HomeCmd::ItemMenu => return self.emit_item_menu(cx, fx),
+        }
+        Handled::Yes
+    }
+
+    fn activate<H: HomeLike>(&mut self, elem: u32, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
+        if let Some(req) = Self::request_for_strip(elem) {
+            fx.push(Fx::App(AppFx::Home(req)));
+            return;
+        }
+        let view = H::hubs(cx);
+        if status_read(view).is_some() && elem == HERO_PLAY_ELEM {
+            fx.push(Fx::App(AppFx::Store(
+                StoreId::Hubs,
+                StoreCmd::Hubs(HubsCmd::Retry),
+            )));
+            return;
+        }
+        let elem = self.activation_elem(elem);
+        let Some(located) = self.locate(elem) else {
+            return;
+        };
+        let (item, req) = match located {
+            Located::Hero(0) => {
+                let Some(item) = self.selected_hero(view).map(|h| h.item) else {
+                    return;
+                };
+                let resume_ns = crate::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
+                (
+                    item,
+                    HomeReq::Play {
+                        sid: item.sid,
+                        rk: item.rk.clone(),
+                        resume_ns,
+                    },
+                )
+            }
+            Located::Hero(1) => {
+                let Some(item) = self.selected_hero(view).map(|h| h.item) else {
+                    return;
+                };
+                (
+                    item,
+                    HomeReq::Detail {
+                        sid: item.sid,
+                        rk: item.rk.clone(),
+                    },
+                )
+            }
+            Located::Hero(_) => return,
+            Located::Item(row, col) => {
+                let Some(item) = self.item_at(view, row, col) else {
+                    return;
+                };
+                if self
+                    .rows
+                    .get(row)
+                    .is_some_and(|h| h.identity == HomeHubIdentity::ContinueWatching)
+                {
+                    let resume_ns =
+                        crate::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
+                    (
+                        item,
+                        HomeReq::Play {
+                            sid: item.sid,
+                            rk: item.rk.clone(),
+                            resume_ns,
+                        },
+                    )
+                } else {
+                    (
+                        item,
+                        HomeReq::Detail {
+                            sid: item.sid,
+                            rk: item.rk.clone(),
+                        },
+                    )
+                }
+            }
+        };
+        if !item.rk.is_empty() {
+            fx.push(Fx::App(AppFx::Home(req)));
+        }
+    }
+
+    fn draw_page<H: HomeLike>(&mut self, f: &mut DrawFrame<'_, '_, H>) {
+        nj_gfx::gfx::frame_clear(theme::CLEAR_RGB.0, theme::CLEAR_RGB.1, theme::CLEAR_RGB.2);
+        let view = H::hubs(f.cx);
+        let visible_focus = self.visible_focus(f.focus.current);
+        let env = self.env(0.0);
+        let focus = self.focused_loc(visible_focus);
+        let grid_focus = self.focused_grid(visible_focus);
+        let p = f.painter.alpha(f.page_alpha);
+        let slide = self.slide_offsets();
+        // Re-bind the art to the heroes `slide` is about: an event delivered after this frame's
+        // `Tick` (a manual flip) has changed them since `update` ran (`Backdrop::bind`).
+        self.backdrop.bind(
+            self.selected_hero(view),
+            self.outgoing_hero(view),
+            self.carousel.as_ref(),
+            self.snap.pos,
+        );
+        crate::ui::profile::phase("hm.backdrop", || self.backdrop.draw(p, &env, slide));
+        if env.hero_a > 0.01 {
+            crate::ui::profile::phase("hm.hero", || {
+                self.draw_hero(
+                    view,
+                    &env,
+                    p.alpha(env.hero_a),
+                    f.page_alpha,
+                    focus,
+                    f.measure,
+                    f.press.scale,
+                )
+            });
+        }
+        crate::ui::profile::phase("hm.grid", || {
+            self.draw_grid(view, &env, p, f.press.scale, grid_focus, f.measure)
+        });
+        crate::ui::profile::phase("hm.status", || self.draw_status(view, &env, p, focus));
+        crate::ui::testpat::underlay(p);
+        crate::ui::testpat::draw(p);
+        self.record_stops(f, view);
+    }
+
+    fn draw_hero(
+        &self,
+        view: HubsView<'_>,
+        env: &Env,
+        p: Painter,
+        page_alpha: f32,
+        focus: Option<Located>,
+        measure: &dyn Measure,
+        press_scale: f32,
+    ) {
+        let Some(hero) = self.selected_hero(view) else {
+            return;
+        };
+        if let Some((out_x, in_x)) = self.slide_offsets() {
+            if let Some(old) = self.outgoing_hero(view) {
+                let po = p.translate(out_x, 0.0);
+                hero_content(old.item, po, out_x, measure);
+                self.draw_hero_actions(old.item, env, po, out_x, false, page_alpha, focus, measure, press_scale);
+            }
+            let pi = p.translate(in_x, 0.0);
+            hero_content(hero.item, pi, in_x, measure);
+            self.draw_hero_actions(hero.item, env, pi, in_x, true, page_alpha, focus, measure, press_scale);
+        } else {
+            hero_content(hero.item, p, 0.0, measure);
+            self.draw_hero_actions(hero.item, env, p, 0.0, true, page_alpha, focus, measure, press_scale);
+        }
+        if view.hero_count() > 1 {
+            PageDots::new(view.hero_count())
+                .active(self.carousel_index(view))
+                .centered_at(SCR_W * 0.5, HERO_ROW_Y + HERO_CTRL_D + theme::space::SM)
+                .draw(env, p);
+        }
+    }
+
+    fn draw_hero_actions(
+        &self,
+        hero: &PmsMovie,
+        env: &Env,
+        p: Painter,
+        dx: f32,
+        live: bool,
+        page_alpha: f32,
+        focus: Option<Located>,
+        measure: &dyn Measure,
+        press_scale: f32,
+    ) {
+        let resumes = crate::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
+        let label = if resumes { nj_platform::i18n::msg::browse_home_continue_c() } else { nj_platform::i18n::msg::browse_detail_play_c() };
+        let pill = Rect::new(
+            MARGIN_X,
+            HERO_ROW_Y,
+            hero_pill_w(measure, label),
+            HERO_CTRL_D,
+        );
+        let info = Rect::new(
+            pill.x + pill.w + HERO_CTRL_GAP,
+            HERO_ROW_Y,
+            HERO_CTRL_D,
+            HERO_CTRL_D,
+        );
+        let mark_d = HERO_PAGER_D.round();
+        let mark = Rect::new(
+            info.x + info.w + HERO_PAGER_PAD,
+            HERO_ROW_Y + (HERO_CTRL_D - mark_d) * 0.5,
+            mark_d,
+            mark_d,
+        );
+        if !on_axis(
+            MARGIN_X + dx,
+            mark.x + mark.w + HERO_PAGER_PAD - MARGIN_X,
+            SCR_W,
+            0.0,
+        ) {
+            return;
+        }
+        let may_read = live && dx.abs() < 0.5 && page_alpha >= 0.999;
+        let palette = nj_gfx::gfx::sample_control_ground(
+            [pill.x + dx, pill.y, info.x + info.w - pill.x, pill.h],
+            may_read,
+        )
+        .map(ControlPalette::ambient)
+        .unwrap_or_default();
+        let pop = |i| if live { self.hero_pop.scale_with(i, press_scale) } else { 1.0 };
+        Button::new(label.as_ptr(), theme::size::BODY, pill)
+            .icon(Icon::Play)
+            .focused(focus == Some(Located::Hero(0)))
+            .palette(palette)
+            .scale(pop(0))
+            .draw(env, p);
+        CircleButton::new(c"".as_ptr())
+            .icon(Icon::Info)
+            .at(info.x, info.y)
+            .focused(focus == Some(Located::Hero(1)))
+            .palette(palette)
+            .scale(pop(1))
+            .draw(env, p);
+        crate::ui::icons::draw(p, Icon::Chevron, mark, theme::TEXT_SECONDARY);
+    }
+
+    /// Whether shelf `row` overlaps the screen vertically. The shelf spans from its heading's
+    /// line — ABOVE the cards — to the bottom of its label band. Culling by the card rect alone
+    /// left a heading already on screen undrawn until the first card pixel crossed the bottom
+    /// edge, so it popped in mid-scroll.
+    fn shelf_on_screen(&self, row: usize) -> bool {
+        let shelf = self.grid.shelf(row);
+        let top = heading_y(shelf.base_y, shelf.lift());
+        let bottom = shelf.base_y + CARD_H + shelf.under_band();
+        on_axis(top, bottom - top, SCR_H, 0.0)
+    }
+
+    fn draw_grid(
+        &self,
+        view: HubsView<'_>,
+        env: &Env,
+        p: Painter,
+        press_scale: f32,
+        focused: Option<(usize, usize)>,
+        measure: &dyn Measure,
+    ) {
+        for row in 0..self.rows.len() {
+            let Some(hub) = self.hub(view, row) else {
+                continue;
+            };
+            if !self.shelf_on_screen(row) {
+                continue;
+            }
+            let row_y = self.grid.shelf(row).base_y;
+            if env.sp > 0.02 {
+                card_row::draw_heading(
+                    p.alpha(env.sp),
+                    hub.title,
+                    hub.source,
+                    MARGIN_X,
+                    heading_y(row_y, self.grid.shelf(row).lift()),
+                    f32::INFINITY,
+                    measure,
+                );
+            }
+            for (col, item) in hub.items.iter().take(MAX_ITEMS).enumerate() {
+                if focused == Some((row, col)) && env.sp > 0.5 {
+                    continue;
+                }
+                let x = card_x(col, self.grid.eff_scroll(row, env.sp));
+                if !on_axis(x, CARD_W, SCR_W, GLOW_PAD) {
+                    continue;
+                }
+                let (rect, scale) = self.drawn_card_geometry(row, col, 1.0);
+                card_row::draw_tile(
+                    p,
+                    Art::Poster(Some(tile_facts::of(item))),
+                    rect,
+                    scale,
+                    &RowStyle::HOME,
+                    item.resume_frac(),
+                );
+            }
+        }
+        self.draw_focused_cell(view, env, p, press_scale, focused, measure);
+    }
+
+    fn draw_focused_cell(
+        &self,
+        view: HubsView<'_>,
+        env: &Env,
+        p: Painter,
+        press_scale: f32,
+        focused: Option<(usize, usize)>,
+        measure: &dyn Measure,
+    ) {
+        let Some((row, col)) = focused.filter(|_| env.sp > 0.5) else {
+            return;
+        };
+        let Some(hub) = self.hub(view, row) else {
+            return;
+        };
+        let Some(item) = hub.items.get(col) else {
+            return;
+        };
+        let (rect, scale) = self.drawn_card_geometry(row, col, press_scale);
+        let cw = self.rows[row].identity == HomeHubIdentity::ContinueWatching;
+        let mut label = if cw {
+            card_row::TileLabel::played(&item.title)
+        } else {
+            card_row::TileLabel::title(&item.title)
+        };
+        label.caption = card_row::focused_caption(&tile_facts::of(item), cw);
+        let count = hub.items.len().min(MAX_ITEMS);
+        // The grid draws at `scroll_x * snap` ([`Grid::eff_scroll`]), so the lag it still owes does too.
+        let lag = self.grid.shelf(row).settle_lag(count, col, &RowStyle::HOME) * self.snap.pos;
+        let label = label.revealed(self.grid.shelf(row).band_reveal()).settling(lag);
+        card_row::draw_focused(
+            p,
+            Art::Poster(Some(tile_facts::of(item))),
+            rect,
+            scale,
+            &RowStyle::HOME,
+            item.resume_frac(),
+            &label,
+            measure,
+        );
+    }
+
+    /// One drawn rectangle for the tile painter and the input map, including the press bounce.
+    fn drawn_card_geometry(&self, row: usize, col: usize, press_scale: f32) -> (Rect, f32) {
+        let scale = self.grid.shelf(row).scale(col)
+            * if press_scale > 0.0 { press_scale } else { 1.0 };
+        let rect = Rect::new(
+            card_x(col, self.grid.eff_scroll(row, self.snap.pos)),
+            self.grid.shelf(row).base_y + CARD_DY,
+            CARD_W,
+            CARD_H,
+        )
+        .scaled(scale);
+        (rect, scale)
+    }
+
+    fn draw_status(&self, view: HubsView<'_>, env: &Env, p: Painter, focus: Option<Located>) {
+        let Some(overlay) = status_overlay(view) else {
+            return;
+        };
+        overlay
+            .phase(self.status_ms as u32)
+            .focused(focus == Some(Located::Hero(0)))
+            .draw(env, p);
+    }
+
+    pub(crate) fn record_stops<H: HomeLike>(&self, f: &mut DrawFrame<'_, '_, H>, view: HubsView<'_>) {
+        if !f.records_stops() { return; }
+        let focus = f.focus.current;
+        let status = status_read(view);
+        let hero_len = if status.is_some() {
+            usize::from(status.is_some_and(|(_, _, a)| a.is_some()))
+        } else {
+            HERO_NBTN
+        };
+        if self.snap.pos < 0.5 {
+            for i in 0..hero_len {
+                let elem = if i == 0 {
+                    HERO_PLAY_ELEM
+                } else {
+                    HERO_INFO_ELEM
+                };
+                let Some(placed) = Focusable::<H>::place(self, &elem, f.cx, At::Drawn) else {
+                    continue;
+                };
+                f.stop(
+                    f.painter,
+                    Stop {
+                        key: FocusKey {
+                            entry: self.entry,
+                            elem,
+                        },
+                        rect: placed.rect,
+                        rest_rect: placed.rest_rect,
+                        clip: placed.clip,
+                        hover: Hover::Focus,
+                        activate: Activate::Press,
+                    },
+                );
+            }
+        }
+        if self.snap.pos >= 0.5 {
+            let focused_row = self.focused_grid(focus).map(|(row, _)| row);
+            for (row_index, row) in self.rows.iter().enumerate() {
+                // Keep the whole focused row hoverable while vertical reveal is in flight.
+                // Other partially visible rows must not steal focus as they pass the pointer.
+                let row_focused = focused_row == Some(row_index);
+                // A row off screen has nothing to hit; only the focused one keeps its stops.
+                if !row_focused && !self.shelf_on_screen(row_index) {
+                    continue;
+                }
+                for &elem in &row.elems {
+                    let Some(placed) = Focusable::<H>::place(self, &elem, f.cx, At::Drawn) else {
+                        continue;
+                    };
+                    let fully_visible = placed.rest_rect.y >= 40.0
+                        && placed.rest_rect.y + placed.rest_rect.h <= SCR_H - 20.0;
+                    let hover = if fully_visible || row_focused {
+                        Hover::Focus
+                    } else {
+                        Hover::OnlyIfFocused
+                    };
+                    f.stop(
+                        f.painter,
+                        Stop {
+                            key: FocusKey {
+                                entry: self.entry,
+                                elem,
+                            },
+                            rect: placed.rect,
+                            rest_rect: placed.rest_rect,
+                            clip: placed.clip,
+                            hover,
+                            activate: Activate::Press,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    pub(crate) fn hero_item<'a, H: HomeLike>(&self, cx: &Cx<'a, H>) -> Option<&'a PmsMovie> {
+        self.selected_hero(H::hubs(cx)).map(|h| h.item)
+    }
+
+    pub(crate) fn focused_item<'a, H: HomeLike>(
+        &self,
+        focus: Option<FocusKey<u32>>,
+        cx: &Cx<'a, H>,
+    ) -> Option<&'a PmsMovie> {
+        let view = H::hubs(cx);
+        match self.focused_loc(focus)? {
+            Located::Hero(_) => self.selected_hero(view).map(|h| h.item),
+            Located::Item(row, col) => self.item_at(view, row, col),
+        }
+    }
+
+    pub(crate) fn grid_position<H: HomeLike>(
+        &self,
+        focus: Option<FocusKey<u32>>,
+        _cx: &Cx<'_, H>,
+    ) -> Option<(usize, usize)> {
+        self.focused_grid(focus)
+    }
+
+    /// How many cards shelf `row` holds, once the catalog has projected it.
+    #[cfg(feature = "devtriggers")]
+    pub(crate) fn shelf_len(&self, row: usize) -> Option<usize> {
+        self.rows.get(row).map(|projection| projection.elems.len())
+    }
+
+    /// Diagnostic view of the actual animated state: snap, retained shelf offset,
+    /// shelf velocity. No second motion owner or stored telemetry state.
+    #[cfg(feature = "devtriggers")]
+    pub(crate) fn motion_witness(&self, row: usize) -> Option<[f32; 3]> {
+        self.rows.get(row)?;
+        Some([self.snap.pos, self.grid.shelf(row).scroll_x(), self.grid.shelf(row).scroll_velocity()])
+    }
+
+    pub(crate) fn snap_target(&self) -> f32 {
+        self.snap_target
+    }
+
+    /// Where the hero-to-grid dive actually IS this frame (`snap_target` is where it is going).
+    /// The frame-drop line carries both, so a slow frame can be placed on the dive's curve.
+    pub(crate) fn snap_pos(&self) -> f32 {
+        self.snap.pos
+    }
+
+    pub(crate) fn focused_rect<H: HomeLike>(
+        &self,
+        focus: Option<FocusKey<u32>>,
+        cx: &Cx<'_, H>,
+        at: At,
+    ) -> Option<Rect> {
+        let key = focus.filter(|k| k.entry == self.entry)?;
+        self.focused_grid(Some(key))?;
+        Focusable::<H>::place(self, &key.elem, cx, at).map(|p| p.rect)
+    }
+
+    pub(crate) fn redraw_focused<H: HomeLike>(
+        &self,
+        f: &mut DrawFrame<'_, '_, H>,
+        focus: Option<FocusKey<u32>>,
+    ) {
+        let Some(key) = focus.filter(|k| k.entry == self.entry) else {
+            return;
+        };
+        let Some((row, col)) = self.focused_grid(Some(key)) else {
+            return;
+        };
+        let view = H::hubs(f.cx);
+        let env = self.env(0.0);
+        let p = f.painter.alpha(f.page_alpha);
+        let cut = crate::ui::widgets::TOP_BAR_BOTTOM;
+        let _clip = f.clip(p, Rect::new(0.0, cut, SCR_W, SCR_H - cut));
+        self.draw_focused_cell(view, &env, p, f.press.scale, Some((row, col)), f.measure);
+    }
+
+    pub(crate) fn dev_focus_key<H: HomeLike>(
+        &self,
+        row: usize,
+        col: usize,
+        _cx: &Cx<'_, H>,
+    ) -> Option<FocusKey<u32>> {
+        Some(FocusKey {
+            entry: self.entry,
+            elem: *self.rows.get(row)?.elems.get(col)?,
+        })
+    }
+}
+
+impl LogicalState for HomeScreen {
+    fn write(&self, c: &mut Canon) {
+        // Exhaustive field census. Entry/instance identity is encoded by Navigation; spinner
+        // phase and backdrop resources only paint. Every motion value queried by input/reveal
+        // is encoded below, including velocities that determine the next Tick's answer.
+        let Self { entry: _, instance: _, groups: _, items: _, next_group: _, next_elem: _,
+            // `elem_at` is derived from `rows`, which the census already covers via its elems.
+            // `item_index` / `group_index` are caches of `items` / `groups`, which are covered.
+            rows: _, elem_at: _, item_index: _, group_index: _, projected_generation: _, projection_stale: _, volatile_keys: _, restored_scroll: _, restore_reveal: _, carousel: _,
+            outgoing: _, hero_flip_cd: _, hero_slide: _, hero_dir: _, hero_auto: _, hero_pinned: _, covered: _,
+            snap_target: _,
+            // Whether the tick pulls the scroll to the focused shelf. What it decides is
+            // `grid.scroll_target`, encoded below, and it is a hand-off from the pointer's events.
+            free: _,
+            // A press hand-off from a click to its commit, like `free`.
+            reveal_press: _,
+            visible_activation: _, cta_available: _, strip_chosen: _, snap: _, status_ms: _,
+            hero_pop: _, backdrop: _, grid: _ } = self;
+        c.f32(self.snap_target)
+            .f32(self.snap.pos).f32(self.snap.vel)
+            .f32(self.hero_flip_cd)
+            .f32(self.hero_auto)
+            .bool(self.covered)
+            .option(self.visible_activation, |c, elem| {
+                c.u32(elem);
+            })
+            .bool(self.cta_available)
+            .bool(self.strip_chosen)
+            .u32(self.next_group)
+            .u32(self.next_elem)
+            .seq(self.groups.len());
+        for key in &self.groups {
+            write_hub_identity(&key.identity, c);
+            c.u32(key.group);
+        }
+        c.seq(self.items.len());
+        for key in self.items.iter() {
+            write_item_identity(&key.identity, c);
+            c.u32(key.elem).u32(key.last_row).u32(key.last_col);
+        }
+        c.option(self.carousel.as_ref(), |c, (sid, rk)| {
+            c.u32(u32::from(sid.raw())).str(rk);
+        });
+        c.option(self.outgoing.as_ref(), |c, (sid, rk)| {
+            c.u32(u32::from(sid.raw())).str(rk);
+        });
+        c.f32(self.hero_slide.pos).f32(self.hero_slide.vel).f32(self.hero_dir);
+        self.hero_pop.write_motion(c);
+        c.option(self.projected_generation, |c, generation| { c.u32(generation); });
+        c.f32(self.grid.scroll_y.pos).f32(self.grid.scroll_y.vel)
+            .f32(self.grid.scroll_target).seq(self.rows.len());
+        for (index, row) in self.rows.iter().enumerate() {
+            write_hub_identity(&row.identity, c);
+            c.u32(row.group.0).seq(row.elems.len());
+            for elem in &row.elems { c.u32(*elem); }
+            self.grid.shelf(index).write_motion(c);
+        }
+        c.seq(self.restored_scroll.len());
+        for &(group, scroll) in &self.restored_scroll { c.u32(group).f32(scroll); }
+        c.bool(self.restore_reveal);
+    }
+
+    fn probe(&self, out: &mut String) {
+        out.push_str("home");
+    }
+}
+
+impl<H: HomeLike> Focusable<H> for HomeScreen {
+    fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<GroupSpec>) {
+        let view = H::hubs(cx);
+        let hero_len = hero_group_len(view);
+        let hero_end = self
+            .hero_button_rect(view, hero_len.saturating_sub(1), cx.measure)
+            .unwrap_or(Rect::new(MARGIN_X, HERO_ROW_Y, 0.0, HERO_CTRL_D));
+        out.push(GroupSpec {
+            id: HERO_GROUP,
+            kind: GroupKind::Row { wrap: false },
+            seat: Seat::First,
+            // The hero is reached only through declared strip/first-shelf links. Its fixed
+            // billboard extent remains on the page while folded and must never win a geometric
+            // search from a lower shelf.
+            reachable: AxisMask(0),
+            edge: [
+                EdgeRule::Geometric,
+                EdgeRule::Geometric,
+                EdgeRule::Screen,
+                EdgeRule::Screen,
+            ],
+            extent: Rect::new(
+                MARGIN_X,
+                HERO_ROW_Y,
+                hero_end.x + hero_end.w - MARGIN_X,
+                HERO_CTRL_D,
+            ),
+            len: hero_len,
+            elem: ElemKind::Control,
+        });
+        let band_row = self.band_row(cx.focus.current, 0);
+        for (row, projection) in self.rows.iter().enumerate() {
+            let top = GRID_TOP_Y + shelf_top_settled(row, band_row) - self.grid.scroll_target;
+            out.push(GroupSpec {
+                id: projection.group,
+                kind: GroupKind::Row { wrap: false },
+                seat: Seat::Nearest,
+                reachable: AxisMask::BOTH,
+                edge: [
+                    EdgeRule::Geometric,
+                    EdgeRule::Geometric,
+                    EdgeRule::Stop,
+                    EdgeRule::Stop,
+                ],
+                extent: Rect::new(
+                    MARGIN_X,
+                    top + CARD_DY,
+                    SCR_W - 2.0 * MARGIN_X,
+                    CARD_H + card_row::UNDER_LABEL_H,
+                ),
+                len: projection.elems.len(),
+                elem: ElemKind::Card,
+            });
+        }
+    }
+
+    fn group_of(&self, key: &u32, cx: &Cx<'_, H>) -> Option<GroupId> {
+        match self.locate(*key)? {
+            Located::Hero(index) => (index < hero_group_len(H::hubs(cx))).then_some(HERO_GROUP),
+            Located::Item(row, _) => self.rows.get(row).map(|r| r.group),
+        }
+    }
+
+    fn neighbour(&self, key: FocusKey<u32>, dir: Dir, cx: &Cx<'_, H>) -> Step<u32> {
+        let hero_len = hero_group_len(H::hubs(cx));
+        let next = match self.locate(key.elem) {
+            Some(Located::Hero(i)) => match dir {
+                Dir::Left if i > 0 => Some(HERO_PLAY_ELEM),
+                Dir::Right if i + 1 < hero_len => Some(HERO_INFO_ELEM),
+                _ => None,
+            },
+            Some(Located::Item(row, col)) => match dir {
+                Dir::Left if col > 0 => self
+                    .rows
+                    .get(row)
+                    .and_then(|r| r.elems.get(col - 1))
+                    .copied(),
+                Dir::Right => self
+                    .rows
+                    .get(row)
+                    .and_then(|r| r.elems.get(col + 1))
+                    .copied(),
+                _ => None,
+            },
+            None => None,
+        };
+        next.map(|elem| {
+            Step::Move(FocusKey {
+                entry: key.entry,
+                elem,
+            })
+        })
+        .unwrap_or(Step::Edge)
+    }
+
+    fn place(&self, key: &u32, cx: &Cx<'_, H>, at: At) -> Option<Placed> {
+        let view = H::hubs(cx);
+        match self.locate(*key)? {
+            Located::Hero(index) => {
+                let mut base = self.hero_button_rect(view, index, cx.measure)?;
+                if status_read(view).is_some() {
+                    // StatusOverlay's lone action has no focus pop or press scale by design.
+                    return Some(Placed { rect: base, rest_rect: base, clip: Rect::FULL,
+                        index: Some(index as u32) });
+                }
+                if matches!(at, At::Drawn) {
+                    base.x += self.slide_offsets().map_or(0.0, |(_, incoming)| incoming);
+                }
+                let scale = match at {
+                    At::Drawn => self.hero_pop.scale_with(index, cx.press.scale),
+                    At::SpringTarget => {
+                        if self.focused_loc(cx.focus.current) == Some(Located::Hero(index)) {
+                            crate::ui::widgets::CTRL_FOCUS_SCALE
+                        } else {
+                            1.0
+                        }
+                    }
+                };
+                Some(Placed {
+                    rect: base.scaled(scale),
+                    rest_rect: base.scaled(crate::ui::widgets::CTRL_FOCUS_SCALE),
+                    clip: Rect::FULL,
+                    index: Some(index as u32),
+                })
+            }
+            Located::Item(row, col) => {
+                let shelf = self.grid.shelves.get(row)?;
+                let snap = match at {
+                    At::Drawn => self.snap.pos,
+                    At::SpringTarget => self.snap_target,
+                };
+                let y = match at {
+                    At::Drawn => shelf.base_y,
+                    At::SpringTarget => {
+                        let focus_row = self
+                            .focused_grid(cx.focus.current)
+                            .map(|(r, _)| r)
+                            .unwrap_or(row);
+                        GRID_TOP_Y + shelf_top_settled(row, focus_row) - self.grid.scroll_target
+                    }
+                };
+                let base = Rect::new(
+                    card_x(col, self.grid.eff_scroll(row, snap)),
+                    y + CARD_DY,
+                    CARD_W,
+                    CARD_H,
+                );
+                let scale = match at {
+                    At::Drawn => shelf.scale(col),
+                    At::SpringTarget => {
+                        if self.focused_grid(cx.focus.current) == Some((row, col)) {
+                            RowStyle::HOME.focus_scale
+                        } else {
+                            1.0
+                        }
+                    }
+                };
+                Some(Placed {
+                    rect: if matches!(at, At::Drawn) {
+                        let focused = self.snap.pos > 0.5
+                            && self.focused_grid(self.visible_focus(cx.focus.current)) == Some((row, col));
+                        self.drawn_card_geometry(row, col, if focused { cx.press.scale } else { 1.0 }).0
+                    } else { base.scaled(scale) },
+                    rest_rect: base.scaled(RowStyle::HOME.focus_scale),
+                    clip: Rect::new(
+                        0.0,
+                        crate::ui::widgets::TOP_BAR_BOTTOM,
+                        SCR_W,
+                        SCR_H - crate::ui::widgets::TOP_BAR_BOTTOM,
+                    ),
+                    index: Some(col as u32),
+                })
+            }
+        }
+    }
+
+    fn reconcile(&self, want: FocusKey<u32>, cx: &Cx<'_, H>) -> FocusKey<u32> {
+        if let Some(located) = self.locate(want.elem) {
+            let valid = match located {
+                Located::Hero(index) => index < hero_group_len(H::hubs(cx)),
+                Located::Item(_, _) => true,
+            };
+            if valid {
+                return want;
+            }
+        }
+        if let Some(saved) = self.items.iter().find(|k| k.elem == want.elem) {
+            let hub_identity = match &saved.identity {
+                HomeItemIdentity::Item { hub, .. } | HomeItemIdentity::Slot { hub, .. } => hub,
+            };
+            if let Some(row) = self.rows.iter().find(|r| &r.identity == hub_identity)
+                .or_else(|| self.rows.get((saved.last_row as usize).min(self.rows.len().saturating_sub(1)))) {
+                let col = (saved.last_col as usize).min(row.elems.len().saturating_sub(1));
+                if let Some(&elem) = row.elems.get(col) {
+                    return FocusKey {
+                        entry: want.entry,
+                        elem,
+                    };
+                }
+            }
+        }
+        self.rows
+            .iter()
+            .find_map(|r| r.elems.first().copied())
+            .map(|elem| FocusKey {
+                entry: want.entry,
+                elem,
+            })
+            .unwrap_or(FocusKey {
+                entry: want.entry,
+                elem: HERO_PLAY_ELEM,
+            })
+    }
+
+    fn seat(&self, group: GroupId, from: Placed, _cx: &Cx<'_, H>) -> FocusKey<u32> {
+        if group == HERO_GROUP {
+            return FocusKey {
+                entry: self.entry,
+                elem: HERO_PLAY_ELEM,
+            };
+        }
+        let Some((row_index, row)) = self.rows.iter().enumerate().find(|(_, r)| r.group == group)
+        else {
+            return FocusKey {
+                entry: self.entry,
+                elem: HERO_PLAY_ELEM,
+            };
+        };
+        let col = card_row::column_near_x(
+            from.rect.cx(),
+            MARGIN_X,
+            CARD_W + GAP,
+            CARD_W,
+            self.grid.shelf(row_index).scroll_x(),
+            row.elems.len(),
+            from.index.unwrap_or(0) as usize,
+        );
+        FocusKey {
+            entry: self.entry,
+            elem: row.elems.get(col).copied().unwrap_or(HERO_PLAY_ELEM),
+        }
+    }
+}
+
+impl HomeScreen {
+    fn activation_elem(&self, engine_elem: u32) -> u32 {
+        let engine_grid = self.locate(engine_elem).is_some_and(Located::on_grid);
+        let picture_grid = self.snap.pos >= 0.5;
+        if engine_grid != picture_grid {
+            self.visible_activation.unwrap_or(engine_elem)
+        } else {
+            engine_elem
+        }
+    }
+
+    fn hero_button_rect(
+        &self,
+        view: HubsView<'_>,
+        index: usize,
+        measure: &dyn Measure,
+    ) -> Option<Rect> {
+        if let Some((_, _, action)) = status_read(view) {
+            if index != 0 || action.is_none() {
+                return None;
+            }
+            return status_overlay(view)?.action_frame_measured(measure);
+        }
+        let hero = self.selected_hero(view)?.item;
+        let resumes = crate::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
+        let label = if resumes { nj_platform::i18n::msg::browse_home_continue_c() } else { nj_platform::i18n::msg::browse_detail_play_c() };
+        let pill = Rect::new(
+            MARGIN_X,
+            HERO_ROW_Y,
+            hero_pill_w(measure, label),
+            HERO_CTRL_D,
+        );
+        match index {
+            0 => Some(pill),
+            1 => Some(Rect::new(
+                pill.x + pill.w + HERO_CTRL_GAP,
+                HERO_ROW_Y,
+                HERO_CTRL_D,
+                HERO_CTRL_D,
+            )),
+            _ => None,
+        }
+    }
+}
+
+impl<H: HomeLike> Machine<H> for HomeScreen {
+    type Ev = ScreenEvent<H>;
+
+    fn step(&mut self, ev: &Self::Ev, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
+        if let ScreenEvent::Input(InputEvent { kind: InputKind::Key { .. }, .. }) = ev {
+            self.reveal_press = None;
+        }
+        // A click brings the page to what it clicked, the way a key's move does; a click on a
+        // card the screen shows only part of does only that (`reveal_press`).
+        if let ScreenEvent::Input(InputEvent { kind: InputKind::Click { hit: Some(elem), .. }, .. }) = ev {
+            if let Some(loc) = self.locate(*elem) {
+                self.reveal_press = matches!(loc, Located::Item(..))
+                    .then(|| Focusable::<H>::place(self, elem, cx, At::Drawn))
+                    .flatten()
+                    .filter(|placed| placed.rect.y < 0.0 || placed.rect.y + placed.rect.h > SCR_H)
+                    .map(|_| *elem);
+                self.free = false;
+                self.snap_target = if loc.on_grid() { 1.0 } else { 0.0 };
+                if let Located::Item(row, _) = loc {
+                    if let Some(shelf) = self.grid.shelves.get_mut(row) { shelf.unfree(); }
+                }
+                fx.invalidate(Provenance::Input);
+            }
+        }
+        match ev {
+            // The pointer's sideways glide moves the shelf under it, which stays where it put it
+            // until a key moves along it or a click lands on one of its cards (`CardRow::glide`).
+            ScreenEvent::Input(InputEvent { kind: InputKind::Pan { dx, y, .. }, .. }) => {
+                if dx.is_finite() {
+                    let under = (0..self.grid.shelves.len()).find(|&row| {
+                        let shelf = self.grid.shelf(row);
+                        let top = heading_y(shelf.base_y, shelf.lift());
+                        self.shelf_on_screen(row) && *y >= top && *y < shelf.base_y + CARD_H + shelf.under_band()
+                    });
+                    if let (Some(row), Some(n)) = (under, under.and_then(|row| self.rows.get(row)).map(|hub| hub.elems.len())) {
+                        if let Some(shelf) = self.grid.shelves.get_mut(row) {
+                            shelf.glide(*dx, n, &RowStyle::HOME);
+                            fx.invalidate(Provenance::Input);
+                        }
+                    }
+                }
+                Handled::Yes
+            }
+            // A wheel (the pointer's edge glide, a fractional one every frame) moves the page
+            // itself, focus staying where it is: down from the hero into the shelves, then through
+            // them by a row's pitch; up through the shelves, then back to the hero.
+            ScreenEvent::Input(InputEvent { kind: InputKind::Wheel { dy }, .. }) => {
+                if !dy.is_finite() || self.rows.is_empty() {
+                    return Handled::Yes;
+                }
+                self.free = true;
+                let max = grid_max_scroll(self.rows.len());
+                let to = self.grid.scroll_target - dy * card_row::ROW_PITCH_FIXED;
+                if *dy > 0.0 {
+                    if self.snap_target >= 0.5 && self.grid.scroll_target > 0.0 {
+                        self.grid.scroll_target = to.max(0.0);
+                    } else {
+                        self.snap_target = 0.0;
+                    }
+                } else if self.snap_target < 0.5 {
+                    self.snap_target = 1.0;
+                } else {
+                    self.grid.scroll_target = to.min(max.max(self.grid.scroll_target));
+                }
+                fx.invalidate(Provenance::Input);
+                Handled::Yes
+            }
+            ScreenEvent::Mount => {
+                self.sync_catalog(cx);
+                Handled::Yes
+            }
+            ScreenEvent::RestoreMemory(PageMemory::Home(memory)) => {
+                self.restore(memory);
+                self.sync_catalog(cx);
+                self.cta_available = hero_group_len(H::hubs(cx)) > 0;
+                Handled::Yes
+            }
+            ScreenEvent::Enter(_) => {
+                self.sync_catalog(cx);
+                fx.invalidate(Provenance::Nav);
+                Handled::Yes
+            }
+            ScreenEvent::Cover => {
+                self.covered = true;
+                Handled::Yes
+            }
+            ScreenEvent::Uncover => {
+                self.covered = false;
+                self.hero_auto = HERO_AUTO_S;
+                self.sync_catalog(cx);
+                fx.invalidate(Provenance::Nav);
+                Handled::Yes
+            }
+            ScreenEvent::Tick(tick) => {
+                self.tick(*tick, cx, fx);
+                Handled::Yes
+            }
+            ScreenEvent::StoreChanged(ord, _) if *ord == StoreId::Hubs.ord() => {
+                self.projected_generation = None;
+                self.sync_catalog(cx);
+                if self.rows.is_empty() {
+                    self.snap_target = 0.0;
+                }
+                fx.invalidate(Provenance::Landing(fx.from()));
+                Handled::Yes
+            }
+            ScreenEvent::FocusMoved { from, to, by } => {
+                let from_loc = from.and_then(|key| self.locate(key.elem));
+                let to_loc = self.locate(to.elem);
+                if let (Some(a), Some(b)) = (from_loc, to_loc) {
+                    if a.on_grid() != b.on_grid() {
+                        self.visible_activation = from.map(|key| key.elem);
+                    }
+                }
+                // A hover moves focus, never the page: the pointer scrolls by the screen's edges
+                // (and a click by what it clicked). Every other move brings the page to the focus.
+                if *by == By::Pointer {
+                    self.free = true;
+                } else {
+                    self.free = false;
+                    match to_loc {
+                        Some(Located::Hero(_)) => self.snap_target = 0.0,
+                        Some(Located::Item(_, _)) => self.snap_target = 1.0,
+                        None => {}
+                    }
+                    if let Some(Located::Item(row, _)) = to_loc {
+                        if let Some(shelf) = self.grid.shelves.get_mut(row) { shelf.unfree(); }
+                    }
+                }
+                if matches!(by, By::Restore) && self.restore_reveal {
+                    // A restored page opens at its saved region, rather than replaying the
+                    // hero-to-grid door with an invisible engine cursor during the transition.
+                    self.restore_reveal = false;
+                    self.snap.jump(self.snap_target);
+                    self.visible_activation = None;
+                    if let Some(Located::Item(row, col)) = to_loc {
+                        // The saved viewport is a preference, not an assertion about today's
+                        // catalog order. Minimally reveal the reconciled item before first draw.
+                        if let (Some(shelf), Some(hub)) =
+                            (self.grid.shelves.get_mut(row), self.rows.get(row))
+                        {
+                            let count = hub.elems.len();
+                            let scroll = card_row::scroll_into_view(shelf.scroll_x(), col, count,
+                                CARD_W, GAP, SCR_W - 2.0 * MARGIN_X);
+                            shelf.restore_scroll(scroll, count, &RowStyle::HOME);
+                        }
+                        let (lo, hi) = row_reveal_band(shelf_top_settled(row, row));
+                        self.grid.scroll_target = card_row::reveal(self.grid.scroll_y.pos,
+                            lo, hi, grid_max_scroll(self.rows.len()));
+                        self.grid.scroll_y.jump(self.grid.scroll_target);
+                    }
+                    self.layout_grid();
+                }
+                if to.elem >= crate::ui::dispatch::STRIP_BASE && matches!(by, By::Dir | By::Pointer)
+                {
+                    self.strip_chosen = true;
+                } else if to_loc.is_some() {
+                    self.strip_chosen = false;
+                }
+                if matches!(by, By::Dir | By::Pointer) {
+                    self.hero_auto = HERO_AUTO_S;
+                }
+                fx.invalidate(Provenance::Input);
+                Handled::Yes
+            }
+            ScreenEvent::PressCommit(_) => {
+                if let Some(elem) = cx
+                    .focus
+                    .current
+                    .filter(|k| k.entry == self.entry)
+                    .map(|k| k.elem)
+                {
+                    // the click that brought a partly shown card into view does not open it
+                    if self.reveal_press.take() != Some(elem) {
+                        self.activate(elem, cx, fx);
+                    }
+                }
+                Handled::Yes
+            }
+            ScreenEvent::Activate(elem) => {
+                self.activate(*elem, cx, fx);
+                Handled::Yes
+            }
+            ScreenEvent::PressHold(_) => self.emit_item_menu(cx, fx),
+            ScreenEvent::App(AppMsg::Home(command)) => {
+                self.sync_catalog(cx);
+                self.command(*command, cx, fx)
+            }
+            ScreenEvent::Input(InputEvent {
+                kind:
+                    InputKind::Key {
+                        key,
+                        edge: Edge::Down | Edge::Repeat,
+                        at_edge,
+                        ..
+                    },
+                ..
+            }) if *at_edge && matches!(key, Key::Left | Key::Right) => {
+                let direction = if *key == Key::Left { -1 } else { 1 };
+                if matches!(self.focused_loc(cx.focus.current), Some(Located::Hero(_)))
+                    && self.flip(H::hubs(cx), direction)
+                {
+                    fx.invalidate(Provenance::Input);
+                    Handled::Yes
+                } else {
+                    Handled::No
+                }
+            }
+            ScreenEvent::Input(InputEvent {
+                kind:
+                    InputKind::Key {
+                        key: Key::Back,
+                        edge: Edge::Down,
+                        ..
+                    },
+                ..
+            }) => {
+                if self.snap_target >= 0.5
+                    || self.snap.pos >= 0.5
+                    || self.focused_loc(cx.focus.current).is_some_and(Located::on_grid)
+                {
+                    self.snap_target = 0.0;
+                    self.visible_activation = cx
+                        .focus
+                        .current
+                        .filter(|key| key.entry == self.entry)
+                        .map(|_| HERO_PLAY_ELEM);
+                    fx.push(Fx::App(AppFx::Home(HomeReq::FoldToHero)));
+                    fx.invalidate(Provenance::Input);
+                } else {
+                    fx.push(Fx::App(AppFx::Loop(LoopReq::BackAtRoot)));
+                }
+                Handled::Yes
+            }
+            _ => Handled::No,
+        }
+    }
+}
+
+impl<H: HomeLike> Screen<H> for HomeScreen {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<nj_machine::machine::FocusKey<u32>>) {
+        HomeScreen::redraw_focused::<H>(self, f, focus)
+    }
+    fn glides(&self) -> bool { true }
+    fn name(&self) -> &'static str {
+        super::registry::word::HOME
+    }
+    fn state(&self) -> &dyn LogicalState {
+        self
+    }
+    fn crumb(&self, _cx: &Cx<'_, H>) -> Option<Cow<'_, str>> {
+        None
+    }
+    fn prepare(&mut self, _budget: &mut Budget, _cx: &Cx<'_, H>) {}
+    fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
+        self.draw_page(f);
+    }
+    fn render(&self) -> RenderStrategy {
+        RenderStrategy::Page
+    }
+    fn strip_reachable(&self) -> bool {
+        self.snap.pos < 0.5
+    }
+    fn links(&self, out: &mut Vec<Link>) {
+        out.push(Link {
+            from: crate::ui::containers::tabs::STRIP,
+            dir: Dir::Down,
+            to: HERO_GROUP,
+        });
+        out.push(Link {
+            from: HERO_GROUP,
+            dir: Dir::Up,
+            to: crate::ui::containers::tabs::STRIP,
+        });
+        if let Some(first) = self.rows.first() {
+            out.push(Link {
+                from: HERO_GROUP,
+                dir: Dir::Down,
+                to: first.group,
+            });
+            out.push(Link {
+                from: first.group,
+                dir: Dir::Up,
+                to: HERO_GROUP,
+            });
+        }
+    }
+    fn memory(&self) -> H::Memory {
+        PageMemory::Home(HomeMemory {
+            groups: self.groups.clone(),
+            items: Arc::clone(&self.items),
+            next_group: self.next_group,
+            next_elem: self.next_elem,
+            carousel: self.carousel.clone(),
+            strip_chosen: self.strip_chosen,
+            scroll_y: self.grid.scroll_y.pos,
+            row_scroll: self.rows.iter().enumerate()
+                .map(|(index, row)| (row.group.0, self.grid.shelf(index).scroll_x()))
+                .chain(self.restored_scroll.iter().copied()).collect(),
+        })
+    }
+    fn memory_at(&self, _focus: Option<FocusKey<u32>>) -> H::Memory {
+        <HomeScreen as Screen<H>>::memory(self)
+    }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+}
+
+fn write_hub_identity(identity: &HomeHubIdentity, c: &mut Canon) {
+    match identity {
+        HomeHubIdentity::ContinueWatching => {
+            c.u32(0);
+        }
+        HomeHubIdentity::Identifier { sid, id, key } => {
+            c.u32(1).u32(u32::from(sid.raw())).str(id).str(key);
+        }
+        HomeHubIdentity::Key { sid, key } => {
+            c.u32(2).u32(u32::from(sid.raw())).str(key);
+        }
+        HomeHubIdentity::Ephemeral {
+            generation,
+            ordinal,
+        } => {
+            c.u32(3).u32(*generation).u32(*ordinal);
+        }
+    }
+}
+
+fn write_item_identity(identity: &HomeItemIdentity, c: &mut Canon) {
+    match identity {
+        HomeItemIdentity::Item { hub, sid, rk } => {
+            c.u32(0);
+            write_hub_identity(hub, c);
+            c.u32(u32::from(sid.raw())).str(rk);
+        }
+        HomeItemIdentity::Slot {
+            hub,
+            generation,
+            ordinal,
+        } => {
+            c.u32(1);
+            write_hub_identity(hub, c);
+            c.u32(*generation).u32(*ordinal);
+        }
+    }
+}
+
+fn pinned_snap(target: f32, rows: usize) -> f32 {
+    if rows == 0 {
+        0.0
+    } else {
+        target
+    }
+}
+
+fn status_read(
+    view: HubsView<'_>,
+) -> Option<(
+    &'static std::ffi::CStr,
+    StatusKind,
+    Option<&'static std::ffi::CStr>,
+)> {
+    if view.hub_count() > 0 {
+        return None;
+    }
+    Some(match view.state {
+        crate::catalog_fetch::HubState::Loading => {
+            (nj_platform::i18n::msg::browse_home_loading_c(), StatusKind::Working, None)
+        }
+        crate::catalog_fetch::HubState::Failed => (
+            nj_platform::i18n::msg::browse_home_failed_c(),
+            StatusKind::Failed,
+            Some(nj_platform::i18n::msg::browse_action_retry_c()),
+        ),
+        crate::catalog_fetch::HubState::Ready => (
+            nj_platform::i18n::msg::browse_home_empty_c(),
+            StatusKind::Empty,
+            Some(nj_platform::i18n::msg::browse_home_refresh_c()),
+        ),
+    })
+}
+
+/// **The hub read-out, built ONCE for its draw and its hit rect** — the same kind, caption and
+/// action on both, so the pill a click lands in is the pill on screen. It fills the page, so a
+/// failure stands on the shared page lines (`StatusOverlay::page`), level with the sign-in
+/// failure's and a Library section's; loading and the empty answer stay centred.
+fn status_overlay<'a>(view: HubsView<'_>) -> Option<StatusOverlay<'a>> {
+    let (caption, kind, action) = status_read(view)?;
+    // Home's hub failure carries no typed cause of its own — it is the same untyped "can't reach
+    // the server" verdict as the Library's own, so the two share the glyph rather than one
+    // inventing a cause the other doesn't have.
+    let overlay = StatusOverlay::new(Rect::FULL, caption, kind).page(crate::ui::icons::Icon::ServerBadgeMinus);
+    Some(match action {
+        Some(label) => overlay.action(label),
+        None => overlay,
+    })
+}
+
+
+fn hero_group_len(view: HubsView<'_>) -> usize {
+    match status_read(view) {
+        Some((_, _, action)) => usize::from(action.is_some()),
+        None => HERO_NBTN,
+    }
+}
+
+fn hero_pill_w(measure: &dyn Measure, label: &std::ffi::CStr) -> f32 {
+    theme::size::BODY as f32 * HERO_ICON_RATIO
+        + HERO_ICON_GAP
+        + measure.width(label, theme::size::BODY, true)
+        + crate::ui::widgets::BTN_PILL_AIR
+}
+
+fn card_x(col: usize, scroll: f32) -> f32 {
+    MARGIN_X + col as f32 * (CARD_W + GAP) - scroll
+}
+#[cfg(test)]
+fn col_at(x: f32, scroll: f32, count: usize) -> Option<usize> {
+    (0..count).find(|&col| {
+        let left = card_x(col, scroll);
+        x >= left && x <= left + CARD_W
+    })
+}
+fn heading_y(row_y: f32, lift: f32) -> f32 {
+    row_y - TITLE_DY - lift
+}
+fn row_reveal_band(top: f32) -> (f32, f32) {
+    let lo = top + GRID_TOP_Y + CARD_DY + CARD_H + 96.0 - (SCR_H - MARGIN_Y);
+    (lo, top)
+}
+fn grid_max_scroll(rows: usize) -> f32 {
+    let n = rows.max(1);
+    let h = card_row::settled_top(n, Some(n - 1), card_row::ROW_PITCH_FIXED);
+    (h - (SCR_H - CONTENT_Y) + 60.0).max(0.0)
+}
+fn shelf_top_settled(row: usize, focus_row: usize) -> f32 {
+    card_row::settled_top(row, Some(focus_row), card_row::ROW_PITCH_FIXED)
+}
+
+fn wash_corners(hero: Option<&PmsMovie>, grid: [[f32; 4]; 4], snap: f32) -> [[f32; 4]; 4] {
+    let hero = hero
+        .filter(|m| m.has_blur)
+        .map(|m| AmbientWash::keyed(m.blur, HERO_WASH_W))
+        .unwrap_or([theme::SURFACE_APP; 4]);
+    let t = snap.clamp(0.0, 1.0);
+    std::array::from_fn(|i| theme::mix(hero[i], grid[i], t))
+}
+fn wash_hidden(snap: f32, art: f32, outgoing: Option<f32>) -> bool {
+    snap <= 0.005 && art > 0.995 && outgoing.map(|a| a > 0.995).unwrap_or(true)
+}
+fn reveal(tex: u32, spring: &Spring) -> f32 {
+    if tex == 0 {
+        0.0
+    } else {
+        spring.pos
+    }
+}
+fn art_rect(tex: (u32, f32, f32), snap: f32, dx: f32) -> Rect {
+    Rect::new(dx, -snap * (SCR_H - 120.0), SCR_W, SCR_H).cover(tex.1, tex.2)
+}
+fn backdrop_art(p: Painter, tex: (u32, f32, f32), snap: f32, dx: f32, alpha: f32) {
+    if tex.0 == 0 || alpha <= 0.01 || !on_axis(dx, SCR_W, SCR_W, 0.0) {
+        return;
+    }
+    p.tex(
+        tex.0,
+        art_rect(tex, snap, dx),
+        0.0,
+        theme::with_a(theme::TINT_WHITE, alpha * (1.0 - snap)),
+    );
+}
+/// The hero's atmospheric ramp as the ground carries it — the two `rect`s the layered path draws
+/// (`base_scrim_ramp`: nothing above `y0`, `mid` at the knee, `foot` at the panel's foot).
+fn hero_ramp(hero_a: f32) -> crate::ui::widgets::WashRamp {
+    let [y0, knee, mid, foot] = base_scrim_ramp(hero_a);
+    crate::ui::widgets::WashRamp {
+        ink: theme::scrim(1.0),
+        stops: [(y0, 0.0), (knee, mid), (SCR_H, foot)],
+    }
+}
+/// The un-sliding hero art as the layer [`AmbientWash::draw_ground`] carries — exactly what
+/// [`backdrop_art`] would have drawn at `dx = 0`, down to its skip (a texture of 0 draws no art).
+fn hero_art(tex: (u32, f32, f32), snap: f32, alpha: f32) -> crate::ui::widgets::WashArt {
+    crate::ui::widgets::WashArt {
+        tex: if alpha <= 0.01 { 0 } else { tex.0 },
+        rect: art_rect(tex, snap, 0.0),
+        uv: nj_gfx::gfx::UV_FULL,
+        tint: theme::with_a(theme::TINT_WHITE, alpha * (1.0 - snap)),
+    }
+}
+fn hero_logo_rk(item: &PmsMovie) -> &str {
+    if item.kind == 3 && !item.show_rk.is_empty() {
+        &item.show_rk
+    } else {
+        &item.rk
+    }
+}
+fn prefetch_order(cur: i32, n: i32, out: &mut [i32; 2 * HERO_PREFETCH]) -> usize {
+    if n <= 1 {
+        return 0;
+    }
+    let cur = cur.rem_euclid(n);
+    let mut count = 0;
+    for distance in 1..=HERO_PREFETCH as i32 {
+        for step in [distance, -distance] {
+            let index = (cur + step).rem_euclid(n);
+            if index != cur && !out[..count].contains(&index) {
+                out[count] = index;
+                count += 1;
+            }
+        }
+    }
+    count
+}
+/// Is the billboard up, so its neighbours' backdrops are held ([`HomeScreen::prefetch`])?
+fn neighbours_armed(snap: f32) -> bool {
+    snap < 0.05
+}
+/// …and is it also settled, so the neighbours' logos may be warmed?
+fn prefetch_armed(snap: f32, sliding: bool) -> bool {
+    neighbours_armed(snap) && !sliding
+}
+
+
+fn hero_content(hero: &PmsMovie, p: Painter, dx: f32, measure: &dyn Measure) {
+    if !on_axis(
+        MARGIN_X + dx,
+        HERO_COL_W,
+        SCR_W,
+        0.0,
+    ) {
+        return;
+    }
+    let episode = hero.kind == 3;
+    let title = if episode && !hero.show_title.is_empty() {
+        &hero.show_title
+    } else {
+        &hero.title
+    };
+    let title_h = hero_logo::band_h(LogoRung::Hero);
+    let meta = if episode {
+        let mut text = crate::ui::fmt::episode_address(i64::from(hero.season_index), i64::from(hero.ep_index));
+        if !text.is_empty() && !hero.title.is_empty() {
+            text.push_str(" \u{b7} ");
+        }
+        text.push_str(&hero.title);
+        text
+    } else {
+        // Kind, year and content rating. A Stash scene has no content rating, so a missing one is
+        // left out rather than shown as "NR" on every scene.
+        let kind = if hero.kind == 1 { nj_platform::i18n::msg::browse_kind_show() } else { nj_platform::i18n::msg::browse_kind_movie() };
+        let mut text = format!("{} \u{b7} {}", kind, hero.year);
+        if !hero.rating.is_empty() {
+            text.push_str(" \u{b7} ");
+            text.push_str(&hero.rating);
+        }
+        text
+    };
+    let meta_view = TextView::new(&meta, theme::size::BODY, theme::TEXT_SECONDARY).max_lines(1);
+    let meta_h = meta_view.measure_h(HERO_COL_W);
+    let synopsis = (!hero.summary.is_empty()).then(|| crate::ui::hero_synopsis(&hero.summary, ""));
+    let synopsis_h = synopsis
+        .as_ref()
+        .map(|v| theme::space::SM + v.measure_h(HERO_COL_W))
+        .unwrap_or(0.0);
+    let mut y = hero_stack_top(title_h, meta_h, synopsis_h);
+    HeroLogo::new(hero.sid.raw(), hero_logo_rk(hero), title, LogoRung::Hero)
+        .draw(p, Rect::new(MARGIN_X, y, HERO_COL_W, title_h), measure);
+    y += title_h + theme::space::MD;
+    meta_view.draw(p, Rect::new(MARGIN_X, y, HERO_COL_W, 0.0));
+    y += meta_h;
+    if let Some(view) = synopsis {
+        view.draw(
+            p,
+            Rect::new(MARGIN_X, y + theme::space::SM, HERO_COL_W, 0.0),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests;

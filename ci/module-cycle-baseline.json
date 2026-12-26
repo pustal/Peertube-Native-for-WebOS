@@ -1,0 +1,39 @@
+{
+  "members": [
+    "browse",
+    "catalog_fetch",
+    "collection",
+    "metadata",
+    "person",
+    "search",
+    "stores",
+    "viewstate"
+  ],
+  "size": 8,
+  "outside_count": 28,
+  "other_cycles": [
+    [
+      "abr",
+      "curlio",
+      "ff",
+      "hls",
+      "player",
+      "route"
+    ],
+    [
+      "catalog",
+      "http",
+      "jf",
+      "stash"
+    ],
+    [
+      "app",
+      "dev",
+      "textinput"
+    ],
+    [
+      "diag",
+      "telemetry"
+    ]
+  ]
+}

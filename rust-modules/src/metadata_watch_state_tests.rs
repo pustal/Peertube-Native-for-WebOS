@@ -1,0 +1,402 @@
+//! Optimistic watch-state flips, the playing-item cache, and the season-watched rule.
+
+use super::*;
+#[allow(unused_imports)]
+use super::test_support::*;
+
+/// The OPTIMISTIC half of a view-state write (`crate::viewstate`): the page must show the press
+/// on the frame it happens, because the write that justifies it is now on a worker and the
+/// item's server may be a share that takes seconds to answer — or never answers at all.
+///
+/// Three things have to move together, and the season count is the one that is easy to forget:
+/// the tab's tick is derived from `viewedLeafCount` ([`Season::watched`]), so a tick left saying
+/// the opposite of the episode row under it is the same "one item, two answers on one screen"
+/// this page refuses everywhere else.
+#[test]
+fn an_optimistic_watch_flip_reaches_the_item_its_episodes_and_the_season_tabs_count() {
+    let _serial = nj_base::testlock::serial();
+
+    // the loaded item itself — the hero's own toggle
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "42".into(),
+        resume_ms: 900_000,
+        ..Default::default()
+    }));
+    assert!(set_watched_local(test_state(), SRV_A, "42", true));
+    assert!(current(test_state()).unwrap().watched);
+    assert_eq!(
+        current(test_state()).unwrap().resume_ms,
+        0,
+        "a watched item stops offering to resume"
+    );
+
+    // …and the SHARE's 42 is a different film, so neither its press nor ours reaches the other
+    assert!(
+        !set_watched_local(test_state(), SRV_B, "42", false),
+        "another server's key names nothing here"
+    );
+    assert!(
+        current(test_state()).unwrap().watched,
+        "and leaves this page exactly as it was"
+    );
+
+    // an EPISODE of the loaded show — the filmstrip's context menu
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "show".into(),
+        is_show: true,
+        cur_season: 1,
+        seasons: vec![
+            Season {
+                rk: "sk1".into(),
+                index: 1,
+                title: "S1".into(),
+                leaf_count: 3,
+                viewed_leaf_count: 3,
+            },
+            Season {
+                rk: "sk2".into(),
+                index: 2,
+                title: "S2".into(),
+                leaf_count: 3,
+                viewed_leaf_count: 1,
+            },
+        ],
+        episodes: vec![
+            Episode {
+                rk: "e1".into(),
+                watched: true,
+                ..Default::default()
+            },
+            Episode {
+                rk: "e2".into(),
+                resume_ms: 60_000,
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    }));
+
+    assert!(
+        set_watched_local(test_state(), SRV_A, "e2", true),
+        "an episode of the loaded season"
+    );
+    let d = current(test_state()).unwrap();
+    assert!(d.episodes[1].watched);
+    assert_eq!(
+        d.episodes[1].resume_ms, 0,
+        "…and its still stops drawing a resume bar"
+    );
+    assert!(!d.watched, "marking one episode does not finish the show");
+    assert_eq!(
+        d.seasons[1].viewed_leaf_count, 2,
+        "the BROWSED season's count moves with it"
+    );
+    assert_eq!(
+        d.seasons[0].viewed_leaf_count, 3,
+        "and no other season's does"
+    );
+
+    // idempotent: pressing watched on an already-watched episode must not double-count the
+    // season, which would make a part-watched season read as finished
+    assert!(set_watched_local(test_state(), SRV_A, "e2", true));
+    assert_eq!(
+        current(test_state()).unwrap().seasons[1].viewed_leaf_count,
+        2,
+        "the count follows the FLIP"
+    );
+
+    // …and the reverse, clamped at zero rather than going negative
+    for _ in 0..5 {
+        assert!(set_watched_local(test_state(), SRV_A, "e2", false));
+        assert!(set_watched_local(test_state(), SRV_A, "e1", false));
+    }
+    assert_eq!(
+        current(test_state()).unwrap().seasons[1].viewed_leaf_count,
+        0,
+        "never a negative remainder"
+    );
+
+    assert!(
+        !set_watched_local(test_state(), SRV_A, "not-here", true),
+        "an rk on neither the item nor its row"
+    );
+    clear(test_state(), test_adapter());
+}
+
+/// The THIRD store this page holds, and the one the two arms above cannot reach: a **Related
+/// tile**, which is a different item entirely.
+///
+/// Since 2026-08-21 that shelf has a context menu, so the detail page can mark an item that is
+/// neither the loaded one nor a leaf of it. Without this pass the press wrote correctly to the
+/// server and the tile under the user's thumb kept its old tick and its old resume bar until a
+/// refetch — which reads as the row having done nothing, the exact failure the optimistic edit
+/// exists to prevent.
+///
+/// Three properties, and each is a way the walk can be written wrong:
+/// * it must run BEFORE (and outside) the loaded-item / episode arms, both of which return
+///   early — chained under either one, a Related hit on a page whose own rk did not match would
+///   never be reached;
+/// * it must match on the ROW's `sid`, not the page's. Both servers number their ratingKeys
+///   from 1, so a bare-key walk would flip a tile because a *share's* item happened to share its
+///   number (`docs/shared-servers.md` §2);
+/// * and the verdict must survive the arms below it, or the function reports "nothing here was
+///   about that item" having just edited a tile.
+#[test]
+fn an_optimistic_watch_flip_reaches_the_related_shelf_the_menu_was_opened_on() {
+    let _serial = nj_base::testlock::serial();
+    let rel = |sid, rk: &str| Related {
+        sid,
+        rk: rk.into(),
+        dur_ns: 7_020_000 * 1_000_000,
+        resume_ms: 3_510_000,
+        unwatched: true,
+        ..Default::default()
+    };
+    // a SHOW page, so the loaded item and its episodes are both populated and both must be left
+    // exactly as they were by a press on a tile that is neither
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "show".into(),
+        is_show: true,
+        episodes: vec![Episode {
+            rk: "e1".into(),
+            ..Default::default()
+        }],
+        related: vec![rel(SRV_A, "r0"), rel(SRV_A, "r1")],
+        ..Default::default()
+    }));
+
+    // …and the tile is reached even though the page's own rk did not match and the rk is on no
+    // episode — the two arms that both return early
+    assert!(
+        set_watched_local(test_state(), SRV_A, "r1", true),
+        "the Related tile is a hit, not a miss"
+    );
+    let d = current(test_state()).unwrap();
+    assert!(
+        d.related[1].watched && !d.related[1].unwatched,
+        "the tick the menu just promised"
+    );
+    assert_eq!(
+        d.related[1].resume_ms, 0,
+        "…and the bar it was wearing, or the tile shows both"
+    );
+    assert!(d.related[0].resume_frac().is_some(), "no other tile moved");
+    assert!(!d.watched, "the page's own item is not what was pressed");
+    assert!(!d.episodes[0].watched, "…nor is any episode of it");
+
+    // the way back, from the second row a part-watched tile offers
+    assert!(set_watched_local(test_state(), SRV_A, "r1", false));
+    let d = current(test_state()).unwrap();
+    assert!(d.related[1].unwatched && !d.related[1].watched);
+
+    // A SHARE's `r0` is a different film that happens to carry the same number. The row's own
+    // `sid` is what keeps the press off it — a bare-key walk would flip the tile here.
+    assert!(
+        !set_watched_local(test_state(), SRV_B, "r0", true),
+        "another server's key names nothing on this shelf"
+    );
+    assert!(
+        current(test_state()).unwrap().related[0].resume_frac().is_some(),
+        "…and the tile is untouched"
+    );
+
+    clear(test_state(), test_adapter());
+}
+
+/// The collection shelf's members are tiles with a context menu too, and the page's own film is
+/// one of them — a flip reaches the member tile, and the loaded item moves with it.
+#[test]
+fn an_optimistic_watch_flip_reaches_the_collection_shelf() {
+    let _serial = nj_base::testlock::serial();
+    let member = |rk: &str| Related { sid: SRV_A, rk: rk.into(), unwatched: true, ..Default::default() };
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "m1".into(),
+        collection: Some(crate::metadata::CollectionShelf {
+            title: "A Pair".into(),
+            rk: String::new(),
+            section: 1,
+            tag: 5,
+            members: vec![member("m1"), member("m2")],
+            count: 2,
+        }),
+        ..Default::default()
+    }));
+    assert!(set_watched_local(test_state(), SRV_A, "m2", true));
+    let d = current(test_state()).unwrap();
+    let members = &d.collection.as_ref().unwrap().members;
+    assert!(members[1].watched && !members[1].unwatched, "the pressed member ticks");
+    assert!(members[0].unwatched && !d.watched, "nothing else moved");
+    assert!(set_watched_local(test_state(), SRV_A, "m1", true));
+    let d = current(test_state()).unwrap();
+    assert!(d.watched && d.collection.as_ref().unwrap().members[0].watched,
+        "the page's own film and its own tile agree");
+    clear(test_state(), test_adapter());
+}
+
+/// `cached_playing` is the fast path that SKIPS the PMS fetch, so a false hit is the worst of
+/// the five collisions: the whole `PlayingItem` — the `Stream.id`s that get PUT to a server, the
+/// frame size the direct-play gate reasons about, the fps, the chapters, the markers — would be
+/// the loaded page's item rather than the one about to play, with nothing on screen to say so.
+#[test]
+fn the_playing_item_cache_hits_only_for_the_same_item_on_the_same_server() {
+    let _serial = nj_base::testlock::serial();
+    let audio = vec![Stream {
+        id: 7,
+        ..Default::default()
+    }];
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "42".into(),
+        audio: audio.clone(),
+        width: 3840,
+        height: 2160,
+        ..Default::default()
+    }));
+
+    let hit = cached_playing(test_state(), SRV_A, "42", "").expect("the loaded page IS this item");
+    assert_eq!(
+        (hit.sid, hit.rk.as_str()),
+        (SRV_A, "42"),
+        "the store records where it came from"
+    );
+    assert_eq!(hit.audio.first().map(|s| s.id), Some(7));
+
+    assert!(
+        cached_playing(test_state(), SRV_B, "42", "").is_none(),
+        "the SHARE's 42 is a different film"
+    );
+    assert!(cached_playing(test_state(), SRV_A, "43", "").is_none());
+    assert!(
+        cached_playing(test_state(), crate::catalog::ServerId::UNSET, "42", "").is_none(),
+        "unscoped names neither"
+    );
+
+    // …and the pre-existing rule is untouched: a page with no streams is not a usable cache
+    // entry, whatever its identity says (it would hand playback an empty track list).
+    set_current_for_test(test_state(), Some(Detail {
+        sid: SRV_A,
+        rk: "42".into(),
+        ..Default::default()
+    }));
+    assert!(
+        cached_playing(test_state(), SRV_A, "42", "").is_none(),
+        "no streams loaded yet — go and fetch"
+    );
+    clear(test_state(), test_adapter());
+}
+
+fn two_versions() -> Detail {
+    let version = |part: &str, audio_id: i64, width: i64| Version {
+        title: format!("{width}p"),
+        facts: VersionFacts {
+            part: part.into(),
+            vcodec: "hevc".into(),
+            width,
+            audio: vec![Stream { id: audio_id, ..Default::default() }],
+            ..Default::default()
+        },
+    };
+    let versions = vec![version("/p/0", 1, 3840), version("/p/1", 2, 1920)];
+    let mut d = Detail { sid: SRV_A, rk: "42".into(), versions, ..Default::default() };
+    d.part = "/p/x".into();
+    assert!(d.select_version("/p/0"));
+    d
+}
+
+/// Choosing a version makes the page describe it and Play play it: its part, its frame size and its
+/// track list (whose ids are what a track switch PUTs back). The playing-item cache follows the
+/// part, so a play of the OTHER version — from Home, say — fetches its own tracks instead.
+#[test]
+fn a_chosen_version_is_the_one_the_page_describes_and_plays() {
+    let _serial = nj_base::testlock::serial();
+    set_current_for_test(test_state(), Some(two_versions()));
+    let select = |part: &str| crate::stores::metadata::MetadataCmd::SelectVersion {
+        sid: SRV_A,
+        rk: "42".into(),
+        part: part.into(),
+    };
+    assert!(run(test_state(), test_adapter(), select("/p/1")));
+    let d = current(test_state()).unwrap();
+    assert_eq!((d.part.as_str(), d.width, d.audio[0].id), ("/p/1", 1920, 2));
+    assert!(!run(test_state(), test_adapter(), select("/p/1")), "already the one");
+    assert!(!run(test_state(), test_adapter(), select("/p/9")), "no such version");
+
+    assert_eq!(cached_playing(test_state(), SRV_A, "42", "/p/1").map(|p| p.audio[0].id), Some(2));
+    assert!(cached_playing(test_state(), SRV_A, "42", "/p/0").is_none(), "the page shows another version");
+    clear(test_state(), test_adapter());
+}
+
+/// A refetch of the same item (back from playback) keeps the chosen version; a different item does
+/// not inherit it.
+#[test]
+fn a_refreshed_page_keeps_the_chosen_version() {
+    let _serial = nj_base::testlock::serial();
+    let mut chosen = two_versions();
+    assert!(chosen.select_version("/p/1"));
+    set_current_for_test(test_state(), Some(chosen));
+    assert!(install_landed_detail(test_state(), test_adapter(), Some(two_versions())));
+    assert_eq!(current(test_state()).unwrap().part, "/p/1");
+
+    let other = Detail { rk: "43".into(), ..two_versions() };
+    assert!(install_landed_detail(test_state(), test_adapter(), Some(other)));
+    assert_eq!(current(test_state()).unwrap().part, "/p/0");
+    clear(test_state(), test_adapter());
+}
+
+/// The pre-play track choice is kept on the item for the version it names: an id the version does
+/// not list is dropped, a report for another version is refused, a version change clears it, and a
+/// refetch of the same item keeps it.
+#[test]
+fn a_track_choice_belongs_to_one_version_and_survives_a_refresh() {
+    let _serial = nj_base::testlock::serial();
+    set_current_for_test(test_state(), Some(two_versions()));
+    let choose = |part: &str, audio: Option<i64>, subtitle: Option<i64>| crate::stores::metadata::MetadataCmd::SelectTracks {
+        sid: SRV_A,
+        rk: "42".into(),
+        part: part.into(),
+        choice: TrackChoice { audio, subtitle },
+    };
+    assert!(run(test_state(), test_adapter(), choose("/p/0", Some(1), Some(0))));
+    assert_eq!(current(test_state()).unwrap().tracks, TrackChoice { audio: Some(1), subtitle: Some(0) });
+    assert!(!run(test_state(), test_adapter(), choose("/p/1", Some(2), None)), "another version's report");
+    assert!(run(test_state(), test_adapter(), choose("/p/0", Some(9), Some(7))));
+    assert_eq!(current(test_state()).unwrap().tracks, TrackChoice::default(), "ids the version does not list");
+
+    assert!(run(test_state(), test_adapter(), choose("/p/0", Some(1), Some(0))));
+    assert!(install_landed_detail(test_state(), test_adapter(), Some(two_versions())));
+    assert_eq!(current(test_state()).unwrap().tracks, TrackChoice { audio: Some(1), subtitle: Some(0) }, "a refresh keeps it");
+
+    let select = crate::stores::metadata::MetadataCmd::SelectVersion { sid: SRV_A, rk: "42".into(), part: "/p/1".into() };
+    assert!(run(test_state(), test_adapter(), select));
+    assert!(current(test_state()).unwrap().tracks.is_unset(), "a version change clears it");
+    clear(test_state(), test_adapter());
+}
+
+/// The season-scope watched rule. Pure (no crate global, so no `testlock` here) and worth its
+/// own test because two very different call sites depend on it — the season tab draws a tick
+/// off it, and "Mark Season Watched" will decide which way to scrobble off it. The counts are
+/// the ones a live `/library/metadata/{show}/children` returned: `idx=1 leaves=10 viewed=10`
+/// and `idx=2 leaves=10 viewed=1`.
+#[test]
+fn a_season_is_watched_only_when_the_server_counted_episodes_and_all_of_them_are_seen() {
+    let season = |leaf: i64, viewed: i64| Season {
+        rk: String::new(),
+        index: 0,
+        title: String::new(),
+        leaf_count: leaf,
+        viewed_leaf_count: viewed,
+    };
+    assert!(season(10, 10).watched(), "every episode seen");
+    assert!(!season(10, 1).watched(), "one episode in is not watched");
+    assert!(!season(10, 0).watched(), "never started");
+    // A season the server sent no counts for is 0 >= 0 — the `leaf_count > 0` half of the rule
+    // is the only thing keeping "we don't know" from reporting as "fully watched".
+    assert!(!season(0, 0).watched(), "no counts is not a watched season");
+    // viewedLeafCount can lead leafCount right after a scrobble of a season being re-indexed;
+    // more-watched-than-exists is still watched, never a negative remainder.
+    assert!(season(10, 11).watched(), "an over-count is still watched");
+}

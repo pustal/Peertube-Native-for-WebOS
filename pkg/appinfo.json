@@ -1,0 +1,21 @@
+{
+  "id": "io.github.pustal.nativestash",
+  "version": "0.17.0",
+  "vendor": "pustal",
+  "type": "native",
+  "main": "nativestash",
+  "title": "Native Stash",
+  "appDescription": "Unofficial native Stash client - not affiliated with Stash",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#0e0b09",
+  "splashBackground": "splash.png",
+  "nativeLifeCycleInterfaceVersion": 2,
+  "handlesRelaunch": false,
+  "transparent": true,
+  "requiredMemory": 160,
+  "requiredPermissions": [
+    "database.operation",
+    "securitykey.operation"
+  ]
+}
