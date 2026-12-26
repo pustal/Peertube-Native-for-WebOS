@@ -103,10 +103,33 @@ fn files_that_cannot_play_alone_are_left_out_and_webm_is_vp9() {
 }
 
 #[test]
-fn an_hls_only_video_has_no_media_source_yet() {
+fn an_hls_only_video_plays_its_renditions_files() {
     let mut v = video_fixture();
     v["files"] = json!([]);
-    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/master.m3u8", "files": [] }]);
+    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/static/hls/a/master.m3u8", "files": [
+        { "resolution": { "id": 360 }, "size": 15_000_000, "fileUrl": "https://x.example/static/hls/a/a-360-fragmented.mp4" },
+        { "resolution": { "id": 720 }, "size": 60_000_000, "fileUrl": "https://x.example/static/hls/a/a-720-fragmented.mp4" },
+        { "resolution": { "id": 1080 }, "size": 1, "fileUrl": "https://x.example/static/hls/a/a-1080-fragmented.mp4", "hasAudio": false },
+    ] }]);
+    let files = convert::web_files(&v);
+    assert_eq!(files.iter().map(|f| f.height).collect::<Vec<_>>(), [720, 360], "a split rendition is left out");
+    assert!(files.iter().all(|f| f.hls_master.as_deref() == Some("https://x.example/static/hls/a/master.m3u8")));
+    let src = convert::media_source(&v, None).unwrap();
+    assert_eq!(src["Container"], "mp4");
+    assert_eq!(src["MediaStreams"][0]["Codec"], "h264");
+}
+
+#[test]
+fn web_videos_are_preferred_to_hls_and_a_live_stream_has_nothing_to_play() {
+    let mut v = video_fixture();
+    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/master.m3u8", "files": [
+        { "resolution": { "id": 2160 }, "size": 1, "fileUrl": "https://x.example/a-2160-fragmented.mp4" } ] }]);
+    let files = convert::web_files(&v);
+    assert_eq!(files[0].height, 1080, "the web videos, not the HLS file");
+    assert!(files.iter().all(|f| f.hls_master.is_none()));
+    v["files"] = json!([]);
+    v["isLive"] = json!(true);
+    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/live/master.m3u8", "files": [] }]);
     assert!(convert::media_source(&v, None).is_none());
     let it: BaseItemDto = serde_json::from_value(convert::video(&v, 1, "s", ids::RECENT_VIEW).unwrap()).unwrap();
     assert!(it.media_sources.is_empty(), "still listed, just not playable in this version");

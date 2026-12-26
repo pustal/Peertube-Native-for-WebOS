@@ -16,7 +16,32 @@ served from another host, the remote's own keys, memory, and the app being
 suspended and resumed.
 
 Good instances to try: a small one, a large federated one, and one known to serve
-**only HLS** (to check the "not yet" path below).
+**only HLS** (most recent instances; check a video's files in the web interface's
+download dialog: "HLS" only, no "Web video").
+
+## 0.3.0 — HLS-only videos
+
+TV: · webOS:
+
+- [ ] ★ **An HLS-only video plays** (no web videos on its instance). The event log
+      shows `peertube: 720p HLS file indexed: … fragments` and the player log
+      `ff: fragment index from the HLS playlist (use_mfra_for=pts)`.
+- [ ] ★ It **starts about as fast as a web video**: no long wait before the first
+      picture (the index means the file is not walked fragment by fragment).
+- [ ] ★ **Seeking** in a long HLS-only video lands where asked, forwards and back,
+      and the progress bar shows the **whole length**, not four seconds.
+- [ ] It plays to the end, and Next (in a channel) carries on.
+- [ ] Resume and Continue watching work for it as for a web video.
+- [ ] With a quality limit set in Settings, a smaller resolution is played (the
+      file name ends in `-720-fragmented.mp4`, `-480-fragmented.mp4`…).
+- [ ] An HLS video **federated** from another instance (its files on that
+      instance's host or object storage) plays.
+- [ ] On an instance that keeps both, the **web video** is still the one played
+      (the file name has no `-fragmented`).
+- [ ] A video whose audio is a separate HLS rendition (PeerTube 7.1 or newer with
+      split audio on) says it cannot be played, cleanly, and the event log says
+      "no single-file … rendition" or "no file that plays on its own".
+- [ ] A live stream still says it cannot be played, cleanly.
 
 ## 0.2.0 — signing in
 
@@ -89,8 +114,7 @@ TV: · webOS:
       the file).
 - [ ] With a quality limit set in Settings, a smaller resolution is played (check
       the playback diagnostics: the file name ends in `-720.mp4`, `-480.mp4`…).
-- [ ] An **HLS-only** video (no web videos on its instance) does not crash: it
-      says it cannot be played, and the event log says why ("only offered as HLS").
+- [ ] (An HLS-only video: see 0.3.0.)
 - [ ] A live stream does the same.
 - [ ] ★ A WebM original (on an instance that keeps originals) plays or says it
       cannot, cleanly.

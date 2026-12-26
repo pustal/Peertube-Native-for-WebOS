@@ -513,6 +513,9 @@ nj_base::dynlib! {
         prev: *const AVDictionaryEntry,
         flags: c_int,
     ) -> *const AVDictionaryEntry;
+    // Demuxer options for one open (a PeerTube HLS file's `use_mfra_for`, see `VirtualTail`).
+    fn av_dict_set(pm: *mut *mut AVDictionary, key: *const c_char, value: *const c_char, flags: c_int) -> c_int;
+    fn av_dict_free(m: *mut *mut AVDictionary);
 }}
 nj_base::dynlib! {
     swscale: [
@@ -2445,6 +2448,29 @@ struct AvioState {
     bounce_pos: usize,
     /// Reopens spent at one offset, shared across libavformat's read retries.
     heal: HealBudget,
+    /// Bytes served after the real body as if the file went on ([`VirtualTail`]); `None` for
+    /// every source but a PeerTube HLS file, whose fragment index lives there.
+    tail: Option<VirtualTail>,
+}
+
+/// **Bytes appended to a progressive body in memory**: the file the demuxer sees is the real body
+/// (`AvioState::size` bytes, read from the network) followed by these, read from memory.
+///
+/// It exists for one shape: a PeerTube HLS rendition played as the single fragmented MP4 it is
+/// stored as. Such a file has no global fragment index, so libavformat would find each fragment
+/// by reading its way through all of them (one request per four seconds of video) before the first
+/// picture; the index is in the HLS playlist instead. `crate::peertube::hls` turns the playlist
+/// into an MP4 `mfra` box, which libavformat reads from the end of the file (`use_mfra_for`), and
+/// this serves it there.
+///
+/// The real body keeps its own length in `AvioState::size`, so every rule about reaching the end
+/// of a transfer (a cut, a heal) still means the real body; only the size the demuxer is told
+/// ([`AvioState::demuxer_size`]) includes the tail.
+struct VirtualTail {
+    bytes: Vec<u8>,
+    /// The demuxer read the tail, so the network source is no longer where `off` is: the next
+    /// read below the tail repositions it first.
+    away: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -2506,6 +2532,43 @@ fn elapsed_since(started: std::time::Instant) -> std::time::Duration {
 }
 
 impl AvioState {
+    /// The size the demuxer is told: the real body, and the virtual tail after it.
+    fn demuxer_size(&self) -> i64 {
+        match &self.tail {
+            Some(t) if self.size > 0 => self.size + t.bytes.len() as i64,
+            _ => self.size,
+        }
+    }
+
+    /// Serve a read at `off` from the virtual tail, when `off` is in it: `Some(bytes copied)`
+    /// (`0` at its end), or `None` when `off` is in the real body.
+    fn read_tail(&mut self, dst: &mut [u8]) -> Option<usize> {
+        let t = self.tail.as_mut()?;
+        if self.size <= 0 || self.off < self.size {
+            return None;
+        }
+        let from = (self.off - self.size) as usize;
+        let n = t.bytes.len().saturating_sub(from).min(dst.len());
+        dst[..n].copy_from_slice(&t.bytes[from..from + n]);
+        t.away = true;
+        self.off += n as i64;
+        Some(n)
+    }
+
+    /// How much of a read at `off` may come from the network: never past the real body when a
+    /// virtual tail follows it (the tail is not on the wire).
+    fn network_read_len(&self, n: c_int) -> c_int {
+        match &self.tail {
+            Some(_) if self.size > 0 && self.off < self.size => n.min((self.size - self.off).min(c_int::MAX as i64) as c_int),
+            _ => n,
+        }
+    }
+
+    /// Whether the network source is parked away from `off` (the demuxer last read the tail).
+    fn source_away(&self) -> bool {
+        self.tail.as_ref().is_some_and(|t| t.away)
+    }
+
     /// **Fold the AU lane's abort into the transport's own.**
     ///
     /// There are two abort signals in the media path and they arrive by different routes. The AU
@@ -2609,6 +2672,11 @@ impl AvioState {
     fn drain_wire(&mut self) -> bool {
         const CAP: usize = 384 * 1024;
         if matches!(self.src, Src::Idle) {
+            return false;
+        }
+        // The source is parked where the last body read stopped while the demuxer reads the
+        // virtual tail; what it would drain now is not what comes after `off`.
+        if self.source_away() {
             return false;
         }
         if unsafe { crate::aq::aq_is_aborted(self.aq) } {
@@ -2782,6 +2850,23 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
                 s.clear_bounce();
                 return AVERROR_EOF;
             }
+            // The virtual tail is served from memory; a read below it after the demuxer was in the
+            // tail repositions the network source first (it was left where the last body read
+            // stopped), dropping anything drained from there.
+            if s.tail.is_some() && n > 0 && !dst.is_null() {
+                if let Some(served) = s.read_tail(std::slice::from_raw_parts_mut(dst, n as usize)) {
+                    return if served > 0 { served as c_int } else { AVERROR_EOF };
+                }
+                if s.source_away() {
+                    s.clear_bounce();
+                    let at = s.off;
+                    if seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) != at {
+                        s.io_failed = true;
+                        return AVERROR_IO;
+                    }
+                }
+            }
+            let n = s.network_read_len(n);
             let bounced = s.take_bounce(std::slice::from_raw_parts_mut(dst, n.max(0) as usize));
             if bounced > 0 {
                 s.off += bounced as i64;
@@ -2986,7 +3071,7 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
     unsafe {
         let s = &mut *(op as *mut AvioState);
         if whence == AVSEEK_SIZE {
-            return s.size;
+            return s.demuxer_size();
         }
         // Teardown may have raced us here — the same race the reopen site in `demux` guards, and
         // this is the third way in. Teardown aborts the lanes, fires ONE `http_shutdown` at this
@@ -3010,11 +3095,22 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
         let target = match whence {
             SEEK_SET => offset,
             SEEK_CUR => s.off + offset,
-            SEEK_END => s.size + offset,
+            SEEK_END => s.demuxer_size() + offset,
             _ => return -1,
         };
         if target < 0 {
             return -1;
+        }
+        // A seek into the virtual tail touches no network: the bytes are in memory. The source
+        // stays where it was, and the next read below the tail repositions it.
+        if let Some(t) = &mut s.tail {
+            if s.size > 0 && target >= s.size {
+                t.away = true;
+                s.off = target;
+                return target;
+            }
+            // Below the tail, this seek repositions the source itself.
+            t.away = false;
         }
         let aq = s.aq;
         let sized = s.size > 0;
@@ -5036,6 +5132,7 @@ unsafe fn hls_input(
             bounce: Vec::new(),
             bounce_pos: 0,
             heal: HealBudget::default(),
+            tail: None,
         }),
         avio: std::ptr::null_mut(),
         fmt: std::ptr::null_mut(),
@@ -9452,6 +9549,8 @@ pub(crate) fn demux(
                     bounce: Vec::new(),
                     bounce_pos: 0,
                     heal: HealBudget::default(),
+                    // A PeerTube HLS file's fragment index, when the adapter built one for it.
+                    tail: crate::peertube::hls::tail_for(&url).map(|bytes| VirtualTail { bytes, away: false }),
                 });
                 let buf = av_malloc(65536) as *mut u8;
                 if buf.is_null() {
@@ -9487,12 +9586,23 @@ pub(crate) fn demux(
                         av_opt_set(fmt as *mut c_void, key.as_ptr(), value.as_ptr(), 0);
                     }
                 }
+                // A virtual tail holds an `mfra` fragment index: the mov demuxer reads one only
+                // when asked to, and then seeks by it instead of reading every fragment.
+                let has_tail = state.tail.is_some();
+                let mut options: *mut AVDictionary = std::ptr::null_mut();
+                if has_tail {
+                    av_dict_set(&mut options, c"use_mfra_for".as_ptr(), c"pts".as_ptr(), 0);
+                    crate::player::log("ff: fragment index from the HLS playlist (use_mfra_for=pts)");
+                }
                 let r = avformat_open_input(
                     &mut fmt,
                     std::ptr::null(),
                     std::ptr::null_mut(),
-                    std::ptr::null_mut(),
+                    if options.is_null() { std::ptr::null_mut() } else { &mut options },
                 );
+                if !options.is_null() {
+                    av_dict_free(&mut options);
+                }
                 if r < 0 || fmt.is_null() {
                     crate::player::log(&open_input_failure_note(r, crate::aq::aq_is_aborted(aq_p)));
                     free_avio(avio);
@@ -9667,7 +9777,9 @@ pub(crate) fn demux(
                         "ff: AAC → ADTS reframing on (freq_idx={fi} ch={ch})"
                     ));
                 }
-                let container_us = fmt_duration(fmt);
+                // A fragmented file read by its index knows only its first fragment's length (the
+                // rest is never walked): the item's runtime is the length.
+                let container_us = if has_tail { 0 } else { fmt_duration(fmt) };
                 let published = publish_open_duration(container_us, runtime_ns);
                 if container_us <= 0 && published.is_some() {
                     // The `dur_ns=` on the line below is then the server's, not the container's.
@@ -10634,3 +10746,7 @@ mod late_audio_tests;
 #[cfg(test)]
 #[path = "ff_live_tests.rs"]
 mod live_tests;
+
+#[cfg(test)]
+#[path = "ff_virtual_tail_tests.rs"]
+mod virtual_tail_tests;

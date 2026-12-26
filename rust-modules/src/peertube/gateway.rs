@@ -547,9 +547,9 @@ fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     let Some(video) = ids::video_of(guid) else { return Ok(status(404)) };
     let details = account::video_details(ctx, video)?;
     let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
-    let Some(mut source) = convert::media_source(&details, max_bitrate) else {
-        let why = if details["isLive"].as_bool() == Some(true) { "a live stream" } else { "only offered as HLS" };
-        nj_base::eventlog::log(&format!("peertube: video {video} has no progressive file ({why}); HLS playback is not in this version"));
+    let Some(mut source) = playable_source(&details, max_bitrate) else {
+        let why = if details["isLive"].as_bool() == Some(true) { "a live stream, which this version does not play" } else { "no file that plays on its own" };
+        nj_base::eventlog::log(&format!("peertube: video {video} has {why}"));
         return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
     };
     let url = source["Path"].as_str().unwrap_or_default().to_string();
@@ -568,6 +568,22 @@ fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
         source["TranscodingContainer"] = json!(container);
     }
     Ok(ok(json!({ "MediaSources": [source], "PlaySessionId": play_session_id() })))
+}
+
+/// The media source to play: the file [`convert::pick_file`] chooses under `max_bitrate`. An HLS
+/// rendition's file plays only once its fragment index is built ([`super::hls::prepare`]); when
+/// that fails for the chosen resolution, the next smaller one is tried. **Blocking.**
+fn playable_source(details: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+    let files = convert::web_files(details);
+    let first = convert::pick_file(&files, convert::number_of_seconds(details), max_bitrate)?;
+    let from = files.iter().position(|f| f == first).unwrap_or(0);
+    files[from..].iter().find_map(|f| {
+        let ready = match &f.hls_master {
+            Some(master) => super::hls::prepare(&f.url, master, f.height),
+            None => true,
+        };
+        ready.then(|| convert::media_source_for(details, f)).flatten()
+    })
 }
 
 /// A number that differs between runs and calls: a playback handle's front half.

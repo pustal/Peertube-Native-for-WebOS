@@ -225,6 +225,9 @@ pub(crate) struct WebFile {
     pub(crate) url: String,
     pub(crate) size: i64,
     pub(crate) fps: Option<f64>,
+    /// For an HLS rendition's fragmented file, its master playlist: the file plays once
+    /// [`super::hls::prepare`] has built its fragment index from it.
+    pub(crate) hls_master: Option<String>,
 }
 
 impl WebFile {
@@ -249,11 +252,11 @@ impl WebFile {
     }
 }
 
-/// A video's progressive files, the largest resolution first. Files that carry only audio or only
-/// video (a split HLS rendition listed among them by recent versions) cannot play alone and are
-/// left out. An HLS-only video has none: playing it is stage 3's work.
-pub(crate) fn web_files(v: &Value) -> Vec<WebFile> {
-    let mut files: Vec<WebFile> = v.get("files").and_then(Value::as_array).into_iter().flatten()
+/// The playable files of a list of `files` objects (`master`: the HLS master playlist they belong
+/// to, if any), the largest resolution first. A file that carries only audio or only video (a
+/// split HLS rendition) cannot play alone and is left out.
+fn files_of(list: Option<&Value>, master: Option<&str>) -> Vec<WebFile> {
+    let mut files: Vec<WebFile> = list.and_then(Value::as_array).into_iter().flatten()
         .filter(|f| f.get("hasVideo").and_then(Value::as_bool) != Some(false))
         .filter(|f| f.get("hasAudio").and_then(Value::as_bool) != Some(false) || f["resolution"]["id"].as_i64() == Some(0))
         .filter_map(|f| Some(WebFile {
@@ -261,10 +264,28 @@ pub(crate) fn web_files(v: &Value) -> Vec<WebFile> {
             url: text(f, "fileUrl")?.to_string(),
             size: number(f, "size").unwrap_or(0.0) as i64,
             fps: number(f, "fps").filter(|n| *n > 0.0),
+            hls_master: master.map(str::to_string),
         }))
         .collect();
     files.sort_by(|a, b| b.height.cmp(&a.height));
     files
+}
+
+/// A video's playable files, the largest resolution first: its web videos (progressive MP4s)
+/// when it has any, else its HLS renditions' fragmented files ([`super::hls`]).
+pub(crate) fn web_files(v: &Value) -> Vec<WebFile> {
+    let web = files_of(v.get("files"), None);
+    if !web.is_empty() {
+        return web;
+    }
+    // The HLS playlist (type 1) and its master; a live stream's grows, and has no files to list.
+    v.get("streamingPlaylists").and_then(Value::as_array).into_iter().flatten()
+        .filter(|p| p["type"].as_i64() == Some(1))
+        .find_map(|p| {
+            let files = files_of(p.get("files"), Some(text(p, "playlistUrl")?));
+            (!files.is_empty()).then_some(files)
+        })
+        .unwrap_or_default()
 }
 
 /// The file to play under a bitrate ceiling: the largest that fits it, else the smallest there is.
@@ -278,16 +299,22 @@ pub(crate) fn pick_file(files: &[WebFile], duration: f64, max_bitrate: Option<i6
 }
 
 /// The media source of a video: the file [`pick_file`] chooses under `max_bitrate`, as a file the
-/// TV plays itself. `None` when the video has no progressive file (HLS only, or a live stream).
+/// TV plays itself. `None` when the video has no playable file (a live stream, or HLS renditions
+/// that are not one file each).
+pub(crate) fn media_source(v: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+    let files = web_files(v);
+    let f = pick_file(&files, number_of_seconds(v), max_bitrate)?;
+    media_source_for(v, f)
+}
+
+/// The media source of video `v` playing file `f`.
 ///
 /// PeerTube reports no codecs, so they follow from the container: PeerTube's own transcodes are
-/// H.264 and AAC in MP4; a WebM is VP9 (or VP8) and Opus. The route planner decides from these
-/// whether the TV can play it.
-pub(crate) fn media_source(v: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+/// H.264 and AAC in MP4 (its HLS files too); a WebM is VP9 (or VP8) and Opus. The route planner
+/// decides from these whether the TV can play it.
+pub(crate) fn media_source_for(v: &Value, f: &WebFile) -> Option<Value> {
     let id = ids::guid(Kind::Video, id_of(v)?);
     let duration = number_of_seconds(v);
-    let files = web_files(v);
-    let f = pick_file(&files, duration, max_bitrate)?;
     let (vcodec, acodec) = match f.container() {
         "webm" => ("vp9", "opus"),
         "ogg" => ("theora", "vorbis"),

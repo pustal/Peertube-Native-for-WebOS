@@ -45,6 +45,7 @@
 //! * [`auth`]: signing in (OAuth's password grant) and keeping the tokens fresh.
 //! * [`account`]: what a signed-in account adds (subscriptions, likes, history, playlists).
 //! * [`media`]: artwork and stream paths.
+//! * [`hls`]: an HLS rendition played as the one fragmented MP4 file it is stored as.
 //! * [`sessions`]: playback reports → resume point, watched mark and view count.
 //!
 //! # Signing in
@@ -66,6 +67,7 @@ pub(crate) mod auth;
 pub(crate) mod cache;
 pub(crate) mod convert;
 pub(crate) mod gateway;
+pub(crate) mod hls;
 pub(crate) mod ids;
 pub(crate) mod media;
 pub(crate) mod series;
