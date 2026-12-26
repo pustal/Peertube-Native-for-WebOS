@@ -696,6 +696,10 @@
     "value": "Videos",
     "description": "browse kind episodes"
   },
+  "browse.search.across_peertube": {
+    "value": "Across PeerTube",
+    "description": "Search results: heading of the row of videos found on other PeerTube instances by Sepia Search (shown only with Search all of PeerTube on)"
+  },
   "browse.kind.collections": {
     "value": "Channels",
     "description": "browse kind collections"

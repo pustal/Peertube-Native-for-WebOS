@@ -17,7 +17,9 @@
 //!
 //! Pictures are paths on the instance itself, which serves and caches every federated picture.
 //! A stream is usually an absolute URL: a federated video's files live on its own instance (or
-//! its object storage), not on the one the app browses.
+//! its object storage), not on the one the app browses. A video found on another instance with
+//! Sepia Search ([`super::remote`]) has absolute URLs for its pictures too: the instance in use
+//! does not know it. The client's media fetchers follow an absolute URL to its own host.
 use super::cache;
 use super::ids::{self, Kind};
 use crate::catalog::Client;
@@ -86,6 +88,13 @@ pub(crate) fn image_path(client: &Client, jf_path: &str) -> Option<String> {
                 Picture::Wide => art.preview.or(art.thumbnail),
             }
         }
+        Kind::Remote => {
+            let art = super::remote::art(client, n)?;
+            match picture {
+                Picture::Primary => art.thumbnail.or(art.preview),
+                Picture::Wide => art.preview.or(art.thumbnail),
+            }
+        }
         Kind::Channel => source(ids::Source::Channel(n)),
         Kind::Playlist => source(ids::Source::Playlist(n)),
         Kind::Series => source(ids::series_of(guid)?),
@@ -103,7 +112,8 @@ pub(crate) fn stream_url(client_server: u64, jf_path: &str) -> Option<String> {
     if !tail.to_ascii_lowercase().starts_with("stream") {
         return None;
     }
-    cache::stream(client_server, ids::video_of(guid)?)
+    let (server, video) = super::remote::key_of(guid, client_server)?;
+    cache::stream(server, video)
 }
 
 /// Any path the app may hand a media fetcher, rewritten for PeerTube: artwork and direct streams

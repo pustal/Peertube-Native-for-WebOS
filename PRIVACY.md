@@ -30,6 +30,25 @@ Native PeerTube keeps and renews with the same instance, and sends only to it. S
 history, subscriptions, likes and playlists are the instance's: what you watch, subscribe to or like
 on the TV is sent to it as you do, as its own web interface would.
 
+You can keep several instances on the TV, each with its own sign-in (or as a visitor), and switch
+between them. Each one's tokens are sent only to that instance, and only the instance in use is
+browsed: switching to another does not tell the first one.
+
+## Search all of PeerTube (Sepia Search)
+
+**Off unless you turn it on** (Settings → Search all of PeerTube). When it is on, each search is
+also sent to [Sepia Search](https://sepiasearch.org) (`https://sepiasearch.org/api/v1/search/videos`),
+the search engine across PeerTube instances run by [Framasoft](https://framasoft.org), which then
+sees the words you search for, along with your television's network address, as any website you
+use does. Nothing that signs you in is sent to it. Its own privacy terms apply to what it receives.
+
+A video found this way that the instance you browse does not know is opened and played from its own
+instance, as a visitor: its page and files come from that instance (no password, key or token is
+sent to it), and while it plays Native PeerTube tells that instance it is being watched
+(`POST /api/v1/videos/{uuid}/views`, with the position), as PeerTube's own player does. Where you
+stopped such a video is kept in memory only, until the app closes; it is not saved in your
+account's history, which is on another instance.
+
 When you enter an address without `http://` or `https://`, Native PeerTube tries plain http first for
 an address on your home network and https first for a domain name, and falls back to the other if
 the first does not answer. Over http, everything Native PeerTube exchanges with the server travels
@@ -52,12 +71,12 @@ reporting service's credentials, which Native PeerTube's releases are not.)
 
 ## Data stored on this television
 
-Native PeerTube stores the address, name, identifier and version of the PeerTube instance you signed
-in to, the sign-in tokens it issued when you signed in to an account, and a device identifier, in
-one file created with mode 0600. It never stores a password. It also keeps downloaded artwork (thumbnails and channel pictures, cached as
+Native PeerTube stores the address, name, identifier and version of each PeerTube instance you signed
+in to, the sign-in tokens each issued when you signed in to an account there, and a device
+identifier, in one file created with mode 0600. It never stores a password. It also keeps downloaded artwork (thumbnails and channel pictures, cached as
 bounded files for reuse across restarts); your Home library choices, recent searches, last library,
 sort choices and subtitle timing adjustments; your playback quality, Direct Play and app language
-preferences; and local technical logs: a small rotating event log and a bounded storage status
+preferences, and whether Search all of PeerTube is on; and local technical logs: a small rotating event log and a bounded storage status
 snapshot. Where you stopped watching a video is kept in memory only, until the app closes; nothing
 of it is written to the television. Signed in, it is also saved in your account's watch history on
 the instance.

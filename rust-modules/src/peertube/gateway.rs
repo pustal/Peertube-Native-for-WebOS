@@ -16,13 +16,14 @@
 //! | `GET /Users/Me`                           | `/users/me`                                             |
 //! | `GET /UserViews`                          | the libraries ([`convert::views`])                      |
 //! | `GET /Items`                              | a library's videos (`/videos`, sorted per library), a   |
-//! |                                           | search (`/search/videos`, `/search/video-channels`),    |
+//! |                                           | search (`/search/videos`, `/search/video-channels`, and |
+//! |                                           | Sepia Search when it is switched on),                   |
 //! |                                           | the items named by `Ids`; channels and playlists are    |
 //! |                                           | [`series`]'; signed in, the subscriptions' videos       |
 //! | `GET /Items/{id}`                         | one video (`/videos/{id}`), channel, season or episode  |
 //! | `GET /Items/Latest`                       | a library's newest (or trending) videos, or channels    |
 //! | `GET /UserItems/Resume`                   | the videos stopped part-way: in the account's history,  |
-//! |                                           | and in this run                                         |
+//! |                                           | and in this run (those of other instances included)     |
 //! | `GET /Shows/…`                            | a series' seasons, videos and next video ([`series`])   |
 //! | `GET /Items/{id}/Similar`                 | the newest other videos of the same channel             |
 //! | `GET /Items/Filters`, `/Items/Filters2`   | the instance's categories                               |
@@ -37,7 +38,7 @@
 use super::api::{self, ApiError};
 use super::convert::{self, text};
 use super::ids::{self, Kind};
-use super::{account, auth, cache, media, series, sessions};
+use super::{account, auth, cache, media, remote, series, sessions};
 use crate::catalog::Client;
 use crate::http::{Method, Reply};
 use serde_json::{json, Value};
@@ -379,7 +380,9 @@ fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
 }
 
 /// A search on the instance: videos whose title or description matches, and (for the series half
-/// of the search page) the channels named like it.
+/// of the search page) the channels named like it. With *Search all of PeerTube* on, the videos
+/// Sepia Search finds across every instance follow ([`remote::search`]), which the search page
+/// shows on a shelf of their own (`jf::Jf::search_results`). Sepia failing costs only its shelf.
 fn search(ctx: &Ctx<'_>, req: &Request, q: &str, channels_only: bool) -> Answer {
     let limit = req.int("limit").unwrap_or(20).clamp(1, PAGE_MAX);
     let mut rows = Vec::new();
@@ -388,6 +391,12 @@ fn search(ctx: &Ctx<'_>, req: &Request, q: &str, channels_only: bool) -> Answer 
         rows.extend(convert_rows(&page, |v| ctx.video(v, ids::RECENT_VIEW)).0);
     }
     rows.extend(series::search(ctx, q, (limit / 4).max(5))?);
+    if !channels_only && crate::catalog::session::peek().sepia_search {
+        match remote::search(ctx.client, q, (limit / 2).clamp(10, 30), &ctx.server_id) {
+            Ok(found) => rows.extend(found),
+            Err(e) => nj_base::eventlog::log(&format!("peertube: Sepia Search did not answer ({e:?})")),
+        }
+    }
     let n = rows.len() as i64;
     Ok(ok(convert::query_result(rows, n, 0)))
 }
@@ -444,15 +453,20 @@ fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
         return Ok(ok(empty()));
     }
     let limit = req.int("limit").unwrap_or(16).clamp(1, PAGE_MAX) as usize;
-    let mut rows = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for video in sessions::resumable(ctx.server, limit) {
+    let mut watched = Vec::new();
+    for (at, video) in sessions::resumable_at(ctx.server, limit) {
         // A video deleted since is simply not listed.
         if let Ok(v) = account::video_details(ctx, video) {
-            rows.extend(ctx.video(&v, ids::RECENT_VIEW));
+            watched.extend(ctx.video(&v, ids::RECENT_VIEW).map(|row| (at, row)));
             seen.insert(video);
         }
     }
+    // Videos played from other instances (found with Sepia Search) join them in the order they
+    // were watched.
+    watched.extend(remote::resumable(ctx.client, limit, &ctx.server_id));
+    watched.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut rows: Vec<Value> = watched.into_iter().take(limit).map(|(_, row)| row).collect();
     // The history lists videos with where they stopped; converting them seeds the resume point.
     for v in account::history(ctx, (limit * 2) as i64)? {
         if rows.len() >= limit {
@@ -508,6 +522,10 @@ pub(super) fn item(ctx: &Ctx<'_>, guid: &str) -> Answer {
             row["UserData"]["IsFavorite"] = json!(account::liked(ctx, n)?);
             Ok(ok(row))
         }
+        Kind::Remote => {
+            let v = remote::details(ctx.client, n)?;
+            Ok(remote::item(&v, &ctx.server_id).map(ok).unwrap_or_else(|| status(404)))
+        }
         Kind::View => Ok(convert::views(&ctx.server_id, true).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
         Kind::Category | Kind::Playlist | Kind::User | Kind::Server => Ok(status(404)),
     }
@@ -543,17 +561,19 @@ fn similar(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
 ///
 /// The file usually lives on another host (the video's own instance, or object storage), so its
 /// URL is remembered for the stream path ([`super::media::stream_url`]) rather than derived.
+///
+/// A video on another instance ([`super::remote`]) is read from, and played from, that instance.
 fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
-    let Some(video) = ids::video_of(guid) else { return Ok(status(404)) };
-    let details = account::video_details(ctx, video)?;
+    let Some((key, video)) = remote::key_of(guid, ctx.server) else { return Ok(status(404)) };
+    let details = if key == remote::SERVER { remote::details(ctx.client, video)? } else { account::video_details(ctx, video)? };
     let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
-    let Some(mut source) = playable_source(&details, max_bitrate) else {
+    let Some(mut source) = playable_source(&details, guid, max_bitrate) else {
         let why = if details["isLive"].as_bool() == Some(true) { "a live stream, which this version does not play" } else { "no file that plays on its own" };
         nj_base::eventlog::log(&format!("peertube: video {video} has {why}"));
         return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
     };
     let url = source["Path"].as_str().unwrap_or_default().to_string();
-    cache::put_stream(ctx.server, video, url.clone());
+    cache::put_stream(key, video, url.clone());
     // An episode plays its video, under its own id: the app matches the source to the item it
     // asked about.
     source["Id"] = json!(crate::jf::ids::normalize(guid));
@@ -573,7 +593,7 @@ fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
 /// The media source to play: the file [`convert::pick_file`] chooses under `max_bitrate`. An HLS
 /// rendition's file plays only once its fragment index is built ([`super::hls::prepare`]); when
 /// that fails for the chosen resolution, the next smaller one is tried. **Blocking.**
-fn playable_source(details: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+fn playable_source(details: &Value, guid: &str, max_bitrate: Option<i64>) -> Option<Value> {
     let files = convert::web_files(details);
     let first = convert::pick_file(&files, convert::number_of_seconds(details), max_bitrate)?;
     let from = files.iter().position(|f| f == first).unwrap_or(0);
@@ -582,7 +602,7 @@ fn playable_source(details: &Value, max_bitrate: Option<i64>) -> Option<Value> {
             Some(master) => super::hls::prepare(&f.url, master, f.height),
             None => true,
         };
-        ready.then(|| convert::media_source_for(details, f)).flatten()
+        ready.then(|| convert::media_source_for(details, guid, f)).flatten()
     })
 }
 
@@ -610,6 +630,11 @@ fn session(ctx: &Ctx<'_>, req: &Request, kind: sessions::Report) -> Answer {
 /// `/UserPlayedItems/{id}`: mark a video (or every video of a channel or season) watched or
 /// unwatched, for this run.
 fn played(ctx: &Ctx<'_>, guid: &str, watched: bool) -> Answer {
+    if let Some((remote::SERVER, video)) = remote::key_of(guid, ctx.server) {
+        // A video on another instance: there is no history of the account's to change there.
+        sessions::set_played(remote::SERVER, video, watched);
+        return Ok(ok(json!({ "Played": watched, "PlayCount": i64::from(watched), "PlaybackPositionTicks": 0 })));
+    }
     let videos: Vec<u64> = match ids::video_of(guid) {
         Some(v) => vec![v],
         None => match series::videos_of_folder(ctx, guid)? {
@@ -631,6 +656,10 @@ fn played(ctx: &Ctx<'_>, guid: &str, watched: bool) -> Answer {
 fn favourite(ctx: &Ctx<'_>, guid: &str, on: bool) -> Answer {
     if !account::signed_in(ctx) {
         return Ok(status(401));
+    }
+    if ids::number_of(guid, Kind::Remote).is_some() {
+        // The account is on this instance, not on the one the video lives on.
+        return Ok(status(404));
     }
     if let Some(video) = ids::video_of(guid) {
         account::rate(ctx, video, on)?;

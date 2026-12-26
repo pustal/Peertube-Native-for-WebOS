@@ -78,6 +78,19 @@ struct Person {
     name: String,
     /// Their picture's artwork path (`jf::store::Stored::image`), `""` without one.
     picture: String,
+    /// "Living Room · 192.168.1.20:8096" — the server they are signed in to ([`server_line`]).
+    server: String,
+}
+
+/// A kept user's server as the footer names it: its own name and its address, or whichever of
+/// the two is known.
+fn server_line(u: &crate::jf::store::Stored) -> String {
+    let address = u.origin().map(|o| format!("{}:{}", o.host(), o.port())).unwrap_or_default();
+    match (u.server_name.trim().is_empty(), address.is_empty()) {
+        (true, _) => address,
+        (false, true) => u.server_name.clone(),
+        (false, false) => format!("{} \u{b7} {address}", u.server_name),
+    }
 }
 
 pub(crate) struct JfUsersScreen {
@@ -85,7 +98,10 @@ pub(crate) struct JfUsersScreen {
     people: Vec<Person>,
     /// The user signed in underneath (`Roster::active`): focus starts on them and BACK resumes them.
     active: Option<usize>,
-    /// "Living Room · 192.168.1.20:8096" — the server these people belong to.
+    /// "Living Room · 192.168.1.20:8096" — the server of the user signed in underneath (else the
+    /// first one kept), named under *Add user*. Under a person the footer names their own server:
+    /// people kept on this television can belong to different servers (Native PeerTube's
+    /// instances, each with its own sign-in).
     server: String,
     pop: CtlPop<TILES>,
     ground: RouteGround,
@@ -105,20 +121,10 @@ impl JfUsersScreen {
                 id: u.user_id.clone(),
                 name: if u.user_name.trim().is_empty() { u.user_id.clone() } else { u.user_name.clone() },
                 picture: u.image(),
+                server: server_line(u),
             })
             .collect();
-        let server = roster
-            .current()
-            .or(roster.users.first())
-            .map(|u| {
-                let address = u.origin().map(|o| format!("{}:{}", o.host(), o.port())).unwrap_or_default();
-                match (u.server_name.trim().is_empty(), address.is_empty()) {
-                    (true, _) => address,
-                    (false, true) => u.server_name.clone(),
-                    (false, false) => format!("{} \u{b7} {address}", u.server_name),
-                }
-            })
-            .unwrap_or_default();
+        let server = roster.current().or(roster.users.first()).map(server_line).unwrap_or_default();
         Self {
             entry,
             people,
@@ -294,14 +300,17 @@ impl JfUsersScreen {
         }
     }
 
-    fn draw_footer(&self, p: Painter, measure: &dyn Measure) {
-        if self.server.is_empty() {
+    /// The server line along the bottom: the focused person's server, else (on *Add user*) the
+    /// one signed in to.
+    fn draw_footer(&self, p: Painter, measure: &dyn Measure, focus: Option<usize>) {
+        let server = focus.and_then(|i| self.people.get(i)).map_or(self.server.as_str(), |person| person.server.as_str());
+        if server.is_empty() {
             return;
         }
         let y = SCR_H - crate::ui::consts::SAFE.y - FOOTER_H;
         let gap = theme::space::SM;
         let room = crate::ui::consts::SAFE.w - FOOTER_MARK - gap;
-        let tw = measure.width_str(&self.server, theme::size::CAPTION, false).min(room);
+        let tw = measure.width_str(server, theme::size::CAPTION, false).min(room);
         let x = (SCR_W - FOOTER_MARK - gap - tw) * 0.5;
         crate::ui::icons::draw(
             p,
@@ -309,7 +318,7 @@ impl JfUsersScreen {
             Rect::new(x, y + (FOOTER_H - FOOTER_MARK) * 0.5, FOOTER_MARK, FOOTER_MARK),
             theme::TEXT_TERTIARY,
         );
-        TextView::new(&self.server, theme::size::CAPTION, theme::TEXT_TERTIARY)
+        TextView::new(server, theme::size::CAPTION, theme::TEXT_TERTIARY)
             .max_lines(1)
             .draw(p, Rect::new(x + FOOTER_MARK + gap, y + 4.0, tw + 1.0, FOOTER_H));
     }
@@ -402,7 +411,7 @@ impl<H: AppLike> Screen<H> for JfUsersScreen {
         for i in 0..self.tiles() {
             self.draw_tile(p, i, focus == Some(i), self.pop.scale_with(i, f.press.scale));
         }
-        self.draw_footer(p, f.measure);
+        self.draw_footer(p, f.measure, focus);
         if f.records_stops() {
             for i in 0..self.tiles() {
                 let rect = self.tile_rect(i);
@@ -467,7 +476,7 @@ mod tests {
 
     fn screen(names: &[&str], active: Option<usize>) -> JfUsersScreen {
         let mut s = JfUsersScreen::new(EntryId(3));
-        s.people = names.iter().map(|n| Person { id: format!("id-{n}"), name: n.to_string(), picture: String::new() }).collect();
+        s.people = names.iter().map(|n| Person { id: format!("id-{n}"), name: n.to_string(), picture: String::new(), server: String::new() }).collect();
         s.active = active;
         s
     }

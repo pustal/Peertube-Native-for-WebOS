@@ -973,7 +973,10 @@ impl<'a> Jf<'a> {
         let mut groups: Vec<(&'static str, Vec<BaseItemDto>)> =
             SEARCH_GROUPS.iter().map(|(t, _, _)| (*t, Vec::new())).collect();
         for it in r.items {
-            if let Some((_, rows)) = groups.iter_mut().find(|(t, rows)| *t == it.kind && (rows.len() as i64) < limit) {
+            // Native PeerTube: a video found on another instance (Sepia Search) is a `Movie` like
+            // any other, but has a shelf of its own, the one Episodes would take.
+            let kind = if crate::peertube::active() && crate::peertube::remote::is_remote(&it.id) { "Episode" } else { it.kind.as_str() };
+            if let Some((_, rows)) = groups.iter_mut().find(|(t, rows)| *t == kind && (rows.len() as i64) < limit) {
                 rows.push(it);
             }
         }

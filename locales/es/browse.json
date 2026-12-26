@@ -177,6 +177,7 @@
   "browse.auth.no_access": "{profile} no tiene acceso a ningún servidor",
   "browse.auth.no_source_access": "{profile} no tiene acceso a este servidor",
   "browse.kind.episodes": "Vídeos",
+  "browse.search.across_peertube": "En todo PeerTube",
   "browse.kind.collections": "Canales",
   "browse.kind.films": "Vídeos",
   "browse.kind.tv_shows_sentence": "colecciones",

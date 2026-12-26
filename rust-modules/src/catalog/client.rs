@@ -284,6 +284,13 @@ impl Client {
         }
     }
 
+    /// A client for `origin` holding `token`, for another module's tests (this constructor is
+    /// the catalog's own otherwise).
+    #[cfg(test)]
+    pub(crate) fn for_test(origin: Origin, token: &str) -> Client {
+        Client::new(ServerId::UNSET, "", origin, token, "cid-test")
+    }
+
     /// [`Client::new`] plus the origin's resolve pin. A builder rather than a sixth constructor
     /// argument so the registry is the only place that decides a pin, and every test that builds
     /// a bare client stays as it was.
@@ -668,13 +675,8 @@ impl Client {
         // may answer artwork with a redirect to its public source (AIOStreams does by default),
         // which this fetch follows — the token stays in this path's query on the first hop, and
         // no header is sent for that source to receive.
-        match http::request_image(
-            &self.origin,
-            &self.origin.api(path_with_token),
-            Method::Get,
-            &[],
-            self.resolve_pin.as_ref(),
-        ) {
+        let (origin, path, pin) = self.media_target(path_with_token);
+        match http::request_image(&origin, &path, Method::Get, &[], pin) {
             Some(r) if r.ok() => ArtFetch::Bytes(r.body),
             Some(r) => ArtFetch::Status(r.status),
             None => ArtFetch::NoResponse,
@@ -770,7 +772,8 @@ impl Client {
         } else {
             (path.to_string(), headers.to_vec())
         };
-        match http::request_probe(&self.origin, &self.origin.api(&path), Method::Get, &headers, max, timeout_s, self.resolve_pin.as_ref()) {
+        let (origin, path, pin) = self.media_target(&path);
+        match http::request_probe(&origin, &path, Method::Get, &headers, max, timeout_s, pin) {
             Ok(r) if r.ok() => ArtFetch::Bytes(r.body),
             Ok(r) => ArtFetch::Status(r.status),
             Err(_) => ArtFetch::NoResponse,
@@ -814,7 +817,8 @@ impl Client {
     pub(crate) fn jf_get_file(&self, path: &str, headers: &[&str]) -> Option<http::Reply> {
         if !self.may_send() { return None; }
         if crate::peertube::active() {
-            return http::request_bulk(&self.origin, &self.origin.api(&crate::peertube::media::rewrite(self, path)), Method::Get, &[], self.resolve_pin.as_ref());
+            let (origin, path, pin) = self.media_target(&crate::peertube::media::rewrite(self, path));
+            return http::request_bulk(&origin, &path, Method::Get, &[], pin);
         }
         if crate::stash::active() {
             let key = crate::stash::credential(&self.current_token()).map(|k| format!("ApiKey: {k}"));
@@ -837,6 +841,29 @@ impl Client {
     pub(crate) fn peertube_send(&self, path: &str, method: Method, headers: &[&str], body: Option<&[u8]>) -> Option<http::Reply> {
         if !self.may_send() { return None; }
         http::request_with_body(&self.origin, &self.origin.api(path), method, headers, body.unwrap_or(&[]), self.resolve_pin.as_ref())
+    }
+
+    /// Where a media path is fetched from: this server, at the path under its mount, with its
+    /// resolve pin; or, for a Native PeerTube picture that is an absolute URL on another host (a
+    /// video found on another instance, a channel whose avatar is only a URL), that host, with no
+    /// pin. No credential is sent either way: these fetchers add none for PeerTube.
+    fn media_target(&self, path: &str) -> (Origin, String, Option<&super::origin::ResolvePin>) {
+        if crate::peertube::active() && crate::peertube::media::is_absolute(path) {
+            if let Some(target) = crate::peertube::media::stream_target(path) {
+                return (target.origin, target.path, None);
+            }
+        }
+        (self.origin.clone(), self.origin.api(path), self.resolve_pin.as_ref())
+    }
+
+    /// A request to an **absolute URL on another host** (Native PeerTube: another instance, or
+    /// Sepia Search), under this client's send gate but none of its connection facts: no
+    /// credential, no resolve pin, the URL's own scheme and port. `None` when the URL has no host
+    /// this app can dial, or the client may not send.
+    pub(crate) fn peertube_send_elsewhere(&self, url: &str, method: Method, headers: &[&str], body: Option<&[u8]>) -> Option<http::Reply> {
+        if !self.may_send() { return None; }
+        let target = crate::peertube::media::stream_target(url)?;
+        http::request_with_body(&target.origin, &target.path, method, headers, body.unwrap_or(&[]), None)
     }
 
     /// A Stash sign-in form posted to this server: the status and the cookies the answer set

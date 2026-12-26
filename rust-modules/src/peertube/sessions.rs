@@ -19,7 +19,7 @@
 //!
 //! "Watched" is time actually spent playing, measured between reports from the position the
 //! player reports; a seek is not watching.
-use super::{api, ids};
+use super::api;
 use crate::catalog::Client;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -98,14 +98,21 @@ pub(crate) fn set_played(server: u64, video: u64, played: bool) {
 
 /// The videos with a resume point watched in this run on instance `server`, the most recently
 /// watched first (a resume point only learned from the account's history is the history's to list).
+#[cfg(test)]
 pub(crate) fn resumable(server: u64, limit: usize) -> Vec<u64> {
+    resumable_at(server, limit).into_iter().map(|(_, v)| v).collect()
+}
+
+/// [`resumable`], each with when its progress last changed (to merge two keys' lists in order).
+pub(crate) fn resumable_at(server: u64, limit: usize) -> Vec<(Instant, u64)> {
     let Ok(t) = progress_table().lock() else { return Vec::new() };
     let mut list: Vec<(Instant, u64)> = t.iter()
         .filter(|((s, _), p)| *s == server && p.position > 0.0)
         .filter_map(|((_, v), p)| Some((p.at?, *v)))
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0));
-    list.into_iter().take(limit).map(|(_, v)| v).collect()
+    list.truncate(limit);
+    list
 }
 
 // ---- one viewing --------------------------------------------------------------------------
@@ -174,8 +181,11 @@ fn viewings() -> &'static Mutex<HashMap<String, Viewing>> {
 
 /// Take one playback report (the JSON body the player sends) and do what it calls for. Answers
 /// whether the report was taken.
+///
+/// A video on another instance ([`super::remote`]) is filed under its own key, and its view is
+/// reported to its own instance.
 pub(crate) fn report(client: &Client, server: u64, kind: Report, body: &Value) -> bool {
-    let Some(video) = body["ItemId"].as_str().and_then(ids::video_of) else { return false };
+    let Some((server, video)) = body["ItemId"].as_str().and_then(|g| super::remote::key_of(g, server)) else { return false };
     let session = body["PlaySessionId"].as_str().filter(|s| !s.is_empty()).map(str::to_string)
         .unwrap_or_else(|| format!("video-{video}"));
     let position = super::convert::seconds(body["PositionTicks"].as_i64().unwrap_or(0));
@@ -208,6 +218,10 @@ fn apply(client: &Client, server: u64, video: u64, w: &Writes) {
             p.position = 0.0;
             p.played = true;
         });
+    }
+    if let Some(position) = w.view.filter(|_| server == super::remote::SERVER) {
+        super::remote::report_view(client, video, position);
+        return;
     }
     if let Some(position) = w.view {
         let body = json!({ "currentTime": position.max(0.0).floor() as i64 });

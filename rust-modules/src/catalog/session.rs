@@ -604,6 +604,11 @@ pub struct Session {
     /// **The clock at the top right** (`appkit::wall_clock`). Install-wide, off unless asked for.
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     pub(crate) show_clock: bool,
+    /// **Native PeerTube: search all of PeerTube** — Search also asks Sepia Search
+    /// (`peertube::remote`), a third party, which sees the words searched. Install-wide, off
+    /// unless asked for.
+    #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) sepia_search: bool,
     /// Ask the server for gzip on the Jellyfin API. `None` until the switch is used, so
     /// [`COMPRESS_LIBRARY_DATA_DEFAULT`] decides ([`Session::compress_library_data`]).
     #[serde(default, deserialize_with = "de_soft_opt_bool", skip_serializing_if = "Option::is_none")]
@@ -792,6 +797,8 @@ struct CanonicalSessionPreferences {
     cinema_mode: bool,
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     show_clock: bool,
+    #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
+    sepia_search: bool,
     #[serde(default, deserialize_with = "de_soft_opt_bool", skip_serializing_if = "Option::is_none")]
     compress_library_data: Option<bool>,
     #[serde(default, deserialize_with = "de_soft_subtitle_tone")]
@@ -862,6 +869,7 @@ impl Default for CanonicalSessionPreferences {
             trailer_autoplay: true,
             cinema_mode: false,
             show_clock: false,
+            sepia_search: false,
             compress_library_data: None,
             subtitle_tone: SubtitleTone::White,
             subtitle_size: SubtitleSize::Medium,
@@ -938,6 +946,7 @@ fn split_public(session: &Session) -> Result<nj_platform::storage::state::Public
         trailer_autoplay: session.trailer_autoplay,
         cinema_mode: session.cinema_mode,
         show_clock: session.show_clock,
+        sepia_search: session.sepia_search,
         compress_library_data: session.compress_library_data,
         subtitle_tone: session.subtitle_tone,
         subtitle_size: session.subtitle_size,
@@ -1026,6 +1035,7 @@ pub(crate) fn join_canonical(
         trailer_autoplay: preferences.trailer_autoplay,
         cinema_mode: preferences.cinema_mode,
         show_clock: preferences.show_clock,
+        sepia_search: preferences.sepia_search,
         compress_library_data: preferences.compress_library_data,
         subtitle_tone: preferences.subtitle_tone,
         subtitle_size: preferences.subtitle_size,
@@ -1073,6 +1083,7 @@ fn public_session(public: &nj_platform::storage::state::PublicPayload) -> Sessio
         trailer_autoplay: preferences.trailer_autoplay,
         cinema_mode: preferences.cinema_mode,
         show_clock: preferences.show_clock,
+        sepia_search: preferences.sepia_search,
         compress_library_data: preferences.compress_library_data,
         subtitle_tone: preferences.subtitle_tone,
         subtitle_size: preferences.subtitle_size,
@@ -6643,6 +6654,23 @@ mod playback_navigation_preferences_tests {
                 serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap()] {
                 assert_eq!(restored.player_title(), title);
             }
+        }
+    }
+
+    /// Sepia Search sends the words searched to a third party, so it is off unless the switch
+    /// is used, and a stored *on* survives every way the session is written and read back.
+    #[test]
+    fn sepia_search_is_opt_in_and_survives_the_split_and_join() {
+        for json in ["{}", r#"{"sepia_search":"unknown"}"#, r#"{"sepia_search":null}"#] {
+            let session: Session = serde_json::from_str(json).unwrap();
+            assert!(!session.sepia_search);
+            assert!(!serde_json::to_string(&session).unwrap().contains("sepia_search"));
+        }
+        let session = Session { sepia_search: true, ..Default::default() };
+        let (public, protected) = split_canonical(&session).unwrap();
+        for restored in [join_canonical(&public, &protected).unwrap(), public_session(&public),
+            serde_json::from_str(&serde_json::to_string(&session).unwrap()).unwrap()] {
+            assert!(restored.sepia_search);
         }
     }
 

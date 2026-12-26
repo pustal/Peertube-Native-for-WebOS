@@ -131,6 +131,9 @@ impl Kind {
         match self {
             Kind::Movie => nj_platform::i18n::msg::browse_kind_movies(),
             Kind::Show => nj_platform::i18n::msg::browse_kind_tv_shows(),
+            // Native PeerTube's search has no episodes: that shelf holds the videos Sepia
+            // Search found on other instances (`peertube::remote::is_remote`).
+            Kind::Episode if crate::peertube::active() => nj_platform::i18n::msg::browse_search_across_peertube(),
             Kind::Episode => nj_platform::i18n::msg::browse_kind_episodes(),
             Kind::Person => nj_platform::i18n::msg::browse_detail_cast(),
             Kind::Collection => nj_platform::i18n::msg::browse_kind_collections(),

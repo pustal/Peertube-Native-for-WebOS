@@ -186,6 +186,7 @@
   "browse.auth.no_access": "Profil {profile} nemá přístup k serveru",
   "browse.auth.no_source_access": "Profil {profile} nemá přístup k tomuto serveru",
   "browse.kind.episodes": "Videa",
+  "browse.search.across_peertube": "V celém PeerTube",
   "browse.kind.collections": "Kanály",
   "browse.kind.films": "Videa",
   "browse.kind.tv_shows_sentence": "kolekce",

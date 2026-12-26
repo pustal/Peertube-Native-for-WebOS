@@ -152,6 +152,7 @@
   "browse.auth.no_access": "{profile}沒有伺服器存取權限",
   "browse.auth.no_source_access": "{profile}無權存取此伺服器",
   "browse.kind.episodes": "影片",
+  "browse.search.across_peertube": "整個 PeerTube",
   "browse.kind.collections": "頻道",
   "browse.kind.films": "影片",
   "browse.kind.tv_shows_sentence": "合集",

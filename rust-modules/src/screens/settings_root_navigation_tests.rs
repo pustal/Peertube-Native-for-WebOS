@@ -697,10 +697,36 @@ fn the_show_clock_switch_saves_on_and_off() {
     }
 }
 
+/// *Search all of PeerTube* is offered only by a PeerTube instance, and saves both ways: what
+/// it saves is what Search reads before asking Sepia Search (`peertube::gateway`).
+#[test]
+fn the_sepia_search_switch_is_peertubes_and_saves_on_and_off() {
+    let _g = nj_base::testlock::serial();
+    let _sess = multi_user_session("root-sepia-search");
+    let root = RootPage::new(EntryId(0), cx(None).views);
+    assert!(root.form.index_of_key(RowKey(root_key(RootId::SepiaSearch))).is_none(), "not a PeerTube instance: no switch");
+    crate::peertube::set_active_for_test(true);
+    let mut root = RootPage::new(EntryId(0), cx(None).views);
+    assert!(root.form.index_of_key(RowKey(root_key(RootId::SepiaSearch))).is_some());
+    assert!(!crate::catalog::session::peek().sepia_search, "off until asked for");
+    for want in [true, false] {
+        let mut out = Vec::new();
+        let mut present = Present::new();
+        let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
+        root.activate(root_key(RootId::SepiaSearch), cx(None).views, &mut fx);
+        assert_eq!(root.state.sepia_search, want, "shown at once");
+        nj_base::storage_worker::drain_for_test();
+        assert_eq!(crate::catalog::session::peek().sepia_search, want, "and saved");
+        root.pending_sepia = None;
+        root.rebuild(cx(None).views);
+    }
+    crate::peertube::set_active_for_test(false);
+}
+
 fn inputs_for(signed_in: bool) -> RootInputs {
     RootInputs {
-        signed_in, multi_user: true, library_count: 3, auto_sign_in: false, trailer_autoplay: true, cinema_mode: false, compress_library: false, show_clock: false, hold_acceleration: true,
-        language: nj_platform::i18n::Preference::System, plaintext: Vec::new(), stash: false, pin_lock: false,
+        signed_in, multi_user: true, library_count: 3, auto_sign_in: false, trailer_autoplay: true, cinema_mode: false, compress_library: false, show_clock: false, sepia_search: false, hold_acceleration: true,
+        language: nj_platform::i18n::Preference::System, plaintext: Vec::new(), stash: false, pin_lock: false, peertube: false,
     }
 }
 

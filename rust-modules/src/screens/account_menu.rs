@@ -72,7 +72,9 @@ pub(crate) enum Action {
     SendDiagnostics,
     /// **Jellyfin: Switch user** — the who's-watching screen. Offered when another user is kept.
     SwitchUser,
-    /// **Jellyfin: Add user** — sign another person in to the same server.
+    /// **Jellyfin: Add user** — sign another person in to the same server. Native PeerTube's
+    /// *Add server or account* opens the sign-in at the address instead
+    /// (`screens::jf_login::JfLoginScreen::adding_instance`), so another instance can be added.
     AddUser,
 }
 

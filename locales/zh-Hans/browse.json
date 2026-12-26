@@ -152,6 +152,7 @@
   "browse.auth.no_access": "{profile}没有服务器访问权限",
   "browse.auth.no_source_access": "{profile}无权访问此服务器",
   "browse.kind.episodes": "视频",
+  "browse.search.across_peertube": "整个 PeerTube",
   "browse.kind.collections": "频道",
   "browse.kind.films": "视频",
   "browse.kind.tv_shows_sentence": "合集",

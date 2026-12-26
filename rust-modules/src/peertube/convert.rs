@@ -141,12 +141,34 @@ pub(crate) fn user_data(server: u64, video: u64, duration: f64) -> Value {
 /// [`ids::server_number`], `server_id` its item id.
 pub(crate) fn video(v: &Value, server: u64, server_id: &str, view: u64) -> Option<Value> {
     let video_id = id_of(v)?;
-    let id = ids::guid(Kind::Video, video_id);
+    video_as(v, VideoKey { server, video: video_id, id: ids::guid(Kind::Video, video_id), own: true }, server_id, view)
+}
+
+/// How a converted video is known: what its facts are filed under, and its item id.
+pub(crate) struct VideoKey {
+    /// The key its facts (pictures, progress, the negotiated file) are filed under: the
+    /// instance's [`ids::server_number`], or [`super::remote::SERVER`] for a video on another
+    /// instance.
+    pub(crate) server: u64,
+    /// Its number under that key.
+    pub(crate) video: u64,
+    /// Its item id.
+    pub(crate) id: String,
+    /// It is a video of the instance the app browses (its own or one federated to it), so its
+    /// channel opens there and the account's history speaks for it. A video found on another
+    /// instance ([`super::remote`]) is neither: its channel is not this instance's channel of
+    /// the same number.
+    pub(crate) own: bool,
+}
+
+/// [`video`] under any [`VideoKey`].
+pub(crate) fn video_as(v: &Value, key: VideoKey, server_id: &str, view: u64) -> Option<Value> {
+    let VideoKey { server, video: video_id, id, own } = key;
     let name = text(v, "name")?.to_string();
     let duration = number_of_seconds(v);
     // Signed in, the instance says where the account stopped (on any device): it is where this
     // run's progress starts, unless this run already has its own.
-    if let Some(at) = v.get("userHistory").and_then(|h| number(h, "currentTime")) {
+    if let Some(at) = v.get("userHistory").and_then(|h| number(h, "currentTime")).filter(|_| own) {
         sessions::seed(server, video_id, at, duration);
     }
     let art = VideoArt { thumbnail: text(v, "thumbnailPath").map(str::to_string), preview: text(v, "previewPath").map(str::to_string) };
@@ -192,14 +214,14 @@ pub(crate) fn video(v: &Value, server: u64, server_id: &str, view: u64) -> Optio
     let tags: Vec<&str> = v.get("tags").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
     obj.insert("Tags".into(), json!(tags));
     // The channel is shown where a studio would be, and opens the channel's page.
-    if let Some(channel) = v.get("channel").filter(|c| c.is_object()) {
+    if let Some(channel) = v.get("channel").filter(|c| c.is_object() && own) {
         remember_channel(server, channel);
         if let (Some(cname), Some(cid)) = (text(channel, "displayName").or_else(|| text(channel, "name")), id_of(channel)) {
             let studio = ids::series_guid(ids::Source::Channel(cid)).unwrap_or_else(|| ids::guid(Kind::Channel, cid));
             obj.insert("Studios".into(), json!([{ "Name": cname, "Id": studio }]));
         }
     }
-    if let Some(source) = media_source(v, None) {
+    if let Some(source) = media_source(v, &id, None) {
         if let Some(h) = source["MediaStreams"][0]["Height"].as_i64() {
             obj.insert("Height".into(), json!(h));
             obj.insert("Width".into(), json!(h * 16 / 9));
@@ -298,22 +320,21 @@ pub(crate) fn pick_file(files: &[WebFile], duration: f64, max_bitrate: Option<i6
     files.iter().find(fits).or_else(|| files.last())
 }
 
-/// The media source of a video: the file [`pick_file`] chooses under `max_bitrate`, as a file the
-/// TV plays itself. `None` when the video has no playable file (a live stream, or HLS renditions
-/// that are not one file each).
-pub(crate) fn media_source(v: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+/// The media source of a video (item id `id`): the file [`pick_file`] chooses under
+/// `max_bitrate`, as a file the TV plays itself. `None` when the video has no playable file (a
+/// live stream, or HLS renditions that are not one file each).
+pub(crate) fn media_source(v: &Value, id: &str, max_bitrate: Option<i64>) -> Option<Value> {
     let files = web_files(v);
     let f = pick_file(&files, number_of_seconds(v), max_bitrate)?;
-    media_source_for(v, f)
+    media_source_for(v, id, f)
 }
 
-/// The media source of video `v` playing file `f`.
+/// The media source of video `v` (item id `id`) playing file `f`.
 ///
 /// PeerTube reports no codecs, so they follow from the container: PeerTube's own transcodes are
 /// H.264 and AAC in MP4 (its HLS files too); a WebM is VP9 (or VP8) and Opus. The route planner
 /// decides from these whether the TV can play it.
-pub(crate) fn media_source_for(v: &Value, f: &WebFile) -> Option<Value> {
-    let id = ids::guid(Kind::Video, id_of(v)?);
+pub(crate) fn media_source_for(v: &Value, id: &str, f: &WebFile) -> Option<Value> {
     let duration = number_of_seconds(v);
     let (vcodec, acodec) = match f.container() {
         "webm" => ("vp9", "opus"),

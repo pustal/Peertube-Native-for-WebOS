@@ -46,6 +46,7 @@
 //! * [`account`]: what a signed-in account adds (subscriptions, likes, history, playlists).
 //! * [`media`]: artwork and stream paths.
 //! * [`hls`]: an HLS rendition played as the one fragmented MP4 file it is stored as.
+//! * [`remote`]: videos on other instances, found with Sepia Search and played from their own.
 //! * [`sessions`]: playback reports → resume point, watched mark and view count.
 //!
 //! # Signing in
@@ -70,6 +71,7 @@ pub(crate) mod gateway;
 pub(crate) mod hls;
 pub(crate) mod ids;
 pub(crate) mod media;
+pub(crate) mod remote;
 pub(crate) mod series;
 pub(crate) mod sessions;
 

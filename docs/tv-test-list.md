@@ -19,6 +19,38 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.4.0 — several instances, Sepia Search
+
+TV: · webOS:
+
+### Several instances
+
+- [ ] Account menu → **Add server or account** opens the sign-in at the address, with the
+      instance in use under *Recent*. BACK there returns to the instance in use, signed in as
+      before.
+- [ ] ★ Sign in to a **second instance** (or as a visitor there): Home shows its libraries,
+      not the first one's. Its videos play.
+- [ ] *Who's watching?* lists both, and the footer names the instance of the focused person.
+      Picking the first one switches back; its sign-in still works (no password asked).
+- [ ] Continue watching and resume are each instance's own: a video stopped on one does not
+      show on the other.
+- [ ] **Add server or account** with *Recent* adds a second account (or a visitor) on the same
+      instance; switching between the two works.
+- [ ] ★ Close the app and open it again: every kept instance and sign-in is still there.
+- [ ] Sign out of one: the others stay.
+
+### Sepia Search (Settings → Search all of PeerTube)
+
+- [ ] With the switch **off** (the default), Search shows only the instance's Videos and
+      Channels, and the event log shows no `sepiasearch.org` request.
+- [ ] ★ Turn it on and search: an **Across PeerTube** row follows, with pictures.
+- [ ] ★ Open a video from that row that the instance in use does not know: its page shows its
+      description, date and length; it **plays** (from its own instance).
+- [ ] Seeking and resume work for it during this run; it shows under Continue watching.
+- [ ] Its favourite star does nothing harmful (a like is not possible for it).
+- [ ] With the switch on and no network to Sepia (or Sepia down), the instance's own results
+      still show.
+
 ## 0.3.0 — HLS-only videos
 
 TV: · webOS:

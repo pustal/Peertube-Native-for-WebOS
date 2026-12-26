@@ -63,6 +63,14 @@
     "value": "The time at the top right of the screen.",
     "description": "Settings root, System section: the line under the Show clock switch. While a film plays the clock is only on screen with the playback controls."
   },
+  "settings.sepia_search.title": {
+    "value": "Search all of PeerTube",
+    "description": "Settings root (Native PeerTube): title of the on/off switch that makes Search also ask Sepia Search, the search engine across all PeerTube instances"
+  },
+  "settings.sepia_search.detail": {
+    "value": "Sepia Search (by Framasoft) sees what you search for.",
+    "description": "Settings root: the line under the Search all of PeerTube switch. Says plainly that a third party (Framasoft, who runs Sepia Search) sees the words searched"
+  },
   "settings.compression.title": {
     "value": "Compress library data",
     "description": "Library compression switch in Settings: title"
@@ -1210,12 +1218,12 @@
     "description": "Placeholder shown inside angle brackets in the data preview, standing for the TV software's release codename."
   },
   "settings.account.switch_user": {
-    "value": "Switch user",
-    "description": "Account menu row: show the screen of everyone signed in to PeerTube on this TV and switch to one of them"
+    "value": "Switch server or account",
+    "description": "Account menu row: show the screen of every PeerTube server and account kept on this TV (a visitor included) and switch to one of them"
   },
   "settings.account.add_user": {
-    "value": "Add user",
-    "description": "Account menu row and Who's watching tile: sign another person in to the same PeerTube server"
+    "value": "Add server or account",
+    "description": "Account menu row and Who's watching tile: sign in to another PeerTube server, or to another account (or as a visitor) on one already kept"
   },
   "settings.account.loading": {
     "value": "Your account is still loading. If this stays, restart Native PeerTube.",

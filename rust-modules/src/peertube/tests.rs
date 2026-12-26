@@ -97,7 +97,7 @@ fn files_that_cannot_play_alone_are_left_out_and_webm_is_vp9() {
     ]);
     let files = convert::web_files(&v);
     assert_eq!(files.len(), 1, "a video-only and an audio-only file are not playable alone");
-    let src = convert::media_source(&v, None).unwrap();
+    let src = convert::media_source(&v, "v", None).unwrap();
     assert_eq!(src["Container"], "webm");
     assert_eq!(src["MediaStreams"][0]["Codec"], "vp9");
 }
@@ -114,7 +114,7 @@ fn an_hls_only_video_plays_its_renditions_files() {
     let files = convert::web_files(&v);
     assert_eq!(files.iter().map(|f| f.height).collect::<Vec<_>>(), [720, 360], "a split rendition is left out");
     assert!(files.iter().all(|f| f.hls_master.as_deref() == Some("https://x.example/static/hls/a/master.m3u8")));
-    let src = convert::media_source(&v, None).unwrap();
+    let src = convert::media_source(&v, "v", None).unwrap();
     assert_eq!(src["Container"], "mp4");
     assert_eq!(src["MediaStreams"][0]["Codec"], "h264");
 }
@@ -130,7 +130,7 @@ fn web_videos_are_preferred_to_hls_and_a_live_stream_has_nothing_to_play() {
     v["files"] = json!([]);
     v["isLive"] = json!(true);
     v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/live/master.m3u8", "files": [] }]);
-    assert!(convert::media_source(&v, None).is_none());
+    assert!(convert::media_source(&v, "v", None).is_none());
     let it: BaseItemDto = serde_json::from_value(convert::video(&v, 1, "s", ids::RECENT_VIEW).unwrap()).unwrap();
     assert!(it.media_sources.is_empty(), "still listed, just not playable in this version");
 }

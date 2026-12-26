@@ -61,6 +61,10 @@ pub(crate) enum Kind {
     Episode = 9,
     /// A library view; the number says which ([`RECENT_VIEW`], [`CHANNELS_VIEW`]…).
     View = 0xa,
+    /// A video on **another instance**, found with Sepia Search ([`super::remote`]) and played
+    /// from its own instance. It has no number on the instance the app browses, so the number is
+    /// derived from its UUID ([`remote_number`]), the one name it has everywhere.
+    Remote = 0xb,
     /// The viewer. Browsing needs no account, so the number is always 1.
     User = 0xe,
     /// The instance itself; the number is derived from its address ([`server_number`]).
@@ -78,6 +82,7 @@ impl Kind {
             8 => Self::Season,
             9 => Self::Episode,
             0xa => Self::View,
+            0xb => Self::Remote,
             0xe => Self::User,
             0xf => Self::Server,
             _ => return None,
@@ -224,6 +229,12 @@ pub(crate) fn number_of(guid: &str, kind: Kind) -> Option<u64> {
         (k, n) if k == kind => Some(n),
         _ => None,
     }
+}
+
+/// The number of the [`Kind::Remote`] video with UUID `uuid`: stable across runs (a resume target
+/// stays valid), the same however the UUID is spelled.
+pub(crate) fn remote_number(uuid: &str) -> u64 {
+    server_number(uuid.trim())
 }
 
 /// A stable number for an instance, from its address: the server's own id in `PublicSystemInfo`.

@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.3.0 browses a PeerTube instance with or without an account, plays its videos (web videos and HLS alike), and brings a signed-in account's subscriptions, playlists, likes and watch history; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.4.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike), brings a signed-in account's subscriptions, playlists, likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Native PeerTube is **early**. Version 0.3.0 browses a PeerTube instance with or 
 | 1 | Pick an instance and browse it without an account: Recent, Trending and Local libraries, channels with Play and Shuffle, video pages, search on the instance. Playback of the instance's **web videos** (plain MP4 files), federated ones included, with resume until the app closes | **0.1.0** |
 | 2 | Signing in (username and password, through PeerTube's own OAuth): subscriptions, watch history and resume kept on your account, playlists, likes | **0.2.0** |
 | 3 | Playback of **HLS-only** videos: each resolution's fragmented MP4 played as one file, with a seek index built from its playlist | **0.3.0** |
-| 4 | Several instances side by side, as in PeerTube for webOS, and Sepia Search across the federation | planned |
+| 4 | Several instances side by side, each with its own sign-in, and Sepia Search across the federation (opt-in), its videos played from their own instance | **0.4.0** |
 | 5 | Comments, captions, live streams, choosing the resolution in the player | planned |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
@@ -38,7 +38,8 @@ PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) 
 - **Sorting and filters**: name, date, views and length; the genre filter lists the instance's categories.
 - **Video page**: thumbnail, description, date, length, category, tags, and the channel (which opens it); More like this shows other videos of the channel.
 - **Channels**: each opens with **Play** (carries on with a video stopped part-way, else the first one not yet watched), **Shuffle**, and its videos newest first, in parts of 100. Its videos play one after another, with **Previous** and **Next** in the player.
-- **Search** across the instance's videos and channels.
+- **Several instances**: *Add server or account* (account menu, or the tile on *Who's watching?*) signs in to another instance, or to another account (or as a visitor) on one already kept. Each keeps its own sign-in; *Who's watching?* switches between them and names the instance under each person.
+- **Search** across the instance's videos and channels. With **Search all of PeerTube** on (Settings, off unless you turn it on), an **Across PeerTube** row adds the videos [Sepia Search](https://sepiasearch.org) finds on every instance it indexes; one the instance does not know opens and plays from its own instance, as a visitor (no like, channel link or account history for it). Sepia Search is run by Framasoft and sees what you search for; see [PRIVACY.md](PRIVACY.md).
 - **Player** (Native Jelly's): hardware decoding of the instance's videos, web videos and HLS alike, federated ones included (their files are played from their own instance), at the largest resolution the quality limit in Settings allows.
 - **Progress**: a video stopped part-way is listed under Continue watching and resumes. Signed in, it is kept in your account's watch history on the instance (so it survives the app closing, and shows on your other devices), and marking a video unwatched removes it from the history; as a visitor it is kept until the app closes. The instance counts your view, as with PeerTube's own player.
 - **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and Favourites lists the channels you follow; a video's favourite star likes it.

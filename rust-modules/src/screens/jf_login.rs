@@ -235,6 +235,10 @@ pub(crate) struct JfLoginScreen {
     picked: Option<Person>,
     /// *Connect without encryption?*: what is being asked.
     consent: Option<Consent>,
+    /// Opened to add an instance beside the ones already kept ([`Self::adding_instance`]): BACK
+    /// at the address step goes back to the people kept ([`Self::leave_to_people`]) rather than
+    /// out of the app.
+    back_to_people: bool,
 }
 
 impl JfLoginScreen {
@@ -243,6 +247,11 @@ impl JfLoginScreen {
     /// refused, straight at *Sign in as name* with the reason in the status band. With no server
     /// known it is an ordinary sign-in.
     pub(crate) fn adding_user(entry: EntryId, instance: InstanceId, opening: Opening) -> Self {
+        // PeerTube lists nobody to pick from, and the person may as well be adding another
+        // instance as another account on this one: both start at the address.
+        if crate::peertube::active() && matches!(opening, Opening::AddUser) {
+            return Self::adding_instance(entry, instance);
+        }
         let mut s = Self::new(entry, instance);
         if let Opening::SignInAgain { server, server_name, id, name } = opening {
             if let Some(origin) = Origin::parse_server(&server) {
@@ -270,18 +279,25 @@ impl JfLoginScreen {
         s
     }
 
+    /// **Add an instance, or an account** (Native PeerTube): the ordinary sign-in from its first
+    /// step. A new address adds another instance; the *Recent* row (the instance signed in to
+    /// last) adds another account, or a visitor, on that one. Whoever is signed in stays
+    /// installed underneath until the new sign-in is adopted, which switches to it
+    /// (`app::jf_login::adopt`); BACK at the address goes back to that user, as *Add a user*'s
+    /// does ([`Self::leave_to_people`]).
+    pub(crate) fn adding_instance(entry: EntryId, instance: InstanceId) -> Self {
+        let mut s = Self::new(entry, instance);
+        s.back_to_people = !crate::jf::store::roster().users.is_empty();
+        s
+    }
+
     pub(crate) fn new(entry: EntryId, instance: InstanceId) -> Self {
         // The server signed in to last — kept through a sign-out, and still there when the saved
         // server failed to come up — offered as the *Recent* row, one press from reconnecting;
         // the field stays free for another address.
         let recent = crate::jf::store::recent_server().and_then(|stored| {
             let origin = stored.origin()?;
-            let host = origin.host();
-            let address = if host.contains(':') {
-                format!("[{host}]:{}{}", origin.port(), origin.mount())
-            } else {
-                format!("{host}:{}{}", origin.port(), origin.mount())
-            };
+            let address = address_text(&origin);
             let name = if stored.server_name.trim().is_empty() { address.clone() } else { stored.server_name.clone() };
             Some(Recent { name, address })
         });
@@ -313,6 +329,7 @@ impl JfLoginScreen {
             people: None,
             picked: None,
             consent: None,
+            back_to_people: false,
         }
     }
 
@@ -829,6 +846,7 @@ impl JfLoginScreen {
                 self.busy = None;
                 fx.invalidate(Provenance::Input);
             }
+            Stage::Server if self.back_to_people => self.leave_to_people(fx),
             Stage::Server => fx.push(Fx::App(AppFx::Loop(LoopReq::BackAtRoot))),
             Stage::Credentials => self.go(Stage::Server, fx),
             Stage::QuickConnect => {
@@ -849,17 +867,20 @@ impl JfLoginScreen {
         match self.stage {
             Stage::QuickConnect if self.picked.is_some() || !listed => self.go(Stage::Credentials, fx),
             Stage::Credentials | Stage::QuickConnect if listed => self.go(Stage::Pick, fx),
-            _ => {
-                let roster = crate::jf::store::roster();
-                let req = match roster.active {
-                    Some(i) => LoopReq::PickJellyfinUser(i as u8),
-                    None => LoopReq::AccountSwitchUser,
-                };
-                self.rx = None;
-                self.busy = None;
-                fx.push(Fx::App(AppFx::Loop(req)));
-            }
+            _ => self.leave_to_people(fx),
         }
+    }
+
+    /// Leave a sign-in that was adding someone: back to the user signed in underneath, else to
+    /// the who's-watching screen.
+    fn leave_to_people<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
+        let req = match crate::jf::store::roster().active {
+            Some(i) => LoopReq::PickJellyfinUser(i as u8),
+            None => LoopReq::AccountSwitchUser,
+        };
+        self.rx = None;
+        self.busy = None;
+        fx.push(Fx::App(AppFx::Loop(req)));
     }
 
     /// The panel's rects for this step. Built top-down from 0, then the whole panel is centred
@@ -1541,6 +1562,17 @@ impl JfLoginScreen {
     }
 }
 
+/// What the address field holds for a server: `host:port` and the path it lives under, the host
+/// in brackets when it is an IPv6 address.
+fn address_text(origin: &Origin) -> String {
+    let host = origin.host();
+    if host.contains(':') {
+        format!("[{host}]:{}{}", origin.port(), origin.mount())
+    } else {
+        format!("{host}:{}{}", origin.port(), origin.mount())
+    }
+}
+
 fn button_label(button: u32) -> &'static CStr {
     match button {
         CONNECT => msg::jellyfin_login_connect_c(),
@@ -2086,6 +2118,30 @@ mod tests {
         assert_eq!(s.stage, Stage::Pick);
         let (loops, _) = effects(&mut s, |s, fx| s.back(fx));
         assert_eq!(loops, [LoopReq::AccountSwitchUser], "nobody signed in underneath");
+    }
+
+    /// Native PeerTube's *Add server or account* starts at the address, not at a list of people
+    /// (PeerTube lists nobody), offering the instance signed in to last as *Recent*; BACK there
+    /// goes back to whoever is signed in underneath rather than out of the app. With nobody kept
+    /// it is an ordinary first sign-in.
+    #[test]
+    fn peertube_adds_a_server_or_account_from_the_address() {
+        let _g = nj_base::testlock::serial();
+        crate::jf::store::forget_everything();
+        crate::peertube::set_active_for_test(true);
+        let first = JfLoginScreen::adding_user(EntryId(1), InstanceId(0), Opening::AddUser);
+        crate::jf::store::set_live(Some(crate::jf::store::Stored {
+            server: "https://videos.example.org:443".into(), user_id: "u-1".into(), token: "t".into(),
+            server_name: "Videos".into(), ..Default::default()
+        }));
+        let mut s = JfLoginScreen::adding_user(EntryId(1), InstanceId(0), Opening::AddUser);
+        crate::peertube::set_active_for_test(false);
+        assert_eq!((first.stage, first.back_to_people), (Stage::Server, false), "nobody kept: a first sign-in");
+        assert_eq!((s.stage, s.adding, s.back_to_people), (Stage::Server, false, true));
+        assert_eq!(s.recent.as_ref().map(|r| r.address.as_str()), Some("videos.example.org:443"), "the instance in use is one press away");
+        let (loops, _) = effects(&mut s, |s, fx| s.back(fx));
+        assert_eq!(loops, [LoopReq::PickJellyfinUser(0)], "back to the person signed in underneath");
+        crate::jf::store::forget_everything();
     }
 
     /// A server whose administrator hides its user list answers with nobody: the flow asks for a

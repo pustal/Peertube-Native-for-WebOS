@@ -186,6 +186,7 @@
   "browse.auth.no_access": "У {profile} нет доступа к серверу",
   "browse.auth.no_source_access": "У {profile} нет доступа к этому серверу",
   "browse.kind.episodes": "Видео",
+  "browse.search.across_peertube": "По всему PeerTube",
   "browse.kind.collections": "Каналы",
   "browse.kind.films": "Видео",
   "browse.kind.tv_shows_sentence": "коллекции",
