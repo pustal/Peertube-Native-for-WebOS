@@ -89,8 +89,9 @@ impl ChromeSnapshot {
                 self.keys.push(HomeTab::LiveTv.strip_elem());
             }
             if playlists {
-                // A Stash server has no playlists, so it gets no Playlists tab; Favourites stays.
-                if !crate::stash::active() {
+                // A Stash server has no playlists, and a PeerTube visitor has none yet (they come
+                // with signing in), so neither gets a Playlists tab; Favourites stays.
+                if !crate::stash::active() && !crate::peertube::active() {
                     self.labels.push(nj_platform::i18n::msg::jellyfin_playlist_title().into());
                     self.keys.push(HomeTab::Playlists.strip_elem());
                 }
@@ -252,7 +253,7 @@ mod tests {
         };
         snapshot.refresh(&crate::ui::fixture::FixtureMeasure, directory.view());
         assert_eq!(snapshot.keys, vec![STRIP_BASE, STRIP_BASE + 1, STRIP_BASE + 2, STRIP_BASE + 3]);
-        assert_eq!(&snapshot.labels[..3], &["Home", "Scenes", "Collections"]);
+        assert_eq!(&snapshot.labels[..3], &["Home", "Videos", "Channels"]);
         let mut members = Vec::new();
         snapshot.members(0, None, 0.0, &mut members);
         assert_eq!(members.iter().map(|member| member.elem).collect::<Vec<_>>(),

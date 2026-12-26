@@ -161,22 +161,22 @@
    },
    "settings": null,
    "triggers": [
-    "nativestash-app-init",
-    "nativestash-rec",
-    "nativestash-focus",
-    "nativestash-noidle"
+    "nativepeertube-app-init",
+    "nativepeertube-rec",
+    "nativepeertube-focus",
+    "nativepeertube-noidle"
    ],
    "version": 1
   },
-  "hash": 16872326890450073397,
+  "hash": 59796828587530887,
   "probe": "controlled=home version=1"
  },
  "schema": 3,
  "state_fp": 6228953114585231676,
  "triggers": [
-  "nativestash-app-init",
-  "nativestash-rec",
-  "nativestash-focus",
-  "nativestash-noidle"
+  "nativepeertube-app-init",
+  "nativepeertube-rec",
+  "nativepeertube-focus",
+  "nativepeertube-noidle"
  ]
 }

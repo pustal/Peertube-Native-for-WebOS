@@ -89,7 +89,7 @@ fn one_movie_and_one_tv_library_get_the_natural_per_type_recently_added_titles()
     assert_eq!(build.shelves.len(), 2);
     assert_eq!(
         build.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(),
-        ["Recently Added Scenes", "Recently Added Collections"],
+        ["Recently Added Scenes", "New Channels"],
         "each hubIdentifier is the household's ONLY hub of that type, so both read by type, \
          not by library name"
     );

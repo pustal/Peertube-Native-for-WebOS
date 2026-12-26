@@ -863,7 +863,7 @@ mod db8_policy_tests {
     fn previous_json_wrapper_yields_its_nested_session_payload_and_tombstone() {
         let _serial = nj_base::testlock::serial();
         let root = std::env::temp_dir().join(format!(
-            "nativestash-prior-session-wrapper-{}",
+            "nativepeertube-prior-session-wrapper-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -923,7 +923,7 @@ mod db8_policy_tests {
     impl TempPersistenceRoot {
         fn new(tag: &str) -> TempPersistenceRoot {
             let dir = std::env::temp_dir().join(format!(
-                "nativestash-persistence-cleanup-outcome-{}-{tag}",
+                "nativepeertube-persistence-cleanup-outcome-{}-{tag}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
@@ -966,7 +966,7 @@ mod db8_policy_tests {
     impl TempLegacyCandidate {
         fn new(tag: &str) -> TempLegacyCandidate {
             let dir = std::env::temp_dir().join(format!(
-                "nativestash-persistence-legacy-candidate-{}-{tag}",
+                "nativepeertube-persistence-legacy-candidate-{}-{tag}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);

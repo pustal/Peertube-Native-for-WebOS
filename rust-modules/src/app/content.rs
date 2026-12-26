@@ -706,7 +706,7 @@ static LOCK_PAUSE_ASKED: std::sync::atomic::AtomicU32 = std::sync::atomic::Atomi
 /// How often the PIN hold asks again when the player has not paused yet (it may still be loading).
 const LOCK_PAUSE_RETRY_MS: u32 = 500;
 
-/// **Native Stash's PIN lock** (`stash::pin_lock`): while the app is locked, the lock screen is up
+/// **Native PeerTube's PIN lock** (`stash::pin_lock`): while the app is locked, the lock screen is up
 /// over whatever page is showing, and playback under it is held paused (the viewer resumes it
 /// after typing the PIN). The sign-in screens are not covered: there is no library behind them.
 fn lock_requests(app: &mut App, now: u32) {

@@ -404,8 +404,9 @@ fn build_episode(rk: &str, mark: PosterMark, jellyfin: bool) -> ItemForm {
 }
 
 fn playlist_row(sec: FormSection<ItemRow, Action, Infallible>, rk: &str) -> FormSection<ItemRow, Action, Infallible> {
-    // A Stash server has no playlists (`stash::gateway` answers none), so there is nothing to add to.
-    if crate::stash::active() {
+    // A Stash server has no playlists (`stash::gateway` answers none), and a PeerTube visitor has
+    // none yet, so there is nothing to add to.
+    if crate::stash::active() || crate::peertube::active() {
         return sec;
     }
     sec.item(ItemRow::AddToPlaylist, RowKind::Button, Action::AddToPlaylist(rk.to_owned()),

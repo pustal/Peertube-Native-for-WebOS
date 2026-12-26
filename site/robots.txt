@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pustal.github.io/native-stash-webos/sitemap.xml
+Sitemap: https://pustal.github.io/Peertube-Native-for-WebOS/sitemap.xml

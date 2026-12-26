@@ -1,0 +1,559 @@
+//! **The gateway**: answers each Jellyfin request the app makes from the PeerTube REST API.
+//!
+//! [`answer`] is called by `catalog::Client::jf_send` in place of a network request. It reads the
+//! request (method, path and query, JSON body), makes the API calls it needs, and returns a reply
+//! shaped like the one a Jellyfin server sends, so the caller cannot tell the difference. A
+//! request with no PeerTube counterpart answers `404` and is logged (`peertube: no answer for …`),
+//! which is how a gap shows up in the event log rather than as a wrong screen.
+//!
+//! What each request becomes:
+//!
+//! | Request                                   | From PeerTube                                           |
+//! | ----------------------------------------- | ------------------------------------------------------- |
+//! | `GET /System/Info/Public`                 | `/config` (the probe: is this a PeerTube instance?)     |
+//! | `POST /Users/AuthenticateByName`          | nothing yet: browsing needs no account, so an empty     |
+//! |                                           | username and password sign in as a visitor              |
+//! | `GET /UserViews`                          | the libraries ([`convert::views`])                      |
+//! | `GET /Items`                              | a library's videos (`/videos`, sorted per library), a   |
+//! |                                           | search (`/search/videos`, `/search/video-channels`),    |
+//! |                                           | the items named by `Ids`; channels are [`channels`]'    |
+//! | `GET /Items/{id}`                         | one video (`/videos/{id}`), channel, season or episode  |
+//! | `GET /Items/Latest`                       | a library's newest (or trending) videos, or channels    |
+//! | `GET /UserItems/Resume`                   | the videos stopped part-way in this run                 |
+//! | `GET /Shows/…`                            | a channel's seasons, videos and next video ([`channels`]) |
+//! | `GET /Items/{id}/Similar`                 | the newest other videos of the same channel             |
+//! | `GET /Items/Filters`, `/Items/Filters2`   | the instance's categories                               |
+//! | `POST /Items/{id}/PlaybackInfo`           | the progressive file that fits the bitrate ceiling      |
+//! | `POST /Sessions/Playing…`                 | resume point and view reports ([`super::sessions`])     |
+//! | `POST`/`DELETE /UserPlayedItems/{id}`     | the watched mark, kept for this run                     |
+//!
+//! Requests for things a visitor has nothing of (favourites, playlists, Live TV, Quick Connect,
+//! intros, media segments, special features) get the empty answer a Jellyfin server without them
+//! gives.
+use super::api::{self, ApiError};
+use super::convert::{self, text};
+use super::ids::{self, Kind};
+use super::{cache, channels, media, sessions};
+use crate::catalog::Client;
+use crate::http::{Method, Reply};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// The most videos one API call returns: PeerTube refuses a larger `count`.
+pub(super) const PAGE_MAX: i64 = 100;
+
+/// Answer one Jellyfin request from PeerTube. `None` when the instance could not be reached, which
+/// the caller treats exactly like a network failure.
+pub(crate) fn answer(client: &Client, path: &str, method: Method, body: Option<&[u8]>) -> Option<Reply> {
+    let req = Request::parse(path, method, body);
+    // A developer build logs what each screen asks for — the path and the names of its parameters,
+    // never their values (a search) — which is how a screen's requests are mapped.
+    #[cfg(feature = "devtriggers")]
+    {
+        let mut names: Vec<&str> = req.params.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        nj_base::eventlog::log(&format!("peertube: {} /{} [{}]", method.as_str(), req.segments.join("/"), names.join(",")));
+    }
+    let server = media::server_of(client);
+    let ctx = Ctx { client, server, server_id: ids::guid(Kind::Server, server) };
+    match route(&ctx, &req) {
+        Ok(reply) => Some(reply),
+        Err(ApiError::Transport) => None,
+        Err(ApiError::Unauthorized) => Some(status(401)),
+        Err(ApiError::Status(code)) => Some(status(code)),
+        Err(ApiError::Malformed) => Some(status(500)),
+    }
+}
+
+/// One parsed request.
+pub(super) struct Request {
+    pub(super) method: Method,
+    /// The path's segments, without the query (`["Items", "Latest"]`).
+    pub(super) segments: Vec<String>,
+    /// The query parameters, keys lower-cased (Jellyfin's are case-insensitive), values decoded.
+    pub(super) params: HashMap<String, String>,
+    /// The JSON body, or `Null`.
+    pub(super) body: Value,
+}
+
+impl Request {
+    pub(super) fn parse(path: &str, method: Method, body: Option<&[u8]>) -> Self {
+        let (p, q) = path.split_once('?').unwrap_or((path, ""));
+        let segments = p.split('/').filter(|s| !s.is_empty()).map(str::to_string).collect();
+        let params = q.split('&').filter_map(|kv| {
+            let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
+            (!k.is_empty()).then(|| (k.to_ascii_lowercase(), percent_decode(v)))
+        }).collect();
+        let body = body.and_then(|b| serde_json::from_slice(b).ok()).unwrap_or(Value::Null);
+        Self { method, segments, params, body }
+    }
+
+    pub(super) fn param(&self, key: &str) -> Option<&str> {
+        self.params.get(key).map(String::as_str).filter(|v| !v.is_empty())
+    }
+
+    pub(super) fn int(&self, key: &str) -> Option<i64> {
+        self.param(key)?.parse().ok()
+    }
+
+    /// A comma-separated list parameter.
+    pub(super) fn list(&self, key: &str) -> Vec<String> {
+        self.param(key).map(|v| v.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect())
+            .unwrap_or_default()
+    }
+}
+
+/// What every handler needs.
+pub(super) struct Ctx<'a> {
+    pub(super) client: &'a Client,
+    /// The instance's [`ids::server_number`], the key every remembered fact is filed under.
+    pub(super) server: u64,
+    /// The instance's item id.
+    pub(super) server_id: String,
+}
+
+impl Ctx<'_> {
+    pub(super) fn get(&self, path: &str, params: &[(&str, String)]) -> Result<Value, ApiError> {
+        api::get(self.client, path, params)
+    }
+
+    /// A video from a list or page as a `Movie` listed under `view`.
+    pub(super) fn video(&self, v: &Value, view: u64) -> Option<Value> {
+        convert::video(v, self.server, &self.server_id, view)
+    }
+}
+
+pub(super) type Answer = Result<Reply, ApiError>;
+
+fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    use Method::{Delete, Get, Post};
+    let segs: Vec<&str> = req.segments.iter().map(String::as_str).collect();
+    match (req.method, segs.as_slice()) {
+        (Get, ["System", "Info", "Public"]) | (Get, ["System", "Info"]) => system_info(ctx),
+        (Get, ["Users", "Public"]) => Ok(ok(json!([]))),
+        (Post, ["Users", "AuthenticateByName"]) => authenticate(ctx, req),
+        (Get, ["Users", "Me"]) => Ok(ok(user(&ctx.server_id))),
+        (Post, ["Users", "Configuration"]) | (Post, ["Sessions", "Capabilities", ..]) | (Post, ["Sessions", "Logout"]) => Ok(status(204)),
+        (Get, ["QuickConnect", "Enabled"]) => Ok(ok(json!(false))),
+        (_, ["QuickConnect", ..]) => Ok(status(401)),
+        (Get, ["UserViews"]) => Ok(ok(convert::query_result(convert::views(&ctx.server_id), 4, 0))),
+        (Get, ["Items"]) => items(ctx, req),
+        (Get, ["Items", "Latest"]) => latest(ctx, req),
+        (Get, ["Items", "Filters"]) | (Get, ["Items", "Filters2"]) => filters(ctx, req),
+        (Get, ["UserItems", "Resume"]) => resume(ctx, req),
+        (Get, ["Items", id]) => item(ctx, id),
+        (Get, ["Items", id, "Similar"]) => similar(ctx, req, id),
+        (Get, ["Items", _, "SpecialFeatures"]) | (Get, ["Items", _, "LocalTrailers"]) => Ok(ok(json!([]))),
+        (Get, ["Items", _, "Intros"]) | (Get, ["Items", _, "Collections"]) | (Get, ["Items", _, "ThemeMedia"]) => Ok(ok(empty())),
+        (Post, ["Items", id, "PlaybackInfo"]) => playback_info(ctx, req, id),
+        (Get, ["Persons"]) => Ok(ok(empty())),
+        (Get, ["Shows", "NextUp"]) => channels::next_up(ctx, req),
+        (Get, ["Shows", id, "Seasons"]) => channels::seasons(ctx, id),
+        (Get, ["Shows", id, "Episodes"]) => channels::episodes(ctx, req, id),
+        (Get, ["Shows", ..]) | (Get, ["LiveTv", ..]) | (Get, ["MediaSegments", _]) | (Get, ["Playlists", ..]) => Ok(ok(empty())),
+        (Get, ["Localization", "Cultures"]) => Ok(ok(cultures())),
+        (Post, ["Sessions", "Playing"]) => session(ctx, req, sessions::Report::Start),
+        (Post, ["Sessions", "Playing", "Progress"]) | (Post, ["Sessions", "Playing", "Ping"]) => session(ctx, req, sessions::Report::Progress),
+        (Post, ["Sessions", "Playing", "Stopped"]) => session(ctx, req, sessions::Report::Stop),
+        (Delete, ["Videos", "ActiveEncodings"]) => Ok(status(204)),
+        (Post, ["UserPlayedItems", id]) => played(ctx, id, true),
+        (Delete, ["UserPlayedItems", id]) => played(ctx, id, false),
+        _ => {
+            nj_base::eventlog::log(&format!("peertube: no answer for {} /{}", req.method.as_str(), req.segments.join("/")));
+            Ok(status(404))
+        }
+    }
+}
+
+// ---- replies --------------------------------------------------------------------------------
+
+pub(super) fn ok(v: Value) -> Reply {
+    Reply { status: 200, body: serde_json::to_vec(&v).unwrap_or_default(), peer_pin: None }
+}
+
+pub(super) fn status(code: i32) -> Reply {
+    Reply { status: code, body: Vec::new(), peer_pin: None }
+}
+
+pub(super) fn empty() -> Value {
+    convert::query_result(Vec::new(), 0, 0)
+}
+
+/// The languages menu (`/Localization/Cultures`), for the subtitle and audio preferences the
+/// settings screen shows.
+fn cultures() -> Value {
+    json!([
+        { "Name": "English", "DisplayName": "English", "TwoLetterISOLanguageName": "en", "ThreeLetterISOLanguageName": "eng", "ThreeLetterISOLanguageNames": ["eng"] },
+    ])
+}
+
+// ---- instance and account -------------------------------------------------------------------
+
+/// The probe: is this a PeerTube instance, and which version? `/config` is public on every
+/// version, and only PeerTube answers it with a `serverVersion` and an `instance`.
+fn system_info(ctx: &Ctx<'_>) -> Answer {
+    let config = match ctx.get("/config", &[]) {
+        Ok(c) => c,
+        // A web server that is not PeerTube answers 404 (or a page that is not JSON).
+        Err(ApiError::Status(_)) | Err(ApiError::Malformed) => return Ok(status(404)),
+        Err(e) => return Err(e),
+    };
+    let Some(version) = text(&config, "serverVersion") else { return Ok(status(404)) };
+    let name = config.get("instance").and_then(|i| text(i, "name")).unwrap_or("PeerTube");
+    Ok(ok(json!({
+        "ServerName": name,
+        "Version": version,
+        "ProductName": super::PRODUCT,
+        "Id": ctx.server_id,
+        "StartupWizardCompleted": true,
+    })))
+}
+
+/// The viewer as Jellyfin's `UserDto`: a visitor, who may watch everything public.
+fn user(server_id: &str) -> Value {
+    json!({
+        "Id": ids::guid(Kind::User, 1),
+        "Name": "Visitor",
+        "ServerId": server_id,
+        "HasPassword": false,
+        "Configuration": {
+            "SubtitleMode": "Default", "PlayDefaultAudioTrack": true, "EnableNextEpisodeAutoPlay": true,
+        },
+        "Policy": {
+            "IsAdministrator": false, "EnableMediaPlayback": true, "EnableVideoPlaybackTranscoding": true,
+            "EnablePlaybackRemuxing": true, "EnableSubtitleManagement": false,
+        },
+    })
+}
+
+/// Sign-in. Browsing needs no account, so an empty username and password sign in as a visitor
+/// ([`super::ANONYMOUS`] is the stored credential, and nothing is ever sent for it). Signing in to
+/// an account (PeerTube's OAuth password grant) is stage 2; until then a username is refused, and
+/// the event log says why.
+fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    let username = req.body["Username"].as_str().unwrap_or("").trim();
+    let password = req.body["Pw"].as_str().unwrap_or("");
+    if !username.is_empty() || !password.is_empty() {
+        nj_base::eventlog::log("peertube: signing in to an account is not supported yet; leave both fields empty to browse");
+        return Ok(status(401));
+    }
+    Ok(ok(json!({ "User": user(&ctx.server_id), "AccessToken": super::ANONYMOUS, "ServerId": ctx.server_id })))
+}
+
+// ---- listings -------------------------------------------------------------------------------
+
+/// The `/videos` sort and scope of a movie library, and the sort the app's menu asked for.
+///
+/// Each library has its own order (*Recent* newest first, *Trending* PeerTube's trending score,
+/// *Local* newest first but only the instance's own videos); a sort picked in the app's menu
+/// replaces it, mapped to the nearest one PeerTube has.
+pub(super) fn sort_of(req: &Request, view: u64) -> (String, bool) {
+    let local = view == ids::LOCAL_VIEW;
+    let default = if view == ids::TRENDING_VIEW { "-trending" } else { "-publishedAt" };
+    let Some(first) = req.list("sortby").into_iter().next() else { return (default.into(), local) };
+    let descending = !req.param("sortorder").is_some_and(|o| o.to_ascii_lowercase().starts_with("asc"));
+    let field = match first.as_str() {
+        "SortName" | "Name" => "name",
+        "DateCreated" | "PremiereDate" | "ProductionYear" => "publishedAt",
+        "PlayCount" | "CommunityRating" | "CriticRating" => "views",
+        "Runtime" => "duration",
+        "Random" => "random",
+        _ => return (default.into(), local),
+    };
+    // Names read A→Z when the menu says ascending; every other order is biggest or newest first.
+    let sort = match (field, descending) {
+        ("random", _) => "random".to_string(),
+        (f, true) => format!("-{f}"),
+        (f, false) => f.to_string(),
+    };
+    (sort, local)
+}
+
+/// A listing request's `StartIndex` and `Limit`, capped at what one API call returns.
+pub(super) fn paging(req: &Request) -> (i64, i64) {
+    let start = req.int("startindex").unwrap_or(0).max(0);
+    let limit = req.int("limit").unwrap_or(PAGE_MAX).clamp(1, PAGE_MAX);
+    (start, limit)
+}
+
+/// The library view an `/Items` request is for, when its parent is one.
+fn view_of(req: &Request) -> Option<u64> {
+    match req.param("parentid").and_then(ids::parse) {
+        Some((Kind::View, v)) => Some(v),
+        _ => None,
+    }
+}
+
+/// The `categoryOneOf` filter from the app's genre menu (`GenreIds`, or `Genres` by name).
+fn category_filter(req: &Request) -> Vec<(&'static str, String)> {
+    req.list("genreids").iter().filter_map(|g| ids::number_of(g, Kind::Category))
+        .map(|n| ("categoryOneOf", n.to_string())).collect()
+}
+
+/// A page of a `{total, data}` list, converted row by row, with its total.
+pub(super) fn convert_rows(page: &Value, f: impl Fn(&Value) -> Option<Value>) -> (Vec<Value>, i64) {
+    let rows = page["data"].as_array().into_iter().flatten().filter_map(f).collect();
+    (rows, page["total"].as_i64().unwrap_or(0))
+}
+
+fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    let asked = req.list("ids");
+    if !asked.is_empty() {
+        return by_ids(ctx, &asked);
+    }
+    if let Some(parent) = req.param("parentid") {
+        if view_of(req) == Some(ids::CHANNELS_VIEW) {
+            return channels::listing(ctx, req);
+        }
+        if let Some(answer) = channels::children(ctx, req, parent) {
+            return answer;
+        }
+    }
+    let types = req.list("includeitemtypes");
+    let has = |t: &str| types.iter().any(|x| x.eq_ignore_ascii_case(t));
+    if req.list("filters").iter().any(|f| f == "IsFavorite") {
+        // A visitor has no favourites.
+        return Ok(ok(empty()));
+    }
+    if let Some(q) = req.param("searchterm") {
+        return search(ctx, req, q, has("Series") && !has("Movie"));
+    }
+    if !types.is_empty() && !has("Movie") && !has("Video") {
+        // Shows, episodes, collections, people…: nothing of the kind outside a channel.
+        return Ok(ok(empty()));
+    }
+    let view = view_of(req).unwrap_or(ids::RECENT_VIEW);
+    let (start, limit) = paging(req);
+    let (sort, local) = sort_of(req, view);
+    let mut params = vec![("start", start.to_string()), ("count", limit.to_string()), ("sort", sort)];
+    if local {
+        params.push(("isLocal", "true".into()));
+    }
+    params.extend(category_filter(req));
+    let page = ctx.get("/videos", &params)?;
+    let (rows, total) = convert_rows(&page, |v| ctx.video(v, view));
+    Ok(ok(convert::query_result(rows, total, start)))
+}
+
+/// A search on the instance: videos whose title or description matches, and (for the series half
+/// of the search page) the channels named like it.
+fn search(ctx: &Ctx<'_>, req: &Request, q: &str, channels_only: bool) -> Answer {
+    let limit = req.int("limit").unwrap_or(20).clamp(1, PAGE_MAX);
+    let mut rows = Vec::new();
+    if !channels_only {
+        let page = ctx.get("/search/videos", &[("search", q.to_string()), ("count", limit.to_string()), ("sort", "-match".into())])?;
+        rows.extend(convert_rows(&page, |v| ctx.video(v, ids::RECENT_VIEW)).0);
+    }
+    rows.extend(channels::search(ctx, q, (limit / 4).max(5))?);
+    let n = rows.len() as i64;
+    Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+/// The items `Ids` names, in the order it names them, whatever kinds they are. Each video is read
+/// on its own (`/videos/{id}`): an `Ids` list is a handful (a pin, a shuffle's neighbours), never a
+/// library.
+fn by_ids(ctx: &Ctx<'_>, asked: &[String]) -> Answer {
+    let mut rows = Vec::new();
+    for g in asked {
+        let reply = item(ctx, g)?;
+        if reply.ok() {
+            if let Ok(v) = serde_json::from_slice::<Value>(&reply.body) {
+                rows.push(v);
+            }
+        }
+    }
+    let n = rows.len() as i64;
+    Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+/// `GET /Items/Latest`: a library's newest videos (or its trending ones), as a bare list; for the
+/// *Channels* library, the newest channels.
+fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    let limit = req.int("limit").unwrap_or(16).clamp(1, PAGE_MAX);
+    let view = view_of(req).unwrap_or(ids::RECENT_VIEW);
+    if view == ids::CHANNELS_VIEW {
+        return Ok(ok(json!(channels::latest(ctx, limit)?)));
+    }
+    let sort = if view == ids::TRENDING_VIEW { "-trending" } else { "-publishedAt" };
+    let mut params = vec![("start", "0".to_string()), ("count", limit.to_string()), ("sort", sort.to_string())];
+    if view == ids::LOCAL_VIEW {
+        params.push(("isLocal", "true".into()));
+    }
+    let page = ctx.get("/videos", &params)?;
+    Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)))
+}
+
+/// `GET /UserItems/Resume`: the videos stopped part-way in this run, the most recent first. Only
+/// the first library (or none) has the row, so it is not repeated under every library.
+fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    if view_of(req).is_some_and(|v| v != ids::RECENT_VIEW) {
+        return Ok(ok(empty()));
+    }
+    let limit = req.int("limit").unwrap_or(16).clamp(1, PAGE_MAX) as usize;
+    let mut rows = Vec::new();
+    for video in sessions::resumable(ctx.server, limit) {
+        // A video deleted since is simply not listed.
+        if let Ok(v) = ctx.get(&format!("/videos/{video}"), &[]) {
+            rows.extend(ctx.video(&v, ids::RECENT_VIEW));
+        }
+    }
+    let n = rows.len() as i64;
+    Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+/// `GET /Items/Filters{,2}`: the filter menus. The first (*Genre*) lists the instance's
+/// categories; the second (*Tags*) is empty, since PeerTube cannot filter a listing by tag. The
+/// *Channels* library has no filters.
+fn filters(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    if view_of(req) == Some(ids::CHANNELS_VIEW) {
+        return Ok(ok(json!({ "Genres": [], "Tags": [] })));
+    }
+    let map = ctx.get("/videos/categories", &[])?;
+    Ok(ok(json!({ "Genres": convert::categories(&map), "Tags": [] })))
+}
+
+/// `GET /Items/{id}`: one video, channel, season or episode, or a library view, in full.
+pub(super) fn item(ctx: &Ctx<'_>, guid: &str) -> Answer {
+    let Some((kind, n)) = ids::parse(guid) else { return Ok(status(404)) };
+    match kind {
+        Kind::Series | Kind::Season | Kind::Episode | Kind::Channel => channels::item(ctx, guid),
+        Kind::Video => {
+            let v = ctx.get(&format!("/videos/{n}"), &[])?;
+            Ok(ctx.video(&v, ids::RECENT_VIEW).map(ok).unwrap_or_else(|| status(404)))
+        }
+        Kind::View => Ok(convert::views(&ctx.server_id).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
+        Kind::Category | Kind::User | Kind::Server => Ok(status(404)),
+    }
+}
+
+/// `GET /Items/{id}/Similar`: the newest other videos of the same channel.
+fn similar(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
+    let Some(video) = ids::video_of(guid) else { return Ok(ok(empty())) };
+    let limit = req.int("limit").unwrap_or(12).clamp(1, 50);
+    let this = ctx.get(&format!("/videos/{video}"), &[])?;
+    let Some(handle) = this.get("channel").and_then(|c| convert::remember_channel(ctx.server, c)).map(|c| c.handle) else {
+        return Ok(ok(empty()));
+    };
+    let page = ctx.get(&format!("/video-channels/{}/videos", crate::catalog::urlenc_str(&handle)),
+        &[("count", (limit + 1).to_string()), ("sort", "-publishedAt".into())])?;
+    let rows: Vec<Value> = page["data"].as_array().into_iter().flatten()
+        .filter(|v| convert::id_of(v) != Some(video))
+        .filter_map(|v| ctx.video(v, ids::RECENT_VIEW))
+        .take(limit as usize).collect();
+    let n = rows.len() as i64;
+    Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+// ---- playback -------------------------------------------------------------------------------
+
+/// `POST /Items/{id}/PlaybackInfo`: how to play a video.
+///
+/// PeerTube converts nothing on request; each video comes in a few resolutions, already made. So
+/// the source is the largest progressive file that fits the bitrate ceiling, played as it is. When
+/// the route planner says the TV cannot play it directly (`EnableDirectPlay: false`), the same
+/// choice is offered as a progressive "conversion" (`TranscodingUrl`), which is the nearest thing
+/// PeerTube has: a smaller file of the same video.
+///
+/// The file usually lives on another host (the video's own instance, or object storage), so its
+/// URL is remembered for the stream path ([`super::media::stream_url`]) rather than derived.
+fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
+    let Some(video) = ids::video_of(guid) else { return Ok(status(404)) };
+    let details = ctx.get(&format!("/videos/{video}"), &[])?;
+    let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
+    let Some(mut source) = convert::media_source(&details, max_bitrate) else {
+        let why = if details["isLive"].as_bool() == Some(true) { "a live stream" } else { "only offered as HLS" };
+        nj_base::eventlog::log(&format!("peertube: video {video} has no progressive file ({why}); HLS playback is not in this version"));
+        return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
+    };
+    let url = source["Path"].as_str().unwrap_or_default().to_string();
+    cache::put_stream(ctx.server, video, url.clone());
+    // An episode plays its video, under its own id: the app matches the source to the item it
+    // asked about.
+    source["Id"] = json!(crate::jf::ids::normalize(guid));
+    let direct = req.body["EnableDirectPlay"].as_bool().unwrap_or(true);
+    source["SupportsDirectPlay"] = json!(direct);
+    source["SupportsDirectStream"] = json!(direct);
+    if !direct {
+        let container = source["Container"].as_str().unwrap_or("mp4").to_string();
+        source["SupportsTranscoding"] = json!(true);
+        source["TranscodingUrl"] = json!(url);
+        source["TranscodingSubProtocol"] = json!("http");
+        source["TranscodingContainer"] = json!(container);
+    }
+    Ok(ok(json!({ "MediaSources": [source], "PlaySessionId": play_session_id() })))
+}
+
+/// A number that differs between runs and calls: a playback handle's front half.
+pub(super) fn random_seed() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+    nanos ^ (std::process::id() as u64).rotate_left(32)
+}
+
+/// A fresh playback handle: 32 hex digits, unique within this run.
+fn play_session_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{:016x}{:016x}", random_seed(), n)
+}
+
+/// `/Sessions/Playing…`: a playback report.
+fn session(ctx: &Ctx<'_>, req: &Request, kind: sessions::Report) -> Answer {
+    sessions::report(ctx.client, ctx.server, kind, &req.body);
+    Ok(status(204))
+}
+
+/// `/UserPlayedItems/{id}`: mark a video (or every video of a channel or season) watched or
+/// unwatched, for this run.
+fn played(ctx: &Ctx<'_>, guid: &str, watched: bool) -> Answer {
+    let videos: Vec<u64> = match ids::video_of(guid) {
+        Some(v) => vec![v],
+        None => match channels::videos_of_folder(ctx, guid)? {
+            Some(list) => list,
+            None => return Ok(status(404)),
+        },
+    };
+    for v in videos {
+        sessions::set_played(ctx.server, v, watched);
+    }
+    Ok(ok(json!({ "Played": watched, "PlayCount": i64::from(watched), "PlaybackPositionTicks": 0 })))
+}
+
+// ---- helpers --------------------------------------------------------------------------------
+
+/// Percent-decoding of one query value (`+` is a space, as in a form). A `%` not followed by two
+/// hex digits is kept as it is.
+pub(super) fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (escaped, bytes[i]) {
+            (Some(b), _) => {
+                out.push(b);
+                i += 3;
+            }
+            (None, b'+') => {
+                out.push(b' ');
+                i += 1;
+            }
+            (None, b) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+pub(super) mod test_support {
+    //! Request parsing for the module's tests.
+    pub(in crate::peertube) use super::{paging, percent_decode, sort_of, Request};
+}

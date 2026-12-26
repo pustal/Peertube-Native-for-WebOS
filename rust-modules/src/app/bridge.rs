@@ -2339,7 +2339,7 @@ pub(crate) fn dismiss_player_overlays(d: &mut Dispatcher<AppHost>) {
 }
 
 /// A live panel's own state, for the dev triggers that drive one by hand
-/// (`nativestash-menupick`) and for the focus probe's `sel=`.
+/// (`nativepeertube-menupick`) and for the focus probe's `sel=`.
 pub(crate) fn player_overlay_mut(
     d: &mut Dispatcher<AppHost>,
 ) -> Option<&mut crate::screens::player::overlay::PlayerOverlayScreen> {
@@ -3024,7 +3024,7 @@ pub(crate) fn open_first_run_consent(d: &mut Dispatcher<AppHost>) {
     open_first_run_consent_at(d, 0);
 }
 
-/// …at `stage`, which only `/tmp/nativestash-consent=product` ever names.
+/// …at `stage`, which only `/tmp/nativepeertube-consent=product` ever names.
 pub(crate) fn open_first_run_consent_at(d: &mut Dispatcher<AppHost>, stage: u8) {
     if surface_up(d, is_first_run_consent) {
         return;
@@ -3234,7 +3234,7 @@ pub(crate) fn owns_input(d: &Dispatcher<AppHost>) -> bool {
 }
 
 /// The topmost surface's heartbeat word, for the dev triggers that have to wait for a particular
-/// page of the family to be up (`nativestash-legaldoc`, `nativestash-alert`).
+/// page of the family to be up (`nativepeertube-legaldoc`, `nativepeertube-alert`).
 pub(crate) fn surface_word(d: &Dispatcher<AppHost>) -> Option<&'static str> {
     d.top_surface_name()
 }

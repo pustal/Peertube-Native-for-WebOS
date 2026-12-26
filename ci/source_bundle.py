@@ -14,8 +14,9 @@ import zlib
 from pathlib import Path, PurePosixPath
 
 SCHEMA = 1
-# SPDX GPL-3.0-or-later plain text, retained verbatim as the project LICENSE.
-GPL_SHA256 = "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0"
+# The FSF's plain-text GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.txt), retained verbatim as the
+# project LICENSE.
+GPL_SHA256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
 ROOT_FILES = {'Makefile', 'LICENSE', 'LICENSING.md', 'THIRD-PARTY-NOTICES.md',
               'README.md', 'CONTRIBUTING.md', 'DCO', 'PRIVACY.md', 'SECURITY.md',
               'TRADEMARKS.md', '.gitignore', 'AGENTS.md', 'CLAUDE.md'}
@@ -56,7 +57,7 @@ def safe_name(name):
     p = PurePosixPath(name)
     if not name or p.is_absolute() or '..' in p.parts or '\\' in name or str(p) != name:
         fail('unsafe archive path: ' + name)
-    if any(part in PRIVATE_NAMES or part in {'.git', 'nativestash-recordings'} for part in p.parts):
+    if any(part in PRIVATE_NAMES or part in {'.git', 'nativepeertube-recordings'} for part in p.parts):
         fail('private path forbidden: ' + name)
     return p
 

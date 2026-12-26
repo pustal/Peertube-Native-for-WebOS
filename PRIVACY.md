@@ -1,60 +1,68 @@
-# Native Stash Privacy Policy
+# Native PeerTube Privacy Policy
 
-Applies to Native Stash 0.1.0. Last updated 24 December 2026.
+Applies to Native PeerTube 0.1.0. Last updated 26 December 2026.
 
-Native Stash is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. This
-policy covers Native Stash only.
+Native PeerTube is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. This
+policy covers Native PeerTube only.
 
-## Who is responsible for Native Stash data
+## Who is responsible for Native PeerTube data
 
-pustal, who makes Native Stash, is responsible only for the data Native Stash stores on this
-television. Native Stash has no account or online service of its own. Contact:
-<https://github.com/pustal/native-stash-webos/issues> (issues there are public).
+pustal, who makes Native PeerTube, is responsible only for the data Native PeerTube stores on this
+television. Native PeerTube has no account or online service of its own. Contact:
+<https://github.com/pustal/Peertube-Native-for-WebOS/issues> (issues there are public).
 
-## Your Stash server
+## The PeerTube instances you browse
 
-Native Stash is an independent client for Stash. Signing in, browsing and playing media, watch
-progress and every other server feature go directly to the Stash server whose address you enter,
-and are handled by that server and whoever operates it. Native Stash's developer does not receive
-any of it.
+Native PeerTube is an independent client for PeerTube. Browsing, searching and playing videos go
+directly to the PeerTube instance whose address you enter, and are handled by that instance and
+whoever operates it. Native PeerTube's developer does not receive any of it.
 
-When you enter an address without `http://` or `https://`, Native Stash tries plain http first for
+A video federated from another instance is played from where its files are kept: that other
+instance, or the storage service it uses. Playing such a video connects this television to that
+host, as a web browser playing the video would. While a video plays, Native PeerTube tells the
+instance you browse that it is being watched (`POST /api/v1/videos/{id}/views`, with the position),
+as PeerTube's own player does; that is how the instance counts views.
+
+Native PeerTube 0.1.0 signs in to no account: it browses as a visitor, and sends no password, key or
+token to any instance.
+
+When you enter an address without `http://` or `https://`, Native PeerTube tries plain http first for
 an address on your home network and https first for a domain name, and falls back to the other if
-the first does not answer. Over http, your API key and everything Native Stash exchanges with the
-server travel over the network without encryption. Enter the full `https://` address for a server
+the first does not answer. Over http, everything Native PeerTube exchanges with the server travels
+over the network without encryption. Enter the full `https://` address for a server
 you reach over the internet.
 
-Native Stash sends nothing that signs you in over plain http until you allow it for that server. It
+Native PeerTube sends nothing that signs you in over plain http until you allow it for that server. It
 asks once, naming the server and saying whether its address is on your home network or the
-internet. The answer covers that server at that address only. Each time Native Stash connects, it
+internet. The answer covers that server at that address only. Each time Native PeerTube connects, it
 first checks, without sending anything that signs you in, that the same server answers there.
 Settings → Unencrypted connections lists and turns off each answer, and Delete all local data
 removes them.
 
 ## No reports leave this television
 
-Native Stash's own releases contain no crash-reporting or analytics service. They send no crash
+Native PeerTube's own releases contain no crash-reporting or analytics service. They send no crash
 reports, no usage data and no diagnostics to anyone, and Settings offers no reporting choices. (The
-code Native Stash inherits from Native Jelly can send such reports, but only in a build made with a
-reporting service's credentials, which Native Stash's releases are not.)
+code Native PeerTube inherits from Native Jelly can send such reports, but only in a build made with a
+reporting service's credentials, which Native PeerTube's releases are not.)
 
 ## Data stored on this television
 
-Native Stash stores the address, name, identifier and version of the Stash server you signed in to,
-the API key you entered, and a device identifier, in one file created with mode 0600. It never
-stores a password. It also keeps downloaded artwork (covers and performer pictures, cached as
+Native PeerTube stores the address, name, identifier and version of the PeerTube instance you signed
+in to and a device identifier, in one file created with mode 0600. It never stores a password. It
+also keeps downloaded artwork (thumbnails and channel pictures, cached as
 bounded files for reuse across restarts); your Home library choices, recent searches, last library,
 sort choices and subtitle timing adjustments; your playback quality, Direct Play and app language
 preferences; and local technical logs: a small rotating event log and a bounded storage status
-snapshot. It keeps no bookmark of its own for where you stopped watching: your resume point and
-play count are kept by your Stash server.
+snapshot. Where you stopped watching a video is kept in memory only, until the app closes; nothing
+of it is written to the television or sent to the instance.
 
-Signing out removes the sign-in (the API key) from this television. When you sign out, Native Stash
-keeps the address and name of the server, with no key, so the sign-in screen can offer it under
+Signing out removes the sign-in from this television. When you sign out, Native PeerTube keeps the
+address and name of the server, so the sign-in screen can offer it under
 Recent; signing in to another server replaces it. Delete all local data signs out and removes
 everything listed here. **webOS gives an application no way to run code as it is removed**, so the
 sign-in can survive an uninstall: use Delete all local data before uninstalling if you want nothing
-of Native Stash left on the television.
+of Native PeerTube left on the television.
 
 Development builds also have an input and frame recorder used to reproduce bugs. A release build
 has it compiled out: there is no code path in a release binary that can open, write or read a
@@ -62,14 +70,14 @@ recording.
 
 ## Appendix: what a build with a reporting service would send
 
-This section does not describe anything Native Stash's releases do. It documents, field by field,
-what the reporting code Native Stash inherits from Native Jelly would send in a build made with a
+This section does not describe anything Native PeerTube's releases do. It documents, field by field,
+what the reporting code Native PeerTube inherits from Native Jelly would send in a build made with a
 reporting service's credentials, so that anyone making such a build can see exactly what it sends
 before it ships. The app's tests check this list against the code.
 
 ### Optional crash reports
 
-Crash reporting is off until you choose to share it. If enabled, Native Stash sends technical crash
+Crash reporting is off until you choose to share it. If enabled, Native PeerTube sends technical crash
 details to Sentry in Germany. A report may include the signal, code addresses, thread information,
 internal component labels, app and webOS versions, television model and hardware compatibility
 details needed to reproduce and symbolicate the failure.
@@ -128,7 +136,7 @@ also carries fixed startup, connection, activation or backend stages and wire/DB
 (`helper`), and up to eight failed storage-candidate errno numbers (`candidate_errnos`). It carries
 no candidate paths, file owners or helper generation identifiers.
 The fields in the rest of this paragraph that describe plex.tv discovery are produced only by the
-Plex sign-in inherited from PlxNative, which a Stash sign-in never uses.
+Plex sign-in inherited from PlxNative, which a PeerTube sign-in never uses.
 When a server was found but answered only over an unencrypted connection, it also carries a fixed
 outcome class (`absent`, `timeout`, `dns`, `tls`, `refused` and the like) for each secure route to
 that server — `https_lan`, `https_public`, `https_custom` and `https_relay` — and, about the
@@ -158,7 +166,7 @@ automatically.
 ### Optional product analytics
 
 Product analytics is a separate choice and is off until you choose to share it. If enabled,
-Native Stash sends typed screen and feature events and broad sign-in and playback outcome classes to
+Native PeerTube sends typed screen and feature events and broad sign-in and playback outcome classes to
 PostHog in Germany. Reports carry a random Analytics ID created when you turn product analytics on
 and may include the app version, webOS version, television model and SoC, and whether the selected
 server is local, remote or relayed. Turning product analytics off, or Delete all local data,
@@ -176,7 +184,7 @@ Every product analytics event also carries this bounded compatibility and connec
 
 | property | value |
 |---|---|
-| `app_version` | the Native Stash package version |
+| `app_version` | the Native PeerTube package version |
 | `webos_release` | the webOS release reported by nyx |
 | `webos_api` | the webOS API version reported by nyx |
 | `webos_codename` | the webOS firmware family reported by nyx |
@@ -213,10 +221,10 @@ names or addresses, access tokens, subtitle text, or exact viewing history.
 
 ## Contact and non-affiliation
 
-Privacy questions can be asked through <https://github.com/pustal/native-stash-webos/issues>. Issues
+Privacy questions can be asked through <https://github.com/pustal/Peertube-Native-for-WebOS/issues>. Issues
 there are public, so do not post anything you would not want others to read. Security
 vulnerabilities may be reported privately through GitHub Security Advisories for
-`pustal/native-stash-webos`.
+`pustal/Peertube-Native-for-WebOS`.
 
-Native Stash is an independent, unofficial application. It is not produced by, endorsed by, or
-affiliated with the Stash project, the Native Jelly or PlxNative developers, or LG Electronics Inc.
+Native PeerTube is an independent, unofficial application. It is not produced by, endorsed by, or
+affiliated with Framasoft or the PeerTube project, the Native Jelly or PlxNative developers, or LG Electronics Inc.

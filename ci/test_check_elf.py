@@ -134,10 +134,10 @@ class ElfGateTests(unittest.TestCase):
                 self.assertIn(address, result.stdout, "the gate must identify the full four-octet address")
 
     def test_the_sign_in_screens_example_address_is_not_a_compiled_in_host(self):
-        # `jellyfin.login.server_hint`: an example of what to type, a LAN address on purpose, and
+        # `jellyfin.login.server_hint`: an example of what to type (an instance's domain name), and
         # its pseudo-locale rendering. It is catalogue text, not a configured server.
         spec = defaults()
-        spec["strings"]["output"] += "192.168.1.20:9999\n[!! 192.168.1.20:9999 !!]\n"
+        spec["strings"]["output"] += "videos.example.org\n[!! videos.example.org !!]\n"
         self.assert_pass(spec)
 
     def test_only_the_exact_example_address_is_allowed(self):

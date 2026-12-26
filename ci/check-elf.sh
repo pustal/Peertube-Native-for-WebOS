@@ -8,7 +8,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-BIN="${1:-pkg/nativestash}"
+BIN="${1:-pkg/nativepeertube}"
 # macOS ships no readelf; fall back to the NDK's, which is on any machine that can build this.
 NDK_BIN="${WEBOS_SDK:-$HOME/webos-ndk/arm-webos-linux-gnueabi_sdk-buildroot}/bin"
 if [ -z "${READELF:-}" ]; then
@@ -107,7 +107,7 @@ LOAD_BASE=$(awk '/^  LOAD/{print $3}' <<<"$PHEADERS" | LC_ALL=C sort | sed -n '1
   || fail "lowest PT_LOAD is $LOAD_BASE, not $WANT_BASE — update telemetry::sentry::IMAGE_ADDR and re-verify that a real crash still symbolicates"
 
 # (2) The BUILD ID. It is the only thing that pairs a stripped binary a stranger's television
-# faulted in with the pkg/nativestash.debug a release uploaded. `-Wl,--build-id=sha1` is
+# faulted in with the pkg/nativepeertube.debug a release uploaded. `-Wl,--build-id=sha1` is
 # unconditional on every link and `strip` preserves it, so an absent one means the flag was lost.
 NOTES=$("$READELF" -n "$BIN") || fail "readelf -n failed"
 grep -qi 'Build ID: *[0-9a-f]\{40\}' <<<"$NOTES" \
@@ -187,11 +187,12 @@ fi
 # dotted number sequence. URL separators and ports still delimit real IPv4 literals.
 PRIVATE_IPV4_RE='(^|[^[:alnum:]_.])(10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9]{1,3}\.[0-9]{1,3}($|[^[:alnum:]_.])'
 # ONE exception, exact: the sign-in screen's example of what to type (`jellyfin.login.server_hint`
-# in locales/*/jellyfin.json), a LAN address on purpose because that is what people type. It is
-# catalogue text, not a configured server, so it is blanked — address AND port, nothing wider —
-# before the scan. A developer whose real host is this address is still caught by the placeholder
-# assertion below. ci/test_check_elf.py holds this value to the catalogue's.
-SERVER_HINT_EXAMPLE='192.168.1.20:9999'
+# in locales/*/jellyfin.json). Native PeerTube's is an instance's domain name rather than a LAN
+# address, so the scan below would not match it anyway; it is still blanked, exactly, before the
+# scan, so that a future LAN-address example stays a one-line change here. It is catalogue text,
+# not a configured server. A developer whose real host is a private address is still caught.
+# ci/test_check_elf.py holds this value to the catalogue's.
+SERVER_HINT_EXAMPLE='videos.example.org'
 sed "s/${SERVER_HINT_EXAMPLE//./\\.}//g" "$AUDIT_TMP/strings" > "$AUDIT_TMP/strings.scan" \
   || fail "cannot prepare the private-IP scan"
 if grep -qE "$PRIVATE_IPV4_RE" "$AUDIT_TMP/strings.scan"; then

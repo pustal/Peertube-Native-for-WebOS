@@ -16,7 +16,7 @@ import json
 import os
 import sys
 
-CRATE = "nativestash_modules"
+CRATE = "nativepeertube_modules"
 
 
 def artifacts(lines):

@@ -189,10 +189,10 @@ impl Initial {
         let initial = Self { version:1, session:crate::auth::SessionInit::captured_boot(saved,Some(primary),Vec::new()),
             consent:Default::default(),home:crate::catalog_fetch::initial::Initial::fresh(),clock_start:0,
             entropy:Entropy::Seeded(seed),primary_client:1,automated:true,settings:settings.clone(),
-            content:None, triggers:vec!["nativestash-app-init".into(),"nativestash-rec".into(),
-                "nativestash-focus".into(),"nativestash-noidle".into()] };
+            content:None, triggers:vec!["nativepeertube-app-init".into(),"nativepeertube-rec".into(),
+                "nativepeertube-focus".into(),"nativepeertube-noidle".into()] };
         let mut initial = initial;
-        if settings.is_some() { initial.triggers.push("nativestash-settings".into()); }
+        if settings.is_some() { initial.triggers.push("nativepeertube-settings".into()); }
         initial.validate()?;
         Ok(initial)
     }

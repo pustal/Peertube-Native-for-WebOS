@@ -1134,6 +1134,18 @@ impl Jf<'_> {
     /// under the server's mount ([`Origin::api`]), mounted exactly once.
     fn stream_url(&self, path: String) -> StreamUrl {
         let origin = self.origin();
+        // PeerTube: the file the gateway negotiated, which is usually on another host (the video's
+        // own instance or its object storage), so it carries its own origin.
+        if crate::peertube::active() {
+            let server = crate::peertube::ids::server_number(&origin.server_url());
+            let file = crate::peertube::media::stream_url(server, &path).unwrap_or(path);
+            if crate::peertube::media::is_absolute(&file) {
+                if let Some(target) = crate::peertube::media::stream_target(&file) {
+                    return target;
+                }
+            }
+            return StreamUrl { origin: origin.root(), path: origin.api(origin.relative(&file)) };
+        }
         // Stash: the file's own stream (or the transcode the gateway chose), keyed with `apikey`.
         let path = if crate::stash::active() {
             crate::stash::media::with_key(&crate::stash::media::rewrite(&path), &self.token())

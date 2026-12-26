@@ -508,7 +508,7 @@ mod tests {
         values.insert("loud".into(), serde_json::Value::from(true));
         values.insert("repeat".into(), serde_json::Value::from(3));
         Plugin {
-            id: "nstest".into(), name: "Native Stash Test Plugin".into(), description: "A plugin for tests.".into(),
+            id: "nstest".into(), name: "Native PeerTube Test Plugin".into(), description: "A plugin for tests.".into(),
             version: "1.0".into(), enabled,
             tasks: vec![PluginTask { name: "Say hello".into(), description: "Logs a greeting and finishes.".into() }],
             settings: vec![

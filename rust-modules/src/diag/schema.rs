@@ -715,7 +715,7 @@ pub(crate) const EVENT_SPECS: &[EventSpec] = &[
 pub(crate) const CONTEXT_SPECS: &[F] = &[
     F {
         key: "app_version",
-        domain: "the Native Stash package version",
+        domain: "the Native PeerTube package version",
     },
     F {
         key: "webos_release",

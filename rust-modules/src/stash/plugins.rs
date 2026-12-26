@@ -238,7 +238,7 @@ mod tests {
         json!({
             "plugins": [
                 { "id": "zed", "name": "Zed", "description": "", "version": "2", "enabled": false, "tasks": [], "settings": [] },
-                { "id": "nstest", "name": "Native Stash Test Plugin", "description": "A test.", "version": "1.0", "enabled": true,
+                { "id": "nstest", "name": "Native PeerTube Test Plugin", "description": "A test.", "version": "1.0", "enabled": true,
                   "tasks": [{ "name": "Say hello", "description": "Logs a greeting." }],
                   "settings": [
                     { "name": "greeting", "display_name": "Greeting", "description": "", "type": "STRING" },

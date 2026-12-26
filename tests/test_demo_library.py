@@ -359,7 +359,7 @@ class Qr(unittest.TestCase):
 
 
 class PlexTvStandIn(unittest.TestCase):
-    """`nativestash-plextv` points the sign-in at the mock: the pin never links."""
+    """`nativepeertube-plextv` points the sign-in at the mock: the pin never links."""
 
     def setUp(self):
         self.pms = mock_pms.MockPms(mock_pms.Library())

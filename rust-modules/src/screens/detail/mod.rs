@@ -3869,8 +3869,9 @@ impl DetailScreen {
                     d.has_track_choice() && !crate::stash::galleries::is_gallery_key(&d.rk),
                     // A Jellyfin file identifies its own server format. Movies without a file
                     // can also go in a playlist, using the page's registered server. A Stash
-                    // server has no playlists.
+                    // server has no playlists, nor does a PeerTube visitor.
                     !crate::stash::active()
+                        && !crate::peertube::active()
                         && d.kind == "movie"
                         && (crate::jf::convert::media_source_id(&d.part).is_some()
                             || (d.part.is_empty() && crate::catalog::client_for(d.sid).is_some_and(|c| c.jf().is_some()))),

@@ -1,0 +1,184 @@
+//! Tests of the PeerTube backend that need no instance: request parsing, the listing rules, file
+//! choice, and the conversion of PeerTube objects into the item model, checked by deserializing
+//! the converted JSON into the very DTOs the rest of the app reads.
+use super::convert;
+use super::gateway::test_support::*;
+use super::ids::{self, Kind};
+use crate::http::Method;
+use crate::jf::models::{BaseItemDto, PublicSystemInfo, QueryResult};
+use serde_json::{json, Value};
+
+/// A video as `GET /api/v1/videos/{id}` returns it (shaped after a PeerTube 7 answer; trimmed).
+fn video_fixture() -> Value {
+    json!({
+        "id": 42, "uuid": "9c9de5e8-0a1e-484a-b099-e80766180a6d", "shortUUID": "kR3xdkzH3c6ZTXYmkn2LDc",
+        "name": "Mountain Trail", "description": "Up to the ridge and back.\n\nFilmed in **spring**.",
+        "truncatedDescription": "Up to the ridge and back.",
+        "duration": 600, "views": 1234, "likes": 50, "isLive": false, "isLocal": false, "nsfw": false,
+        "thumbnailPath": "/lazy-static/thumbnails/a1.jpg", "previewPath": "/lazy-static/previews/a1.jpg",
+        "publishedAt": "2025-08-30T10:00:00.000Z", "originallyPublishedAt": null,
+        "category": { "id": 15, "label": "Science & Technology" },
+        "language": { "id": "en", "label": "English" },
+        "tags": ["hiking", "nature"],
+        "channel": { "id": 7, "name": "outdoors", "displayName": "The Outdoors", "host": "tube.example",
+            "url": "https://tube.example/video-channels/outdoors",
+            "avatars": [{ "path": "/lazy-static/avatars/s.png", "width": 48 }, { "path": "/lazy-static/avatars/l.png", "width": 120 }] },
+        "account": { "id": 3, "name": "kim", "displayName": "Kim", "host": "tube.example" },
+        "files": [
+            { "resolution": { "id": 360, "label": "360p" }, "size": 15_000_000, "fps": 30,
+              "fileUrl": "https://tube.example/static/web-videos/a1-360.mp4" },
+            { "resolution": { "id": 1080, "label": "1080p" }, "size": 150_000_000, "fps": 30,
+              "fileUrl": "https://tube.example/static/web-videos/a1-1080.mp4" },
+            { "resolution": { "id": 720, "label": "720p" }, "size": 60_000_000, "fps": 30,
+              "fileUrl": "https://tube.example/static/web-videos/a1-720.mp4" },
+        ],
+        "streamingPlaylists": [],
+    })
+}
+
+#[test]
+fn a_video_becomes_a_movie_the_item_model_reads() {
+    let v = convert::video(&video_fixture(), 1, "srv", ids::RECENT_VIEW).expect("converts");
+    let it: BaseItemDto = serde_json::from_value(v).expect("deserializes as BaseItemDto");
+    assert_eq!(it.kind, "Movie");
+    assert_eq!(it.name, "Mountain Trail");
+    assert_eq!(ids::parse(&it.id), Some((Kind::Video, 42)));
+    assert_eq!(it.run_time_ticks, Some(6_000_000_000));
+    assert_eq!(it.production_year, Some(2025));
+    assert_eq!(it.genres, ["Science & Technology"]);
+    assert_eq!(it.studios[0].name, "The Outdoors", "the channel stands where a studio would");
+    assert_eq!(ids::series_of(&it.studios[0].id), Some(ids::Source::Channel(7)), "and opens the channel's series");
+    assert!(it.overview.as_deref().is_some_and(|o| o.contains("spring")), "the full description, not the truncated one");
+}
+
+#[test]
+fn converting_a_video_remembers_what_its_id_cannot_say() {
+    convert::video(&video_fixture(), 500, "srv", ids::RECENT_VIEW).unwrap();
+    let art = super::cache::video_art(500, 42).expect("pictures remembered");
+    assert_eq!(art.thumbnail.as_deref(), Some("/lazy-static/thumbnails/a1.jpg"));
+    assert_eq!(art.preview.as_deref(), Some("/lazy-static/previews/a1.jpg"));
+    let channel = super::cache::channel(500, 7).expect("channel remembered");
+    assert_eq!(channel.handle, "outdoors@tube.example");
+    assert_eq!(channel.avatar.as_deref(), Some("/lazy-static/avatars/l.png"), "the largest avatar, as a path on the instance");
+    assert_eq!(super::cache::duration(500, 42), Some(600.0));
+}
+
+#[test]
+fn the_largest_file_is_played_unless_a_ceiling_asks_for_less() {
+    let v = video_fixture();
+    let files = convert::web_files(&v);
+    assert_eq!(files.iter().map(|f| f.height).collect::<Vec<_>>(), [1080, 720, 360], "largest first");
+    assert_eq!(convert::pick_file(&files, 600.0, None).unwrap().height, 1080);
+    // 720p is 60 MB over 600 s: 800 kbit/s. 1080p needs 2 Mbit/s.
+    assert_eq!(convert::pick_file(&files, 600.0, Some(1_000_000)).unwrap().height, 720);
+    assert_eq!(convert::pick_file(&files, 600.0, Some(10_000)).unwrap().height, 360, "nothing fits: the smallest");
+}
+
+#[test]
+fn the_media_source_states_the_files_container_codecs_and_url() {
+    let it: BaseItemDto = serde_json::from_value(convert::video(&video_fixture(), 1, "s", ids::RECENT_VIEW).unwrap()).unwrap();
+    let src = &it.media_sources[0];
+    assert_eq!(src.container.as_deref(), Some("mp4"));
+    assert!(src.supports_direct_play && !src.supports_transcoding, "PeerTube converts nothing on request");
+    let codecs: Vec<(&str, &str)> = src.media_streams.iter()
+        .map(|s| (s.kind.as_str(), s.codec.as_deref().unwrap_or(""))).collect();
+    assert_eq!(codecs, [("Video", "h264"), ("Audio", "aac")]);
+    assert_eq!(src.media_streams[0].height, Some(1080));
+    assert_eq!(src.default_audio_stream_index, Some(1));
+}
+
+#[test]
+fn files_that_cannot_play_alone_are_left_out_and_webm_is_vp9() {
+    let mut v = video_fixture();
+    v["files"] = json!([
+        { "resolution": { "id": 720 }, "size": 1, "fileUrl": "https://x.example/v-720.mp4", "hasAudio": false, "hasVideo": true },
+        { "resolution": { "id": 0 }, "size": 1, "fileUrl": "https://x.example/a.mp4", "hasAudio": true, "hasVideo": false },
+        { "resolution": { "id": 480 }, "size": 1, "fileUrl": "https://x.example/v-480.webm" },
+    ]);
+    let files = convert::web_files(&v);
+    assert_eq!(files.len(), 1, "a video-only and an audio-only file are not playable alone");
+    let src = convert::media_source(&v, None).unwrap();
+    assert_eq!(src["Container"], "webm");
+    assert_eq!(src["MediaStreams"][0]["Codec"], "vp9");
+}
+
+#[test]
+fn an_hls_only_video_has_no_media_source_yet() {
+    let mut v = video_fixture();
+    v["files"] = json!([]);
+    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/master.m3u8", "files": [] }]);
+    assert!(convert::media_source(&v, None).is_none());
+    let it: BaseItemDto = serde_json::from_value(convert::video(&v, 1, "s", ids::RECENT_VIEW).unwrap()).unwrap();
+    assert!(it.media_sources.is_empty(), "still listed, just not playable in this version");
+}
+
+#[test]
+fn a_list_video_without_files_or_description_still_converts() {
+    let v = json!({ "id": 5, "name": "Short", "duration": 30, "thumbnailPath": "/lazy-static/thumbnails/b.jpg",
+        "previewPath": "/lazy-static/previews/b.jpg", "publishedAt": "2026-01-02T03:04:05.000Z",
+        "category": { "id": null, "label": "Unknown" },
+        "channel": { "id": 9, "name": "c", "displayName": "C", "host": "x.example" } });
+    let it: BaseItemDto = serde_json::from_value(convert::video(&v, 1, "s", ids::TRENDING_VIEW).unwrap()).unwrap();
+    assert!(it.genres.is_empty(), "an unset category is no genre");
+    assert!(it.image_tags.contains_key("Primary"));
+    assert!(it.media_sources.is_empty());
+}
+
+#[test]
+fn the_libraries_are_three_movie_libraries_and_the_channels() {
+    let all = convert::views("s");
+    let views: QueryResult<BaseItemDto> = serde_json::from_value(convert::query_result(all, 4, 0)).unwrap();
+    let kinds: Vec<_> = views.items.iter().map(|v| (v.name.as_str(), v.collection_type.as_deref().unwrap_or(""))).collect();
+    assert_eq!(kinds, [("Recent", "movies"), ("Trending", "movies"), ("Local", "movies"), ("Channels", "tvshows")]);
+    assert!(views.items.iter().all(|v| crate::jf::convert::section(v).is_some()), "the app accepts every view as a library");
+}
+
+#[test]
+fn categories_become_the_genre_menu_sorted_by_name() {
+    let list = convert::categories(&json!({ "1": "Music", "2": "Films", "15": "Science & Technology" }));
+    let names: Vec<&str> = list.iter().filter_map(|g| g["Name"].as_str()).collect();
+    assert_eq!(names, ["Films", "Music", "Science & Technology"]);
+    assert_eq!(ids::parse(list[0]["Id"].as_str().unwrap()), Some((Kind::Category, 2)));
+}
+
+#[test]
+fn requests_parse_case_insensitively_and_decode_their_values() {
+    let r = Request::parse("/Items?IncludeItemTypes=Movie&searchTerm=tom%20%26%20jerry&Limit=5", Method::Get, None);
+    assert_eq!(r.params.get("searchterm").map(String::as_str), Some("tom & jerry"));
+    assert_eq!(r.params.get("limit").map(String::as_str), Some("5"));
+    assert_eq!(percent_decode("a+b%2Cc%zz"), "a b,c%zz");
+}
+
+#[test]
+fn each_library_has_its_order_and_the_menu_can_replace_it() {
+    let s = |q: &str, view: u64| sort_of(&Request::parse(&format!("/Items?{q}"), Method::Get, None), view);
+    assert_eq!(s("Limit=5", ids::RECENT_VIEW), ("-publishedAt".into(), false));
+    assert_eq!(s("Limit=5", ids::TRENDING_VIEW), ("-trending".into(), false));
+    assert_eq!(s("Limit=5", ids::LOCAL_VIEW), ("-publishedAt".into(), true), "only the instance's own videos");
+    assert_eq!(s("SortBy=SortName&SortOrder=Ascending", ids::RECENT_VIEW), ("name".into(), false));
+    assert_eq!(s("SortBy=PlayCount&SortOrder=Descending", ids::TRENDING_VIEW), ("-views".into(), false));
+    assert_eq!(s("SortBy=Nonsense", ids::TRENDING_VIEW), ("-trending".into(), false), "an unknown sort keeps the library's");
+}
+
+#[test]
+fn paging_never_asks_for_more_than_one_call_returns() {
+    let p = |q: &str| paging(&Request::parse(&format!("/Items?{q}"), Method::Get, None));
+    assert_eq!(p("StartIndex=40&Limit=20"), (40, 20));
+    assert_eq!(p("Limit=500"), (0, 100));
+    assert_eq!(p(""), (0, 100));
+}
+
+#[test]
+fn the_probe_answer_is_one_the_sign_in_accepts() {
+    let _serial = nj_base::testlock::serial();
+    super::set_active_for_test(true);
+    let info: PublicSystemInfo = serde_json::from_value(json!({
+        "ServerName": "Framatube", "Version": "7.1.0", "ProductName": super::PRODUCT,
+        "Id": ids::guid(Kind::Server, 1), "StartupWizardCompleted": true,
+    })).unwrap();
+    let accepted = crate::jf::auth::is_supported_product(&info.product_name);
+    let jellyfin_refused = !crate::jf::auth::is_supported_product("Jellyfin Server");
+    super::set_active_for_test(false);
+    assert!(accepted, "a PeerTube instance is accepted");
+    assert!(jellyfin_refused, "and a Jellyfin server is not, in Native PeerTube");
+}

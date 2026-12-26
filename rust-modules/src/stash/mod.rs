@@ -1,4 +1,8 @@
-//! **The Stash backend.** Native Stash talks to a [Stash](https://github.com/stashapp/stash) server.
+//! **The Stash backend**, carried over from Native PeerTube and **switched off** in Native PeerTube
+//! ([`active`] is always false outside its own tests): the app talks to PeerTube (`crate::peertube`).
+//! It stays in the tree while the PeerTube adapter grows, because the screens that only a Stash
+//! server offers (editing, library tasks, plugins) are reached through it and are hidden while it is
+//! off; removing it, with those screens, is a later cleanup.
 //!
 //! # How it fits in
 //!
@@ -92,10 +96,9 @@ pub(crate) const PRODUCT: &str = "Stash";
 
 /// Whether the Stash backend answers the app's requests.
 ///
-/// On in every build of the app. The host test suite inherited from Native Jelly drives the
-/// Jellyfin client against recorded Jellyfin answers, so there it starts off, and the Stash tests
+/// Off in every build of Native PeerTube (the PeerTube backend answers instead); the Stash tests
 /// switch it on for themselves ([`set_active_for_test`]).
-static ACTIVE: AtomicBool = AtomicBool::new(cfg!(not(test)));
+static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 /// Is the Stash backend answering requests (see [`ACTIVE`])?
 pub(crate) fn active() -> bool {

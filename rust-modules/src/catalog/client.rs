@@ -653,7 +653,11 @@ impl Client {
         // Stash: a poster path the app built for Jellyfin becomes the Stash image it names, with the
         // key in Stash's own parameter (this path has no header to carry it).
         let stash_path;
-        let path_with_token = if crate::stash::active() {
+        let path_with_token = if crate::peertube::active() {
+            // PeerTube: the picture the item id names, as a path on the instance (no credential).
+            stash_path = crate::peertube::media::rewrite(self, path_with_token);
+            stash_path.as_str()
+        } else if crate::stash::active() {
             stash_path = crate::stash::media::with_key(&crate::stash::media::rewrite(path_with_token), &self.current_token());
             stash_path.as_str()
         } else {
@@ -757,7 +761,10 @@ impl Client {
         if !self.may_send() { return ArtFetch::NoResponse; }
         // Stash: the artwork's own path, with the API key as Stash's header.
         let stash_key;
-        let (path, headers): (String, Vec<&str>) = if crate::stash::active() {
+        let (path, headers): (String, Vec<&str>) = if crate::peertube::active() {
+            // PeerTube: the picture's own path on the instance; a visitor sends no credential.
+            (crate::peertube::media::rewrite(self, path), Vec::new())
+        } else if crate::stash::active() {
             stash_key = crate::stash::credential(&self.current_token()).map(|k| format!("ApiKey: {k}"));
             (crate::stash::media::rewrite(path), stash_key.as_deref().into_iter().collect())
         } else {
@@ -786,7 +793,11 @@ impl Client {
         body: Option<&[u8]>,
     ) -> Option<http::Reply> {
         if !self.may_send() { return None; }
-        // Native Stash: the request is answered from Stash's GraphQL API (`crate::stash`).
+        // Native PeerTube: the request is answered from PeerTube's REST API (`crate::peertube`).
+        if crate::peertube::active() {
+            return crate::peertube::gateway::answer(self, path, method, body);
+        }
+        // Native PeerTube's adapter (`crate::stash`), switched off in this app.
         if crate::stash::active() {
             return crate::stash::gateway::answer(self, path, method, body);
         }
@@ -802,6 +813,9 @@ impl Client {
     /// request and timeouts, never compressed.
     pub(crate) fn jf_get_file(&self, path: &str, headers: &[&str]) -> Option<http::Reply> {
         if !self.may_send() { return None; }
+        if crate::peertube::active() {
+            return http::request_bulk(&self.origin, &self.origin.api(&crate::peertube::media::rewrite(self, path)), Method::Get, &[], self.resolve_pin.as_ref());
+        }
         if crate::stash::active() {
             let key = crate::stash::credential(&self.current_token()).map(|k| format!("ApiKey: {k}"));
             let headers: Vec<&str> = key.as_deref().into_iter().collect();
@@ -814,6 +828,13 @@ impl Client {
     /// same transport, resolve pin and send gate as every other request. `crate::stash` is its
     /// only caller; `headers` carry the credential when there is one.
     pub(crate) fn stash_send(&self, path: &str, method: Method, headers: &[&str], body: Option<&[u8]>) -> Option<http::Reply> {
+        if !self.may_send() { return None; }
+        http::request_with_body(&self.origin, &self.origin.api(path), method, headers, body.unwrap_or(&[]), self.resolve_pin.as_ref())
+    }
+
+    /// One request to a PeerTube instance's REST API (`/api/v1/…`), through the same transport,
+    /// resolve pin and send gate as every other request. `crate::peertube::api` is its only caller.
+    pub(crate) fn peertube_send(&self, path: &str, method: Method, headers: &[&str], body: Option<&[u8]>) -> Option<http::Reply> {
         if !self.may_send() { return None; }
         http::request_with_body(&self.origin, &self.origin.api(path), method, headers, body.unwrap_or(&[]), self.resolve_pin.as_ref())
     }
@@ -945,7 +966,7 @@ impl StreamUrl {
         format!("{}{}", self.origin.base(), self.path)
     }
 
-    /// Parse an EXTERNAL full URL (the `/tmp/nativestash-url` override) back into parts —
+    /// Parse an EXTERNAL full URL (the `/tmp/nativepeertube-url` override) back into parts —
     /// replaces `player::engine::parse_stream_url`.
     ///
     /// **Total**, because its caller has no failure path: a garbage override has to come back as
@@ -1256,7 +1277,7 @@ mod tests {
 
     /// The defaults `player::engine::parse_stream_url` had and this inherited: no scheme means
     /// http, no port means 32400, and no path at all means `/` — a bare host is a request for the
-    /// server's root, not for the empty string. The `/tmp/nativestash-url` override is written by
+    /// server's root, not for the empty string. The `/tmp/nativepeertube-url` override is written by
     /// hand, so all three are reachable.
     #[test]
     fn a_stream_url_keeps_the_defaults_the_override_trigger_relies_on() {

@@ -13,7 +13,7 @@
 use crate::catalog::{Client, Origin, SectionQuery, TimelineReport, TimelineState, TranscodeOffset, TranscodeSpec};
 use crate::jf::{auth, ids, seat};
 
-const CLIENT_ID: &str = "nativestash-stash-live-test";
+const CLIENT_ID: &str = "nativepeertube-stash-live-test";
 
 /// A signed-in client for the server `STASH_URL` names, holding the test lock and the Stash
 /// backend switch for as long as it lives.
@@ -427,7 +427,7 @@ fn live_scene_links_search_create_and_unlink() {
         edit::save(c, id, &Change::SetStudio(before.studio.as_ref().map(|s| s.id))).unwrap();
     }
     // A new tag: not there by exact name, made, linked, found by part of its name, unlinked.
-    let name = "Native Stash live test tag";
+    let name = "Native PeerTube live test tag";
     assert!(!edit::has_exact(&edit::search(c, Link::Tags, name).unwrap(), name));
     let tag = edit::create(c, Link::Tags, name).expect("a tag is made");
     let after = edit::save(c, id, &Change::AddLink(Link::Tags, tag.id)).expect("the tag links");
@@ -543,7 +543,7 @@ fn live_performer_studio_and_tag_edits_save_and_read_back() {
 
     let studio = Item::studio(first("{ findStudios(filter: { per_page: 1 }) { studios { id } } }", "findStudios", "studios"));
     let before = edit::read(c, studio).expect("the studio reads");
-    let parent = edit::create(c, Link::Studio, "Native Stash live parent").expect("a parent studio is made");
+    let parent = edit::create(c, Link::Studio, "Native PeerTube live parent").expect("a parent studio is made");
     let after = edit::save(c, studio, &Change::SetStudio(Some(parent.id))).expect("a parent saves");
     assert_eq!(after.studio.as_ref().map(|s| s.id), Some(parent.id));
     edit::save(c, studio, &Change::SetStudio(before.studio.as_ref().map(|s| s.id))).unwrap();
@@ -576,7 +576,7 @@ fn live_scrape_review_and_apply() {
         eprintln!("no nstest scraper — skipping");
         return;
     };
-    let made = gql("mutation { sceneCreate(input: { title: \"Native Stash scrape test\" }) { id } }", serde_json::json!({}));
+    let made = gql("mutation { sceneCreate(input: { title: \"Native PeerTube scrape test\" }) { id } }", serde_json::json!({}));
     let scene = Item::scene(made["sceneCreate"]["id"].as_str().unwrap().parse().unwrap());
     let found = scrape::scrape(c, scene, &source).expect("the scrape runs").expect("it finds something");
     assert!(found.studio.as_ref().is_some_and(|s| s.stored.is_none()), "the scraped studio is new");
@@ -755,7 +755,7 @@ fn live_stash_box_refuse_list_and_remove() {
     assert!(matches!(stash_box::add(c, &bogus), Err(AddError::Refused(_) | AddError::BadKey)), "nothing answers there");
     assert_eq!(stash_box::list(c).unwrap(), before, "a refused server is not saved");
     // A server added the way the web interface would, to test the list, duplicate and removal paths.
-    let test = StashBox { name: "Native Stash test".into(), endpoint: "https://stash-box.invalid/graphql".into(), api_key: "test-key".into(), max_requests_per_minute: Some(60) };
+    let test = StashBox { name: "Native PeerTube test".into(), endpoint: "https://stash-box.invalid/graphql".into(), api_key: "test-key".into(), max_requests_per_minute: Some(60) };
     let mut list: Vec<serde_json::Value> = before.iter().map(|b| serde_json::json!({ "name": b.name, "endpoint": b.endpoint, "api_key": b.api_key })).collect();
     list.push(serde_json::json!({ "name": test.name, "endpoint": test.endpoint, "api_key": test.api_key, "max_requests_per_minute": 60 }));
     super::graphql::query(c, &c.current_token(), "mutation S($i: ConfigGeneralInput!) { configureGeneral(input: $i) { parallelTasks } }",
@@ -901,7 +901,7 @@ fn live_more_server_settings() {
     };
     round_trip(Group::Previews, "previewSegments", "9");
     round_trip(Group::Logs, "logLevel", "Debug");
-    round_trip(Group::Dlna, "serverName", "Native Stash test");
+    round_trip(Group::Dlna, "serverName", "Native PeerTube test");
     let files = config::fields(c, Group::Files).unwrap();
     let exts = config::read(c, Group::Files, &files).unwrap().get("videoExtensions").cloned().unwrap();
     let typed = config::text_of(&Kind::List(config::ListSep::Comma), &exts);

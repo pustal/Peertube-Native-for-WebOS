@@ -1,14 +1,13 @@
-# The Homebrew Channel entry for Native Stash.
+# The Homebrew Channel entry for Native PeerTube.
 #
 # THIS FILE DOES NOT BELONG TO THIS REPOSITORY AT RUNTIME. It is kept here so the entry is
 # version-controlled and reviewable alongside the thing it describes. It is the same format both
 # for the official repository (fork https://github.com/webosbrew/apps-repo and copy this file to
-# `packages/io.github.pustal.nativestash.yml`) and for pustal's own repository
-# (https://github.com/pustal/webos-repo, `packages/io.github.pustal.nativestash.yml`).
+# `packages/io.github.pustal.nativepeertube.yml`) and for pustal's own repository
+# (https://github.com/pustal/webos-repo, `packages/io.github.pustal.nativepeertube.yml`).
 #
-# In pustal/webos-repo, also add `nsfw: true` (that repository's own field, which keeps an app out
-# of its listing without adult apps), and add the file only once the first GitHub release with the
-# manifest is published: that repository's build downloads every manifest and fails on a missing one.
+# In pustal/webos-repo, add the file only once the first GitHub release with the manifest is
+# published: that repository's build downloads every manifest and fails on a missing one.
 #
 # Schema: content/schemas/packages/PackageInfo.json in webosbrew/apps-repo.
 # Required: title, iconUri, manifestUrl, category, pool, description.
@@ -16,18 +15,18 @@
 # Every claim in `description` must be one the current release note makes (docs/release-notes/),
 # and no stronger.
 
-title: Native Stash
+title: Native PeerTube
 
 # Raw links to this repository's default branch; webosbrew's `repogen.lintpkg` rejects an entry
 # whose iconUri does not answer 200, so the icons must be committed before the first release.
 # 160 for the listing card, 320 for the detail page; tools/mkicons.py cuts both from the master.
-iconUri: https://raw.githubusercontent.com/pustal/native-stash-webos/main/pkg/icon160.png
-detailIconUri: https://raw.githubusercontent.com/pustal/native-stash-webos/main/pkg/icon320.png
+iconUri: https://raw.githubusercontent.com/pustal/Peertube-Native-for-WebOS/main/pkg/icon160.png
+detailIconUri: https://raw.githubusercontent.com/pustal/Peertube-Native-for-WebOS/main/pkg/icon320.png
 
 # `releases/latest/download/...` always resolves to the newest release, which is how the channel
 # picks up an update without this file changing. A release must be neither a draft nor a
 # prerelease, or `latest` skips it.
-manifestUrl: https://github.com/pustal/native-stash-webos/releases/latest/download/io.github.pustal.nativestash.manifest.json
+manifestUrl: https://github.com/pustal/Peertube-Native-for-WebOS/releases/latest/download/io.github.pustal.nativepeertube.manifest.json
 
 category: multimedia
 # Open source (GPL-3.0-or-later).
@@ -39,42 +38,29 @@ requirements:
   webosRelease: '>=4.0'
 
 description: |
-  An unofficial, native client for [Stash](https://github.com/stashapp/stash), the self-hosted media organizer, for LG webOS televisions.
+  An unofficial, native client for [PeerTube](https://joinpeertube.org), the free and federated video platform, for LG webOS televisions.
 
-  Native Stash draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, and is the native sibling of [Stash for webOS](https://github.com/pustal/StashWebOS).
+  Native PeerTube draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, the same way as [Native PeerTube](https://github.com/pustal/Peertube-Native-for-WebOS), and is the native sibling of [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS).
 
-  **What it does (0.17.0)**
+  **What it does (0.1.0)**
 
-  * Sign in with your Stash username and password, or with its API key, or with nothing when Stash has no password
-  * The Scenes and Markers libraries, sorted and filtered by tag, studio or unwatched
-  * Groups, performers, studios, tags and your saved filters, each with Play all and Shuffle: their scenes play one after another
-  * Scene pages with performers, studio, tags and markers; performer pages with their scenes; favourites; search across all of it
-  * Plays the original file when the television can decode it, and one of Stash's transcodes otherwise
-  * Saves your resume point and play count to Stash
-  * Galleries, with a full-screen image viewer and slideshow
-  * A PIN lock, asked for when the app opens and comes back from the background
-  * Editing a scene's details, rating, O-count, Organized, studio, performers, tags and markers, and deleting it
-  * Editing galleries, groups, performers, studios and tags
-  * Scraping scenes and galleries with Stash's scrapers and stash-box servers, reviewed before anything is saved
-  * Colour-button shortcuts in the player, and Stash's library tasks (Scan, Generate, Auto tag, Clean) from Settings
-  * Stash's library folders (browsed on the server), transcode sizes, hardware acceleration and parallel tasks, from Settings
-  * Stash's plugins: turn them on or off, change their settings and run their tasks
-  * Install, update and remove scrapers and plugins from Stash's package sources; add and remove stash-box servers such as StashDB
-  * Set, change or remove Stash's username and password, and make a new API key; the TV signs itself in again
-  * Run Identify, and set Scan and Generate's options and Identify's sources
-  * The rest of Stash's server settings (paths, files, previews, logs, DLNA, scraping), its log, a database backup, and a check for a newer Stash
+  * Browse any PeerTube instance without an account: its recent, trending and local videos, its channels, its categories, and search
+  * Video pages with the description, date, category, tags and the channel; channel pages with Play all and Shuffle, their videos playing one after another
+  * Plays the instance's web videos (MP4) on the television's own decoder, including videos federated from other instances, at the largest resolution your quality limit allows
+  * Remembers where you stopped in a video until the app closes, and counts your views on the instance
 
   **Scope — please read before installing**
 
-  * **Early.** Every planned stage is done, but nothing has run on a television yet.
-  * **Playback on your set is not yet known.** Native Jelly's player is verified on an LG C1 (webOS 6); Native Stash is only known to start on every firmware from webOS 4. Please [report what happened](https://github.com/pustal/native-stash-webos/issues), whether it worked or not.
-  * **A server reached over plain http receives your password or API key unencrypted.** Native Stash asks before it connects to one. Use your server's https address when it has one.
+  * **Early.** Nothing has run on a television yet.
+  * **Videos an instance offers only as HLS do not play yet**, nor do live streams. Many instances also offer web videos, which do.
+  * **No account sign-in yet**, so no subscriptions, playlists or watch history; that is the next stage.
+  * **Playback on your set is not yet known.** Native Jelly's player is verified on an LG C1 (webOS 6); Native PeerTube is only known to start on every firmware from webOS 4. Please [report what happened](https://github.com/pustal/Peertube-Native-for-WebOS/issues), whether it worked or not.
 
-  Native Stash sends nothing anywhere but your own Stash server: it has no crash reporting or analytics service.
+  Native PeerTube sends nothing anywhere but the PeerTube instances you browse and the hosts their videos are stored on: it has no crash reporting or analytics service.
 
-  Not affiliated with, endorsed by, or sponsored by the Stash project, the Native Jelly or PlxNative developers, or LG Electronics.
+  Not affiliated with, endorsed by, or sponsored by Framasoft or the PeerTube project, the Native Jelly or PlxNative developers, or LG Electronics.
 
-  Source, release notes and issues: https://github.com/pustal/native-stash-webos
+  Source, release notes and issues: https://github.com/pustal/Peertube-Native-for-WebOS
 
 funding:
   ko_fi: pustal

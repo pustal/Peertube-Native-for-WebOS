@@ -25,7 +25,7 @@ use super::registry::word;
 /// **The one contact the application prints**: the project's public issue tracker, with no email
 /// address. `every_document_prints_only_the_one_contact` scans the documents for stray `@`s and
 /// for any other `/issues` link; `screens::consent` imports it.
-pub(crate) const CONTACT_LINK: &str = "github.com/pustal/native-stash-webos/issues";
+pub(crate) const CONTACT_LINK: &str = "github.com/pustal/Peertube-Native-for-WebOS/issues";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Page {
@@ -508,7 +508,7 @@ impl Screen<InnerHost> for DocumentPage {
 }
 
 /// The project's home: source code, issues and releases.
-pub(crate) const PROJECT_URL: &str = "https://github.com/pustal/native-stash-webos";
+pub(crate) const PROJECT_URL: &str = "https://github.com/pustal/Peertube-Native-for-WebOS";
 /// Where people who enjoy the app can support its developer.
 pub(crate) const SUPPORT_URL: &str = "https://ko-fi.com/pustal";
 
@@ -707,22 +707,22 @@ mod tests {
 
     #[test]
     fn server_boundary_is_explicit() {
-        assert!(PRIVACY.contains("go directly to the Stash server whose address you enter"));
-        assert!(PRIVACY.contains("Native Stash’s developer does not receive any of it"));
-        assert!(!PRIVACY.contains("plex.tv"), "a Stash sign-in never reaches Plex services");
-        assert!(TRADEMARKS.contains("Stash project"));
+        assert!(PRIVACY.contains("directly to the PeerTube instance whose address you enter"));
+        assert!(PRIVACY.contains("Native PeerTube’s developer does not receive any of it"));
+        assert!(!PRIVACY.contains("plex.tv"), "a PeerTube sign-in never reaches Plex services");
+        assert!(TRADEMARKS.contains("trademarks of Framasoft"));
         assert!(TRADEMARKS.contains("based on Native Jelly by sostk"));
         assert!(TRADEMARKS.contains("based on PlxNative by Gleb Linnik"));
         assert!(!TRADEMARKS.contains("used under licence"));
     }
 
-    /// Both upstream authors keep the credit the GPL requires; the project identity is Native Stash's.
+    /// Both upstream authors keep the credit the GPL requires; the project identity is Native PeerTube's.
     #[test]
     fn about_credits_the_fork_and_its_upstream() {
         assert!(ABOUT.contains("Developed by pustal"));
         assert!(ABOUT.contains("Based on Native Jelly by sostk"));
         assert!(ABOUT.contains("Based on PlxNative by Gleb Linnik"));
-        assert!(ABOUT.contains("github.com/pustal/native-stash-webos"));
+        assert!(ABOUT.contains("github.com/pustal/Peertube-Native-for-WebOS"));
     }
 
     /// The GitHub and Ko-fi pages show their address and a QR code that opens it.

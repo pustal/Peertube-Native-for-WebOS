@@ -143,7 +143,7 @@ fn the_probe_answer_is_one_the_sign_in_accepts() {
     let jellyfin_refused = !crate::jf::auth::is_supported_product("Jellyfin Server");
     super::set_active_for_test(false);
     assert!(accepted, "a Stash server is accepted");
-    assert!(jellyfin_refused, "and a Jellyfin one is not, in Native Stash");
+    assert!(jellyfin_refused, "and a Jellyfin one is not, in Native PeerTube");
 }
 
 #[test]

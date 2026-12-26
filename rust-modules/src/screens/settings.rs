@@ -352,7 +352,7 @@ impl RouteSurface {
     /// Settings arm (Privacy & data → Done) and `onboard::leave`'s settings arm (Favorite
     /// libraries → Done/Cancel). Both are correct at the depth the ROOT surface puts them at —
     /// pushed over the Settings root, so the pop reveals it — and both empty the stack when the
-    /// surface was booted ROOTED at that page, which `/tmp/nativestash-settings=privacy|home` does
+    /// surface was booted ROOTED at that page, which `/tmp/nativepeertube-settings=privacy|home` does
     /// (`app/run.rs`'s boot-target match). A `RELEASE` build compiles `devtrig::read` out and always
     /// roots at `SettingsPage::Root`, so this was never a shipping bug — but a Pop with nothing
     /// under it is a statement the page means ("close me"), not an accident to be guarded against
@@ -1311,7 +1311,7 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
                 .detail(nj_platform::i18n::msg::settings_clock_detail())
                 .toggle(inputs.show_clock),
         )
-        // Native Stash's PIN lock: the row opens its page, which opens the keypad.
+        // Native PeerTube's PIN lock: the row opens its page, which opens the keypad.
         .item_if(
             signed_in && inputs.stash,
             RootId::PinLock,

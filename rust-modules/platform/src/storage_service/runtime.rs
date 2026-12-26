@@ -5,7 +5,7 @@ use super::wire::{Descriptor, DESCRIPTOR_NAME, PROTOCOL, SOCKET_NAME};
 use std::path::Path;
 
 pub fn app_identity(executable: &Path) -> Result<&str, ErrorCode> {
-    if executable.file_name().and_then(|n| n.to_str()) != Some("nativestash-storage") {
+    if executable.file_name().and_then(|n| n.to_str()) != Some("nativepeertube-storage") {
         return Err(ErrorCode::Invalid);
     }
     let dir = executable.parent().ok_or(ErrorCode::Invalid)?;
@@ -261,17 +261,17 @@ mod tests {
 
     #[test]
     fn nightly_app_identity() {
-        assert_eq!(app_identity(Path::new("/media/developer/apps/usr/palm/services/io.github.pustal.nativestash.nightly.storage/nativestash-storage")), Ok("io.github.pustal.nativestash.nightly"));
+        assert_eq!(app_identity(Path::new("/media/developer/apps/usr/palm/services/io.github.pustal.nativepeertube.nightly.storage/nativepeertube-storage")), Ok("io.github.pustal.nativepeertube.nightly"));
     }
 
     #[test]
     fn rejects_foreign_or_malformed_install_paths() {
         for path in [
-            "/usr/palm/services/io.github.pustal.nativestash.typo.storage/nativestash-storage",
-            "/usr/palm/services/io.github.pustal.nativestash.nightly/nativestash-storage",
-            "/usr/palm/applications/io.github.pustal.nativestash.nightly.storage/nativestash-storage",
-            "/usr/palm/services/io.github.pustal.nativestash.nightly.storage/other",
-            "nativestash-storage",
+            "/usr/palm/services/io.github.pustal.nativepeertube.typo.storage/nativepeertube-storage",
+            "/usr/palm/services/io.github.pustal.nativepeertube.nightly/nativepeertube-storage",
+            "/usr/palm/applications/io.github.pustal.nativepeertube.nightly.storage/nativepeertube-storage",
+            "/usr/palm/services/io.github.pustal.nativepeertube.nightly.storage/other",
+            "nativepeertube-storage",
         ] {
             assert_eq!(app_identity(Path::new(path)), Err(ErrorCode::Invalid));
         }

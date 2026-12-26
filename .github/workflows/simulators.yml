@@ -1,0 +1,245 @@
+name: Simulator CI
+
+on:
+  push:
+    branches: [main, 'release/v*']
+    paths: &simulator_paths
+      - '.github/workflows/simulators.yml'
+      - '.github/actions/apt-install/**'
+      - 'Makefile'
+      - 'rust-modules/**'
+      # Nested guides such as rust-modules/src/player/CLAUDE.md read by no gate in this workflow;
+      # a docs-only edit there should not cost a ~20 min Linux+macOS simulator build.
+      - '!rust-modules/**/*.md'
+      - 'src/svg.c'
+      - 'src/ass.c'
+      - 'src/ass_composite.h'
+      - 'include/ass.h'
+      - 'assets/icons/**'
+      - 'vendor/nanosvg/**'
+      - 'pkg/appfont*.ttf'
+      - 'pkg/appfont-cjk.ttc'
+      - 'pkg/fonts/subs/**'
+      - 'tools/cut-noto-subs.py'
+      - 'pkg/OFL.txt'
+      - 'LICENSE'
+      - 'ci/build-ffmpeg.sh'
+      - 'ci/stage-host-ffmpeg.sh'
+      - 'ci/stage-host-ffmpeg-linux.sh'
+      - 'ci/build-libass.sh'
+      - 'ci/build-libass.py'
+      - 'ci/libass-dependencies.json'
+      - 'ci/ffabi-assert.c'
+      - 'tests/fixtures/mkv_zlib_subs.mkv'
+      - 'tests/mkv_audio_lead.py'
+      - 'tests/fixtures/replay/**'
+      - 'tests/replay_fixtures.py'
+      - 'tests/test_replay_fixtures.py'
+      - 'tools/sim.ps1'
+      - 'tools/sim-smoke.py'
+  pull_request:
+    paths: *simulator_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulator-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    # The replay gate runs here: it needs no macOS, and macOS runners are scarce (a macOS job can
+    # wait, or be cancelled, for want of a runner). The host FFmpeg and ASS tests run in both jobs,
+    # each over its own platform's staged libraries.
+    name: Linux simulator build + launch
+    runs-on: ubuntu-latest
+    # Longer than the replay driver's own bound (6 replays x 300 s = 30 min) plus the build, so a
+    # run where every replay hangs still ends with the driver's report and its evidence uploaded, as
+    # the macOS job's 50 did (unset = 360). Measured about 8 min on the fork's runs; 50 is
+    # provisional until enough runs exist to set it with tools/test_ci_durations.py.
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install SDL/OpenGL and virtual display
+        # One shared, bounded apt path (cached .debs, `timeout` on every network phase, http AND
+        # https timeouts): a plain `apt-get update` here once stalled a sibling job for 4 h 36 min.
+        # `recommends` stays on: this step has always been a plain `apt-get install -y`.
+        timeout-minutes: 15
+        uses: ./.github/actions/apt-install
+        with:
+          # `ffmpeg`: the FFmpeg-backed tests write their fixtures with the command line tool, and
+          # under CI a missing one fails them rather than skipping.
+          packages: libsdl2-dev libsdl2-ttf-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth gdb cmake pkg-config ffmpeg
+          recommends: "true"
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+        with:
+          workspaces: rust-modules -> target-sim-ci
+          key: simulator-linux
+      - name: Build native Linux simulator
+        # Line tables only: a crash's core then symbolizes to file:line in the smoke step below.
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+        run: make sim-linux SIM_TDIR=rust-modules/target-sim-ci
+      - name: Route core dumps to the runner's temp directory
+        # The runner's default core_pattern pipes to apport, which discards a crash in a binary
+        # that no package owns. A launch that dies on a signal must leave a core that
+        # `tools/sim-smoke.py --core-dir` can print every thread's stack from.
+        run: |
+          mkdir -p "$RUNNER_TEMP/cores"
+          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/cores/core.%e.%p"
+      - name: Launch and capture 1080p frame
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a -s '-screen 0 1920x1080x24' python3 tools/sim-smoke.py \
+            --binary "$GITHUB_WORKSPACE/rust-modules/target-sim-ci/release/nativepeertube-sim" \
+            --runtime "$RUNNER_TEMP/nativepeertube-sim-runtime" \
+            --assets "$GITHUB_WORKSPACE/pkg" \
+            --output "$RUNNER_TEMP/nativepeertube-linux.png" \
+            --core-dir "$RUNNER_TEMP/cores"
+      - name: Preserve Linux capture
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-linux-${{ github.sha }}
+          path: ${{ runner.temp }}/nativepeertube-linux.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Offscreen texture warm-up regression
+        env:
+          CARGO_INCREMENTAL: "0"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a -s '-screen 0 1920x1080x24' cargo test \
+            --manifest-path rust-modules/Cargo.toml --target-dir rust-modules/target-sim-ci \
+            -p nj_gfx --lib --features hostsim,devtriggers warm_tex_gl_tests -- --ignored
+      - name: Replay all committed product recordings
+        # The release build this job just made, under a virtual display. Unlike macOS (sandbox-exec)
+        # nothing here denies networking: controlled replay refuses IO itself, and its server is
+        # 127.0.0.1:9 (tests/fixtures/replay/README.md). The driver is called directly rather than
+        # through `make check-replay` because only it takes `--output`, where the evidence goes.
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a -s '-screen 0 1920x1080x24' python3 tests/replay_fixtures.py \
+            --sim "$GITHUB_WORKSPACE/rust-modules/target-sim-ci/release/nativepeertube-sim" \
+            --output "$RUNNER_TEMP/nativepeertube-replay"
+      - name: Preserve replay evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-replay-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/nativepeertube-replay/**/nativepeertube-events.log
+            ${{ runner.temp }}/nativepeertube-replay/**/sim.out
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Install nightly Rust
+        # `make check-ffmpeg` and `make check-ass` run the host suite's library-backed tests on the
+        # toolchain `make check` uses; the simulator above builds on the runner's default one.
+        # `rust-src` is not optional: rust-modules/.cargo/config.toml sets `[unstable] build-std`
+        # for every nightly cargo run, host tests included — the same component ci.yml's host
+        # checks install.
+        run: rustup toolchain install nightly --profile minimal --component rust-src
+      - name: Tests against the bundled FFmpeg
+        # The one place the host FFmpeg (built above, same component list as the shipped one) is
+        # available to the test suite — `make check` has none, so these are #[ignore]d there.
+        run: make check-ffmpeg
+      - name: Tests against the bundled ASS renderer
+        run: make check-ass
+      - name: Preserve Linux event log and core on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-linux-crash-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/nativepeertube-sim-runtime/nativepeertube-events.log
+            ${{ runner.temp }}/cores
+            rust-modules/target-sim-ci/release/nativepeertube-sim
+          if-no-files-found: ignore
+          retention-days: 7
+
+  macos:
+    # Builds the macOS simulator, runs the host FFmpeg and ASS tests over the macOS staging, and
+    # launches it; the replay gate runs in the Linux job.
+    name: macOS simulator build + launch
+    # Not on pull requests: the Linux job makes every check this one does, and GitHub often has no
+    # macOS runner free. It then cancels the job after 15 minutes without starting it, and that alone
+    # marks the pull request failed (`continue-on-error` cannot help: no step has run). On a push the
+    # job still shows that the simulator builds and starts on macOS itself.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    # Measured max 22.6 min over the last 40 successful runs; limit ~2x, rounded up to 5 (unset = 360).
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install SDL
+        # A step-level bound: macOS runners have no `timeout(1)`, and a stalled bottle download
+        # would otherwise run to the job's limit.
+        timeout-minutes: 15
+        run: brew install sdl2_ttf cmake pkg-config ffmpeg
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            vendor/ffmpeg-prefix-host
+            vendor/ffmpeg-build
+          key: host-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ci/build-ffmpeg.sh') }}
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+        with:
+          workspaces: rust-modules -> target-sim-ci
+          key: simulator-macos
+      - name: Build native macOS simulator
+        run: make sim-macos SIM_TDIR=rust-modules/target-sim-ci
+      - name: Install nightly Rust
+        # `make check-ffmpeg` runs the host suite's FFmpeg-backed tests on the toolchain `make
+        # check` uses; the simulator above builds on the runner's default one. `rust-src` is not
+        # optional: rust-modules/.cargo/config.toml sets `[unstable] build-std` for every nightly
+        # cargo run, host tests included — the same component ci.yml's host checks install.
+        run: rustup toolchain install nightly --profile minimal --component rust-src
+      - name: Tests against the bundled FFmpeg
+        # The one place the host FFmpeg (built above, same component list as the shipped one) is
+        # available to the test suite — `make check` has none, so these are #[ignore]d there.
+        run: make check-ffmpeg
+      - name: Tests against the bundled ASS renderer
+        run: make check-ass
+      - name: Launch and capture 1080p frame
+        run: |
+          python3 tools/sim-smoke.py \
+            --binary "$GITHUB_WORKSPACE/rust-modules/target-sim-ci/debug/nativepeertube-sim" \
+            --runtime "$RUNNER_TEMP/nativepeertube-sim-runtime" \
+            --assets "$GITHUB_WORKSPACE/pkg" \
+            --output "$RUNNER_TEMP/nativepeertube-macos.png"
+      - name: Preserve macOS capture
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-macos-${{ github.sha }}
+          path: ${{ runner.temp }}/nativepeertube-macos.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-launcher:
+    name: Windows launcher syntax
+    runs-on: windows-latest
+    # Measured max 0.8 min over the last 40 successful runs; limit ~2x, rounded up to 5 (unset = 360).
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'tools/sim.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Format-List; exit 1 }
+      - name: Parse with PowerShell 7
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'tools/sim.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Format-List; exit 1 }

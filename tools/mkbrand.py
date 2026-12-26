@@ -5,7 +5,7 @@
     python3 tools/mkicons.py assets/logo-master.png --splash=assets/splash-master.png
 
 The mark is PeerTube for webOS's icon (an orange screen with a play button over three linked
-peers) redrawn as a solid object, the way Native Stash redrew its box:
+peers) redrawn as a solid object, the way Native PeerTube redrew its box:
 
 * the screen sits in a thick charcoal set: a lit bezel, its depth showing along the right and
   bottom edges, a recessed glass with a soft gloss, and a shadow on the floor;

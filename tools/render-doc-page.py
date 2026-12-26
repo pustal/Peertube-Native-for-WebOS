@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render one of docs/{install-and-verify,troubleshooting}.md into a standalone HTML page
-for the project site (https://pustal.github.io/native-stash-webos/), wrapped in the site's own header/footer and styled with site/styles.css.
+for the project site (https://pustal.github.io/Peertube-Native-for-WebOS/), wrapped in the site's own header/footer and styled with site/styles.css.
 
 Used by `.github/workflows/pages.yml` ("Stage _site") and locally:
 
@@ -19,8 +19,8 @@ character, hyphen or space, then turn each REMAINING space into its own hyphen (
 becomes a run of hyphens, not one hyphen: that is what pins the algorithm down, verified against
 two anchors this repo already depends on — docs/install-and-verify.md's "## Important: Developer
 Mode expires" is linked from README.md as "#important-developer-mode-expires", and its own
-"### Option A — install Native Stash directly" is linked internally as
-"#option-a--install-nativestash-directly", double hyphen and all, where the em dash used to be).
+"### Option A — install Native PeerTube directly" is linked internally as
+"#option-a--install-nativepeertube-directly", double hyphen and all, where the em dash used to be).
 
 Link rewriting: install-and-verify.md and troubleshooting.md are the only two docs rendered as
 site pages (see PAGES below), so a relative link from one to the other becomes a site path,
@@ -48,17 +48,17 @@ except ImportError:  # pragma: no cover - operator-facing message, not exercised
         "    pip install -r tools/requirements-docs.txt"
     )
 
-REPO = "pustal/native-stash-webos"
+REPO = "pustal/Peertube-Native-for-WebOS"
 GITHUB_BLOB = f"https://github.com/{REPO}/blob/main"
-SITE_ORIGIN = "https://pustal.github.io/native-stash-webos"
-# The site is a GitHub Pages project site, served under /native-stash-webos/. Root-relative refs must
+SITE_ORIGIN = "https://pustal.github.io/Peertube-Native-for-WebOS"
+# The site is a GitHub Pages project site, served under /Peertube-Native-for-WebOS/. Root-relative refs must
 # carry that prefix; set it to "/" if the site moves to a domain of its own.
-SITE_BASE = "/native-stash-webos/"
+SITE_BASE = "/Peertube-Native-for-WebOS/"
 
 # Same card every other page reuses for link previews (site/media/og-card.jpg, staged to
 # _site/media/og-card.jpg by pages.yml); these two docs have no screenshot of their own.
 OG_IMAGE = f"{SITE_ORIGIN}/media/og-card.jpg"
-OG_IMAGE_ALT = "Native Stash home screen on an LG TV, next to the headline: Jellyfin that feels fast on LG TVs."
+OG_IMAGE_ALT = "Native PeerTube home screen on an LG TV, next to the headline: Jellyfin that feels fast on LG TVs."
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -67,21 +67,21 @@ REPO_ROOT = SCRIPT_DIR.parent
 PAGES = {
     "install-and-verify.md": {
         "route": "install/",
-        "title": "Install Native Stash on LG webOS TV — No Root Required",
+        "title": "Install Native PeerTube on LG webOS TV — No Root Required",
         # Short, sensible label for the breadcrumb rich result (not derived from the SEO
-        # title above by splitting on " — ": that title no longer ends in "Native Stash").
+        # title above by splitting on " — ": that title no longer ends in "Native PeerTube").
         "name": "Install",
         "description": (
-            "Step-by-step guide to installing Native Stash on an LG webOS TV with Developer Mode "
+            "Step-by-step guide to installing Native PeerTube on an LG webOS TV with Developer Mode "
             "or Homebrew Channel. No root required."
         ),
     },
     "troubleshooting.md": {
         "route": "troubleshooting/",
-        "title": "Native Stash Troubleshooting — LG webOS Installation & Playback",
+        "title": "Native PeerTube Troubleshooting — LG webOS Installation & Playback",
         "name": "Troubleshooting",
         "description": (
-            "Fixes for common Native Stash problems on LG webOS TVs: the app tile doing nothing, "
+            "Fixes for common Native PeerTube problems on LG webOS TVs: the app tile doing nothing, "
             "an expired Developer Mode session, sign-in, and playback failures."
         ),
     },
@@ -204,7 +204,7 @@ PAGE_TEMPLATE = """<!doctype html>
     <link rel="apple-touch-icon" sizes="180x180" href="{root}icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#202022" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Native Stash" />
+    <meta property="og:site_name" content="Native PeerTube" />
     <meta property="og:url" content="{canonical}" />
     <meta property="og:title" content="{title}" />
     <meta property="og:description" content="{description}" />
@@ -233,9 +233,9 @@ PAGE_TEMPLATE = """<!doctype html>
       <main class="page-root">
         <header class="site-header">
           <div class="header-bar">
-            <a class="brand" href="{root}" aria-label="Back to Native Stash">
+            <a class="brand" href="{root}" aria-label="Back to Native PeerTube">
               <span class="brand-mark"><img src="{root}icons/brand-mark.png" alt="" width="22" height="22" /></span>
-              <span class="brand-name"><span class="back-arrow" aria-hidden="true">&larr;</span> Native Stash</span>
+              <span class="brand-name"><span class="back-arrow" aria-hidden="true">&larr;</span> Native PeerTube</span>
             </a>
             <nav class="site-nav" aria-label="Primary navigation">
               <a href="{root}#feel">Demo</a>
@@ -243,7 +243,7 @@ PAGE_TEMPLATE = """<!doctype html>
               <a href="{root}#showcase">Features</a>
             </nav>
             <div class="header-actions">
-              <a class="header-github" href="https://github.com/pustal/native-stash-webos" aria-label="Native Stash on GitHub">
+              <a class="header-github" href="https://github.com/pustal/Peertube-Native-for-WebOS" aria-label="Native PeerTube on GitHub">
                 <svg class="gh-icon" viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 1.5a10.5 10.5 0 0 0-3.32 20.46c.53.1.72-.23.72-.5v-1.76c-2.92.64-3.54-1.4-3.54-1.4-.48-1.22-1.17-1.55-1.17-1.55-.95-.65.07-.64.07-.64 1.06.08 1.61 1.09 1.61 1.09.94 1.6 2.46 1.14 3.06.87.1-.68.37-1.14.67-1.4-2.33-.27-4.78-1.17-4.78-5.2 0-1.15.41-2.09 1.08-2.83-.11-.27-.47-1.34.1-2.79 0 0 .88-.28 2.88 1.08a9.98 9.98 0 0 1 5.24 0c2-1.36 2.88-1.08 2.88-1.08.57 1.45.21 2.52.1 2.79.67.74 1.08 1.68 1.08 2.83 0 4.04-2.46 4.93-4.8 5.19.38.33.72.97.72 1.96v2.9c0 .28.19.62.73.51A10.5 10.5 0 0 0 12 1.5Z"></path></svg>
               </a>
               <a class="header-kofi" href="https://ko-fi.com/pustal" aria-label="Support the project on Ko-fi" title="Support the project on Ko-fi">
@@ -262,7 +262,7 @@ PAGE_TEMPLATE = """<!doctype html>
 
         <footer class="site-footer credits-footer">
           <p class="footer-meta">
-            <span>Native Stash is an independent, unofficial client for Jellyfin.</span>
+            <span>Native PeerTube is an independent, unofficial client for Jellyfin.</span>
             <span class="sep" aria-hidden="true">&middot;</span>
             <span><a href="{edit_url}">Edit this page on GitHub</a></span>
           </p>
@@ -323,7 +323,7 @@ def article_json(basename: str, page: dict, canonical: str, headings: list[tuple
             "url": canonical,
             "mainEntityOfPage": canonical,
             "image": OG_IMAGE,
-            "author": {"@type": "Organization", "name": "Native Stash contributors"},
+            "author": {"@type": "Organization", "name": "Native PeerTube contributors"},
         }
     return json.dumps(data, indent=2)
 

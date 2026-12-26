@@ -1,7 +1,7 @@
 {
   "jellyfin.subtitles.indexing": {
-    "value": "Waiting for Stash to list the new subtitle…",
-    "description": "Subtitle provider menu while Stash scans for a newly downloaded sidecar"
+    "value": "Waiting for PeerTube to list the new subtitle…",
+    "description": "Subtitle provider menu while PeerTube scans for a newly downloaded sidecar"
   },
   "jellyfin.subtitles.all_languages": {
     "value": "All languages",
@@ -40,7 +40,7 @@
     "description": "Subtitle provider menu: unavailable"
   },
   "jellyfin.subtitles.empty": {
-    "value": "No matches. Try another language or check the subtitle providers on your Stash server.",
+    "value": "No matches. Try another language or check the subtitle providers on your PeerTube server.",
     "description": "Subtitle provider menu: empty"
   },
   "jellyfin.subtitles.ready": {
@@ -48,7 +48,7 @@
     "description": "Subtitle provider menu: ready"
   },
   "jellyfin.subtitles.pending": {
-    "value": "Stash has not listed this subtitle yet. Refresh tracks to check again.",
+    "value": "PeerTube has not listed this subtitle yet. Refresh tracks to check again.",
     "description": "Subtitle provider menu: pending"
   },
   "jellyfin.subtitles.refresh": {
@@ -72,248 +72,248 @@
     "description": "Subtitle provider menu: back"
   },
   "jellyfin.login.title": {
-    "value": "Sign in to Stash",
-    "description": "Stash sign-in screen title"
+    "value": "Sign in to PeerTube",
+    "description": "PeerTube sign-in screen title"
   },
   "jellyfin.login.server_intro": {
-    "value": "Enter the address of your Stash server, the one you open Stash at in a web browser.",
-    "description": "Stash sign-in: explanation beside the server address field"
+    "value": "Enter the address of your PeerTube instance, the one you open it at in a web browser.",
+    "description": "PeerTube sign-in: explanation beside the server address field"
   },
   "jellyfin.login.credentials_intro": {
-    "value": "Sign in with your Stash username and password. Or leave Username empty and paste your API key (Stash → Settings → Security) as the password. If your Stash has no password, leave both empty.",
-    "description": "Stash sign-in: explanation beside the username and password fields"
+    "value": "Leave Username and Password empty to browse as a visitor. Signing in with an account comes in a later version.",
+    "description": "PeerTube sign-in: explanation beside the username and password fields"
   },
   "jellyfin.login.quick_connect_intro": {
-    "value": "On a phone or computer signed in to Stash, open your profile, choose Quick Connect and enter this code.",
-    "description": "Stash sign-in: explanation beside the Quick Connect code"
+    "value": "On a phone or computer signed in to PeerTube, open your profile, choose Quick Connect and enter this code.",
+    "description": "PeerTube sign-in: explanation beside the Quick Connect code"
   },
   "jellyfin.login.server_label": {
     "value": "Server address",
-    "description": "Stash sign-in: label over the server address field"
+    "description": "PeerTube sign-in: label over the server address field"
   },
   "jellyfin.login.server_hint": {
-    "value": "192.168.1.20:9999",
-    "description": "Stash sign-in: example shown in the empty server address field (an IP address and port, keep it as is)"
+    "value": "videos.example.org",
+    "description": "PeerTube sign-in: example shown in the empty server address field (an IP address and port, keep it as is)"
   },
   "jellyfin.login.server_row": {
     "value": "Server",
-    "description": "Stash sign-in: label over the name of the server being signed in to"
+    "description": "PeerTube sign-in: label over the name of the server being signed in to"
   },
   "jellyfin.login.username": {
     "value": "Username",
-    "description": "Stash sign-in: label over the username field"
+    "description": "PeerTube sign-in: label over the username field"
   },
   "jellyfin.login.password": {
-    "value": "Password or API key",
-    "description": "Stash sign-in: label over the password field"
+    "value": "Password",
+    "description": "PeerTube sign-in: label over the password field"
   },
   "jellyfin.login.code_label": {
     "value": "Quick Connect code",
-    "description": "Stash sign-in: label over the Quick Connect code"
+    "description": "PeerTube sign-in: label over the Quick Connect code"
   },
   "jellyfin.login.connect": {
     "value": "Connect",
-    "description": "Stash sign-in: button that checks the server address"
+    "description": "PeerTube sign-in: button that checks the server address"
   },
   "jellyfin.login.sign_in": {
     "value": "Sign in",
-    "description": "Stash sign-in: button that signs in with username and password"
+    "description": "PeerTube sign-in: button that signs in with username and password"
   },
   "jellyfin.login.use_quick_connect": {
     "value": "Use Quick Connect",
-    "description": "Stash sign-in: button that switches to signing in with a Quick Connect code"
+    "description": "PeerTube sign-in: button that switches to signing in with a Quick Connect code"
   },
   "jellyfin.login.use_password": {
     "value": "Use password",
-    "description": "Stash sign-in: button that switches back to username and password"
+    "description": "PeerTube sign-in: button that switches back to username and password"
   },
   "jellyfin.login.change_server": {
     "value": "Change server",
-    "description": "Stash sign-in: button that returns to the server address step"
+    "description": "PeerTube sign-in: button that returns to the server address step"
   },
   "jellyfin.login.connecting": {
     "value": "Looking for the server…",
-    "description": "Stash sign-in: shown while the server address is being checked"
+    "description": "PeerTube sign-in: shown while the server address is being checked"
   },
   "jellyfin.login.signing_in": {
     "value": "Signing in…",
-    "description": "Stash sign-in: shown while username and password are being checked"
+    "description": "PeerTube sign-in: shown while username and password are being checked"
   },
   "jellyfin.login.waiting": {
     "value": "Waiting for approval…",
-    "description": "Stash sign-in: shown under the Quick Connect code until it is approved"
+    "description": "PeerTube sign-in: shown under the Quick Connect code until it is approved"
   },
   "jellyfin.login.error_unreachable": {
     "value": "Nothing answered at that address. Check it, and that the server is running.",
-    "description": "Stash sign-in error: no server answered"
+    "description": "PeerTube sign-in error: no server answered"
   },
   "jellyfin.login.error_not_jellyfin": {
-    "value": "Something answered at that address, but it is not a Stash server.",
-    "description": "Stash sign-in error: the address is not a Stash server"
+    "value": "Something answered at that address, but it is not a PeerTube server.",
+    "description": "PeerTube sign-in error: the address is not a PeerTube server"
   },
   "jellyfin.login.error_not_set_up": {
-    "value": "This Stash server has not been set up yet. Finish its setup in a web browser first.",
-    "description": "Stash sign-in error: the server's first-run setup is incomplete"
+    "value": "This PeerTube server has not been set up yet. Finish its setup in a web browser first.",
+    "description": "PeerTube sign-in error: the server's first-run setup is incomplete"
   },
   "jellyfin.login.error_credentials": {
-    "value": "That did not work. Check the username and password, or copy the API key again from Stash → Settings → Security and leave Username empty.",
-    "description": "Stash sign-in error: wrong username or password"
+    "value": "Signing in with an account is not available yet. Leave Username and Password empty to browse as a visitor.",
+    "description": "PeerTube sign-in error: wrong username or password"
   },
   "jellyfin.login.error_quick_connect_off": {
-    "value": "Quick Connect is not available on Stash. Sign in with your username and password or your API key instead.",
-    "description": "Stash sign-in error: Quick Connect is disabled on the server"
+    "value": "Quick Connect is not available on PeerTube. Sign in with your username and password or your API key instead.",
+    "description": "PeerTube sign-in error: Quick Connect is disabled on the server"
   },
   "jellyfin.login.error_refused": {
     "value": "The server refused the request (error {status}).",
-    "description": "Stash sign-in error: the server answered with an unexpected HTTP status",
+    "description": "PeerTube sign-in error: the server answered with an unexpected HTTP status",
     "args": {
       "status": "i64"
     }
   },
   "jellyfin.login.error_malformed": {
     "value": "The server sent an answer this app does not understand.",
-    "description": "Stash sign-in error: the server's answer could not be read"
+    "description": "PeerTube sign-in error: the server's answer could not be read"
   },
   "jellyfin.login.error_address": {
     "value": "That does not look like a server address.",
-    "description": "Stash sign-in error: the typed server address cannot be parsed"
+    "description": "PeerTube sign-in error: the typed server address cannot be parsed"
   },
   "jellyfin.login.step_server": {
     "value": "Step 1 of 2",
-    "description": "Stash sign-in: small step label above the title while the server address is asked for"
+    "description": "PeerTube sign-in: small step label above the title while the server address is asked for"
   },
   "jellyfin.login.step_sign_in": {
     "value": "Step 2 of 2",
-    "description": "Stash sign-in: small step label above the title while the username and password are asked for"
+    "description": "PeerTube sign-in: small step label above the title while the username and password are asked for"
   },
   "jellyfin.login.step_quick_connect": {
     "value": "Step 2 of 2 · Quick Connect",
-    "description": "Stash sign-in: small step label above the title while a Quick Connect code is shown (Quick Connect is Stash's feature name)"
+    "description": "PeerTube sign-in: small step label above the title while a Quick Connect code is shown (Quick Connect is PeerTube's feature name)"
   },
   "jellyfin.login.title_server": {
     "value": "Connect to your server",
-    "description": "Stash sign-in: title while the server address is asked for"
+    "description": "PeerTube sign-in: title while the server address is asked for"
   },
   "jellyfin.login.title_sign_in": {
     "value": "Sign in to {server}",
-    "description": "Stash sign-in: title while the username and password are asked for; {server} is the server's own name, such as Living Room",
+    "description": "PeerTube sign-in: title while the username and password are asked for; {server} is the server's own name, such as Living Room",
     "args": {
       "server": "str"
     }
   },
   "jellyfin.login.title_quick_connect": {
     "value": "Approve this TV",
-    "description": "Stash sign-in: title while a Quick Connect code waits to be approved from another device"
+    "description": "PeerTube sign-in: title while a Quick Connect code waits to be approved from another device"
   },
   "jellyfin.login.port_hint": {
-    "value": "Include the port. Stash uses 9999 unless it was changed.",
-    "description": "Stash sign-in: hint under the server address field"
+    "value": "Include the port. PeerTube uses 9999 unless it was changed.",
+    "description": "PeerTube sign-in: hint under the server address field"
   },
   "jellyfin.login.recent": {
     "value": "Recent",
-    "description": "Stash sign-in: small heading over the server this TV was last signed in to"
+    "description": "PeerTube sign-in: small heading over the server this TV was last signed in to"
   },
   "jellyfin.login.or": {
     "value": "or",
-    "description": "Stash sign-in: the word on the divider between signing in with a password and signing in with Quick Connect"
+    "description": "PeerTube sign-in: the word on the divider between signing in with a password and signing in with Quick Connect"
   },
   "jellyfin.login.qc_step_open": {
-    "value": "Open Stash on a phone or computer that is already signed in.",
-    "description": "Stash sign-in: Quick Connect instruction 1 of 3"
+    "value": "Open PeerTube on a phone or computer that is already signed in.",
+    "description": "PeerTube sign-in: Quick Connect instruction 1 of 3"
   },
   "jellyfin.login.qc_step_profile": {
     "value": "Go to your profile and choose Quick Connect.",
-    "description": "Stash sign-in: Quick Connect instruction 2 of 3 (Quick Connect is Stash's feature name)"
+    "description": "PeerTube sign-in: Quick Connect instruction 2 of 3 (Quick Connect is PeerTube's feature name)"
   },
   "jellyfin.login.qc_step_code": {
     "value": "Enter the code shown here. This TV signs in on its own.",
-    "description": "Stash sign-in: Quick Connect instruction 3 of 3"
+    "description": "PeerTube sign-in: Quick Connect instruction 3 of 3"
   },
   "jellyfin.login.step_add_user": {
     "value": "Add a user",
-    "description": "Stash sign-in: small heading above the title while another person is being added to this TV"
+    "description": "PeerTube sign-in: small heading above the title while another person is being added to this TV"
   },
   "jellyfin.login.title_pick_user": {
     "value": "Who's signing in?",
-    "description": "Stash sign-in: title over the list of people on the server, while adding a user"
+    "description": "PeerTube sign-in: title over the list of people on the server, while adding a user"
   },
   "jellyfin.login.pick_user_intro": {
     "value": "Choose yourself from the people on {server}. Not listed? Choose Other user and type your username.",
-    "description": "Stash sign-in: text under 'Who's signing in?'; {server} is the server's own name, such as Living Room",
+    "description": "PeerTube sign-in: text under 'Who's signing in?'; {server} is the server's own name, such as Living Room",
     "args": {
       "server": "str"
     }
   },
   "jellyfin.login.other_user": {
     "value": "Other user",
-    "description": "Stash sign-in: tile for a person not shown in the server's list; leads to typing a username"
+    "description": "PeerTube sign-in: tile for a person not shown in the server's list; leads to typing a username"
   },
   "jellyfin.login.on_this_tv": {
     "value": "On this TV",
-    "description": "Stash sign-in: caption under a person who is already signed in on this TV"
+    "description": "PeerTube sign-in: caption under a person who is already signed in on this TV"
   },
   "jellyfin.login.title_sign_in_as": {
     "value": "Sign in as {name}",
-    "description": "Stash sign-in: title while a chosen person's password is asked for; {name} is their own name",
+    "description": "PeerTube sign-in: title while a chosen person's password is asked for; {name} is their own name",
     "args": {
       "name": "str"
     }
   },
   "jellyfin.login.sign_in_as_intro": {
-    "value": "Enter {name}'s Stash password once. After that, {name} is one press away on the Who's watching screen.",
-    "description": "Stash sign-in: text under 'Sign in as {name}'",
+    "value": "Enter {name}'s PeerTube password once. After that, {name} is one press away on the Who's watching screen.",
+    "description": "PeerTube sign-in: text under 'Sign in as {name}'",
     "args": {
       "name": "str"
     }
   },
   "jellyfin.login.not_user": {
     "value": "Not {name}?",
-    "description": "Stash sign-in: button beside the chosen person; goes back to the list of people. {name} is their own name",
+    "description": "PeerTube sign-in: button beside the chosen person; goes back to the list of people. {name} is their own name",
     "args": {
       "name": "str"
     }
   },
   "jellyfin.login.error_expired": {
     "value": "This sign-in has expired. Enter the password again.",
-    "description": "Stash sign-in: shown when a person kept on this TV picks themselves but the server no longer accepts their sign-in (revoked or expired); their password is asked for again"
+    "description": "PeerTube sign-in: shown when a person kept on this TV picks themselves but the server no longer accepts their sign-in (revoked or expired); their password is asked for again"
   },
   "jellyfin.login.consent_home": {
     "value": "{server} answered over plain http, which is normal for a server at home. Without encryption, anyone else on this network could see your password and what you watch.",
-    "description": "Stash sign-in: why connecting needs consent, for a server on the home network; {server} is the server's own name",
+    "description": "PeerTube sign-in: why connecting needs consent, for a server on the home network; {server} is the server's own name",
     "args": {
       "server": "str"
     }
   },
   "jellyfin.login.consent_internet": {
     "value": "{server} is on the internet and answered over plain http. Without encryption, your password and what you watch cross the internet where others along the way could see them. Use its https:// address if it has one.",
-    "description": "Stash sign-in: why connecting needs consent, for a server reached over the internet; {server} is the server's own name",
+    "description": "PeerTube sign-in: why connecting needs consent, for a server reached over the internet; {server} is the server's own name",
     "args": {
       "server": "str"
     }
   },
   "jellyfin.login.consent_only_server": {
     "value": "Only for this server, at this address.",
-    "description": "Stash sign-in consent: what the permission covers"
+    "description": "PeerTube sign-in consent: what the permission covers"
   },
   "jellyfin.login.consent_checks": {
-    "value": "Native Stash checks it's the same server every time before sending anything.",
-    "description": "Stash sign-in consent: how the server is checked"
+    "value": "Native PeerTube checks it's the same server every time before sending anything.",
+    "description": "PeerTube sign-in consent: how the server is checked"
   },
   "jellyfin.login.consent_settings": {
     "value": "Turn it off any time in Settings › Unencrypted connections.",
-    "description": "Stash sign-in consent: where to change the answer later; must name the Settings section exactly as it is shown"
+    "description": "PeerTube sign-in consent: where to change the answer later; must name the Settings section exactly as it is shown"
   },
   "jellyfin.login.consent_allow": {
     "value": "Connect without encryption",
-    "description": "Stash sign-in consent: button that allows sending the sign-in without encryption to this server"
+    "description": "PeerTube sign-in consent: button that allows sending the sign-in without encryption to this server"
   },
   "jellyfin.login.not_encrypted": {
     "value": "Not encrypted",
-    "description": "Stash sign-in: short mark beside a server reached over plain http"
+    "description": "PeerTube sign-in: short mark beside a server reached over plain http"
   },
   "jellyfin.login.error_needs_consent": {
     "value": "This server isn't using a secure connection. Connect to it again to allow that.",
-    "description": "Stash sign-in error: the server speaks only plain http and connecting without encryption has not been allowed"
+    "description": "PeerTube sign-in error: the server speaks only plain http and connecting without encryption has not been allowed"
   },
   "jellyfin.playlist.edit": {
     "value": "Edit playlist",
@@ -392,12 +392,12 @@
     "description": "Playlist manager: Video added to playlist."
   },
   "jellyfin.playlist.denied": {
-    "value": "Your Stash account does not have permission to do this.",
-    "description": "Playlist manager: Your Stash account does not have permission to do this."
+    "value": "Your PeerTube account does not have permission to do this.",
+    "description": "Playlist manager: Your PeerTube account does not have permission to do this."
   },
   "jellyfin.playlist.failed": {
-    "value": "Stash could not complete this request.",
-    "description": "Playlist manager: Stash could not complete this request."
+    "value": "PeerTube could not complete this request.",
+    "description": "Playlist manager: PeerTube could not complete this request."
   },
   "jellyfin.playlist.already_present": {
     "value": "This title is already in this playlist.",
@@ -412,7 +412,7 @@
     "description": "Live TV tab: the server answered with no channels"
   },
   "jellyfin.livetv.failed": {
-    "value": "Stash could not load the channel guide.",
+    "value": "PeerTube could not load the channel guide.",
     "description": "Live TV tab: the channel guide request failed"
   },
   "jellyfin.livetv.nothing_on": {
@@ -463,14 +463,14 @@
   },
   "jellyfin.favourites.title": {
     "value": "Favourites",
-    "description": "Top tab strip: the pill for the Stash user's favourite movies, shows, episodes and people (the server's own favourites, shared with every Stash app)"
+    "description": "Top tab strip: the pill for the PeerTube user's favourite movies, shows, episodes and people (the server's own favourites, shared with every PeerTube app)"
   },
   "jellyfin.favourites.loading": {
     "value": "Loading favourites…",
     "description": "Favourites tab: shown while the favourites are first read from the server"
   },
   "jellyfin.favourites.failed": {
-    "value": "Stash could not load your favourites.",
+    "value": "PeerTube could not load your favourites.",
     "description": "Favourites tab: the server did not answer and nothing has been shown yet"
   },
   "jellyfin.favourites.empty": {
@@ -483,10 +483,10 @@
   },
   "jellyfin.favourites.add": {
     "value": "Add to Favourites",
-    "description": "Person page: the action that marks the person a Stash favourite"
+    "description": "Person page: the action that marks the person a PeerTube favourite"
   },
   "jellyfin.favourites.remove": {
     "value": "Remove from Favourites",
-    "description": "Person page: the action that unmarks a person who is a Stash favourite"
+    "description": "Person page: the action that unmarks a person who is a PeerTube favourite"
   }
 }

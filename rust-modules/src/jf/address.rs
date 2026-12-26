@@ -51,10 +51,17 @@ pub fn candidates(input: &str) -> Vec<Origin> {
         .collect()
 }
 
-/// The server's own ports when the address names none: `(plaintext, TLS)`. Stash listens on 9999
-/// for both (it serves TLS on the same port once given a certificate); Jellyfin on 8096 and 8920.
+/// The server's own ports when the address names none: `(plaintext, TLS)`. A PeerTube instance is
+/// a web server (80 and 443); Stash listens on 9999 for both (it serves TLS on the same port once
+/// given a certificate); Jellyfin on 8096 and 8920.
 fn server_ports() -> (i32, i32) {
-    if crate::stash::active() { (9999, 9999) } else { (8096, 8920) }
+    if crate::peertube::active() {
+        crate::peertube::PORTS
+    } else if crate::stash::active() {
+        (9999, 9999)
+    } else {
+        (8096, 8920)
+    }
 }
 
 /// `host[:port]`, a v6 literal bracketed. `None` for a written port that is not dialable.

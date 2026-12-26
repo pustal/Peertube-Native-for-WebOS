@@ -184,14 +184,14 @@ mod tests {
         let called = std::cell::Cell::new(false);
         for (path, id) in [
             (dir("com.evil"), "com.evil"),
-            (dir("io.github.pustal.nativestash.bad;id"), "io.github.pustal.nativestash.bad;id"),
+            (dir("io.github.pustal.nativepeertube.bad;id"), "io.github.pustal.nativepeertube.bad;id"),
             (
-                PathBuf::from("/tmp/io.github.pustal.nativestash"),
+                PathBuf::from("/tmp/io.github.pustal.nativepeertube"),
                 nj_base::paths::STABLE_APP_ID,
             ),
             (
                 PathBuf::from(
-                    "/media/developer/apps/usr/palm/applications/io.github.pustal.nativestash.debug",
+                    "/media/developer/apps/usr/palm/applications/io.github.pustal.nativepeertube.debug",
                 ),
                 nj_base::paths::STABLE_APP_ID,
             ),
@@ -214,11 +214,11 @@ mod tests {
 
     #[test]
     fn command_is_fixed_and_contains_the_only_validated_install_arguments() {
-        let id = "io.github.pustal.nativestash.debug-1";
+        let id = "io.github.pustal.nativepeertube.debug-1";
         let c = command(&dir(id), id).unwrap();
-        assert!(c.contains("/usr/bin/jailer -t native -p '/media/developer/apps/usr/palm/applications/io.github.pustal.nativestash.debug-1' -i 'io.github.pustal.nativestash.debug-1' /bin/true"));
+        assert!(c.contains("/usr/bin/jailer -t native -p '/media/developer/apps/usr/palm/applications/io.github.pustal.nativepeertube.debug-1' -i 'io.github.pustal.nativepeertube.debug-1' /bin/true"));
         assert!(c.contains("id -u"));
         assert!(c.contains("[ ! -c /dev/rtkmem ]"));
-        assert!(c.contains("/var/palm/jail/io.github.pustal.nativestash.debug-1/dev/rtkmem"));
+        assert!(c.contains("/var/palm/jail/io.github.pustal.nativepeertube.debug-1/dev/rtkmem"));
     }
 }

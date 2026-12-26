@@ -1,17 +1,17 @@
-# Native Stash licensing
+# Native PeerTube licensing
 
 Copyright (c) 2026 pustal.
 Based on Native Jelly, copyright (c) 2026 sostk.
 Native Jelly is based on PlxNative, copyright (c) 2026 Gleb Linnik and contributors.
 
-Native Stash's own code, including the code it takes from Native Jelly and PlxNative, is licensed
+Native PeerTube's own code, including the code it takes from Native Jelly and PlxNative, is licensed
 under the GNU General Public License, version 3 or (at your option) any later version:
 **GPL-3.0-or-later**. The complete licence is in `LICENSE`.
 There is no warranty, to the extent permitted by applicable law.
 
 You may use, modify and redistribute this software, including selling copies, under those terms.
 Third-party components retain their own licences and copyrights; see `THIRD-PARTY-NOTICES.md`
-and `licenses/`. Vendored headers are not Native Stash, Native Jelly or PlxNative code. Earlier MIT
+and `licenses/`. Vendored headers are not Native PeerTube, Native Jelly or PlxNative code. Earlier MIT
 permissions remain available for the versions and contributions originally offered under them;
 their original grant is preserved in `licenses/PlxNative-historical-MIT.txt`. The GPL election
 does not revoke old grants. Trademark guidance is separate in `TRADEMARKS.md` and does not narrow

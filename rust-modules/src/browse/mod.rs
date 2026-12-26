@@ -105,7 +105,7 @@ pub(crate) enum SourceState {
 
 /// One SOURCE the table is addressed by — a server this account has been granted. Comes from the
 /// [server registry](crate::catalog::server_ids), which is the granted roster: a server is registered
-/// only once plex.tv (or the `nativestash-servers` dev trigger) handed us a token for it.
+/// only once plex.tv (or the `nativepeertube-servers` dev trigger) handed us a token for it.
 #[derive(Clone)]
 pub(crate) struct BrowseSource {
     /// The registry slot every fetch for this source's sections is issued through.
@@ -3783,9 +3783,9 @@ mod localized_type_tests {
     fn library_type_titles_translate_without_changing_the_pms_query_type() {
         use nj_platform::i18n::{LocaleContext, Preference};
         for (preference, expected) in [
-            (Preference::En, ["Scenes", "Collections", "Collections", "Parts", "Scenes", "Collections"]),
-            (Preference::Es, ["Escenas", "Colecciones", "Colecciones", "Partes", "Escenas", "Colecciones"]),
-            (Preference::Be, ["Сцэны", "Калекцыі", "Калекцыі", "Часткі", "Сцэны", "Калекцыі"]),
+            (Preference::En, ["Videos", "Channels", "Channels", "Parts", "Videos", "Channels"]),
+            (Preference::Es, ["Vídeos", "Canales", "Canales", "Partes", "Vídeos", "Canales"]),
+            (Preference::Be, ["Відэа", "Каналы", "Каналы", "Часткі", "Відэа", "Каналы"]),
         ] {
             let locale = LocaleContext::resolve(preference, None, None, None, None);
             let rows = LibraryType::offered(SecKind::Movie).iter().map(|&t| (t, SecKind::Movie))

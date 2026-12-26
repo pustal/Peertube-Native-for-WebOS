@@ -121,7 +121,7 @@ before `SDL_Init` (§5).
 | `301` | `wcode` | `page_dir`, Library route only | CH▼ pages down (evdev 403 `KEY_CHANNELDOWN`) |
 | `8` | `sym` | `screens::search::SearchScreen::step`, while editing | backspace |
 | `156 \| 1<<30` | `sym` | `screens::search::SearchScreen::step`, while editing | the panel's **Clear all**. **Not producible from the evdev table** — it reaches us through the fork's own text/IME path, which is why it is measured but has no evdev provenance. |
-| `48..=57` | `sym` | `screens::pin_pad` (Native Stash's PIN lock), `sym` only | type that digit into the PIN; the keypad also takes a keyboard's keypad digits in the simulator. |
+| `48..=57` | `sym` | `screens::pin_pad` (Native PeerTube's PIN lock), `sym` only | type that digit into the PIN; the keypad also takes a keyboard's keypad digits in the simulator. |
 | `48..=57` | `sym` | `screens::profiles`, PIN keypad | type that digit into the PIN. `screens::profiles::digit_of` also reads the range out of `wcode`, where it is **not** a digit — §9. |
 | `48..=57` | `sym` | `appkit::channel_entry`, on the Live TV tab and over a playing Live TV channel | type a channel number: the tab selects the channel, the player tunes it; `0` typed first over the player tunes the previous channel when no number begins with 0. `sym` only, never `wcode`. |
 
@@ -371,7 +371,7 @@ launcher choose *Exit the app* or *Open another app* instead, and a refused laun
 Home. The remote's own EXIT key still terminates (checklist #38), and a script that wants the app closed uses
 SAM's `closeByAppId` exactly as
 `make kill`, `tests/run.py` and `tools/tv-session.sh` already do — which is why the
-`/tmp/nativestash-noexitconfirm` bypass went away with the "Exit PlxNative?" alert rather than being
+`/tmp/nativepeertube-noexitconfirm` bypass went away with the "Exit PlxNative?" alert rather than being
 kept: it existed only to let a caller quit by pressing BACK, and a default BACK is no longer a
 quit.
 
@@ -398,7 +398,7 @@ reproduce rather than a rule to obey by quitting.
   predicts — 486-489 sit in a block with 480/481 (evdev 293/294) and 482 (BACK, evdev 303), not
   with each other by colour.
 
-  **Native Stash binds them in the player only** (`ui::consts::colour_of`,
+  **Native PeerTube binds them in the player only** (`ui::consts::colour_of`,
   `screens::player`'s input arm, `app::playback::colour_button`), with Stash for webOS's
   shortcuts: RED from the start, GREEN the previous item of the queue, YELLOW pause/resume, BLUE
   the next item. Everywhere else they stay inert. `crate::lab` also binds ONE of them in a lab

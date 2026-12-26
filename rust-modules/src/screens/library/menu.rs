@@ -1228,7 +1228,7 @@ impl<H: LibraryLike> Screen<H> for LibraryMenu {
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         let measure = f.measure;
-        // The panel's own share, named for `/tmp/nativestash-cpuprof` beside the page's `lb.*`
+        // The panel's own share, named for `/tmp/nativepeertube-cpuprof` beside the page's `lb.*`
         // phases: the frosted ground plus its rows, so a slow frame while the Sort/Filter menu is
         // up can be read as the PANEL or as the host under it rather than as one `main.ui` total.
         let field = f.underlay;
@@ -1526,7 +1526,7 @@ mod tests {
             let draft = lay(type_draft((SecKind::Show, false), current));
             assert_eq!(draft.selected, selected as i32);
             assert_eq!(draft.sections[0].rows.iter().map(|row| row.label.as_str()).collect::<Vec<_>>(),
-                ["Collections", "Parts", "Scenes", "Collections"]);
+                ["Channels", "Parts", "Videos", "Channels"]);
             for (index, row) in draft.sections[0].rows.iter().enumerate() {
                 assert_eq!(row.checked, index == selected);
             }
@@ -1542,7 +1542,7 @@ mod tests {
             let draft = lay(type_draft((SecKind::Movie, false), current));
             assert_eq!(draft.selected, selected as i32);
             assert_eq!(draft.sections[0].rows.iter().map(|row| row.label.as_str()).collect::<Vec<_>>(),
-                ["Scenes", "Collections"]);
+                ["Videos", "Channels"]);
             assert!(matches!(draft.rows[selected].1, Action::Edit(QueryEdit::LibraryType(kind)) if kind == current));
         }
         // The same checked row names a different menu in the other kind of library.
@@ -1554,7 +1554,7 @@ mod tests {
     fn an_assorted_library_names_its_own_listing_all() {
         let draft = lay(type_draft((SecKind::Movie, true), LibraryType::Primary));
         assert_eq!(draft.sections[0].rows.iter().map(|row| row.label.as_str()).collect::<Vec<_>>(),
-            ["All", "Collections"]);
+            ["All", "Channels"]);
         assert_eq!(draft.selected, 0);
         assert_ne!(type_draft((SecKind::Movie, true), LibraryType::Primary).stamp,
             lay(type_draft((SecKind::Movie, false), LibraryType::Primary)).stamp);

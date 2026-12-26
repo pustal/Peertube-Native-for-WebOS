@@ -88,7 +88,7 @@
     "description": "Settings root, System section: the line under the Hold acceleration switch, explaining it"
   },
   "settings.about.title": {
-    "value": "About Native Stash",
+    "value": "About Native PeerTube",
     "description": "Settings, account, onboarding or privacy UI: settings.about.title"
   },
   "settings.about.section": {
@@ -237,7 +237,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.language.title"
   },
   "settings.language.detail": {
-    "value": "Choose the language used by Native Stash.",
+    "value": "Choose the language Native PeerTube uses.",
     "description": "Settings, account, onboarding or privacy UI: settings.language.detail"
   },
   "settings.language.system": {
@@ -245,11 +245,11 @@
     "description": "Settings, account, onboarding or privacy UI: settings.language.system"
   },
   "settings.language.copy": {
-    "value": "Choose the app language for everyone on this television. Changes apply after restarting Native Stash.",
+    "value": "Choose the app language for everyone on this television. Changes apply after restarting Native PeerTube.",
     "description": "Settings, account, onboarding or privacy UI: settings.language.copy"
   },
   "settings.language.pending": {
-    "value": "Restart Native Stash to apply this change.",
+    "value": "Restart Native PeerTube to apply this change.",
     "description": "Settings, account, onboarding or privacy UI: settings.language.pending"
   },
   "settings.language.save_failed": {
@@ -281,11 +281,11 @@
     "description": "Settings, account, onboarding or privacy UI: settings.consent.product.title"
   },
   "settings.consent.crash.body": {
-    "value": "If Native Stash crashes, or signing in fails, it can send technical details that help find and fix the problem. Reports may include the signal, code addresses, thread information and device compatibility details, or which sign-in step failed and how the connection answered, plus a random crash report identifier, created when you turn this on and deleted when you turn it off or delete all local data, so that repeated crashes under one crash report identifier are counted once rather than once each. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or the product analytics identifier.",
+    "value": "If Native PeerTube crashes, or signing in fails, it can send technical details that help find and fix the problem. Reports may include the signal, code addresses, thread information and device compatibility details, or which sign-in step failed and how the connection answered, plus a random crash report identifier, created when you turn this on and deleted when you turn it off or delete all local data, so that repeated crashes under one crash report identifier are counted once rather than once each. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or the product analytics identifier.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.crash.body"
   },
   "settings.consent.product.body": {
-    "value": "Native Stash can share which screens and features are used and broad sign-in and playback outcomes. Reports carry a random Analytics ID, created when you turn this on and deleted when you turn it off or delete all local data, and can include the app version, webOS version, television model and SoC, and whether a selected server is local, remote or relayed. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or exact viewing history.",
+    "value": "Native PeerTube can share which screens and features are used and broad sign-in and playback outcomes. Reports carry a random Analytics ID, created when you turn this on and deleted when you turn it off or delete all local data, and can include the app version, webOS version, television model and SoC, and whether a selected server is local, remote or relayed. They never include titles, account names, searches, server names or addresses, tokens, subtitle text, or exact viewing history.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.product.body"
   },
   "settings.consent.crash.row": {
@@ -333,11 +333,11 @@
     "description": "Settings, account, onboarding or privacy UI: settings.consent.delete"
   },
   "settings.consent.delete_scope": {
-    "value": "This signs out and removes Native Stash data stored on this television. It does not delete data already sent to your Stash server, Sentry or PostHog.",
+    "value": "This signs out and removes Native PeerTube data stored on this television. It does not delete data already sent to your PeerTube server, Sentry or PostHog.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.delete_scope"
   },
   "settings.consent.settings_copy": {
-    "value": "Control optional reporting, review exactly what may be shared, and manage data stored by Native Stash on this television.",
+    "value": "Control optional reporting, review exactly what may be shared, and manage data stored by Native PeerTube on this television.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.settings_copy"
   },
   "settings.consent.reporting": {
@@ -361,7 +361,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_usage"
   },
   "settings.consent.preview_policy": {
-    "value": "The complete Native Stash privacy policy for this build.",
+    "value": "The complete Native PeerTube privacy policy for this build.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_policy"
   },
   "settings.consent.preview_errors_id": {
@@ -373,7 +373,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.consent.preview_analytics_id"
   },
   "settings.consent.delete_detail": {
-    "value": "Sign out and remove Native Stash data from this TV.",
+    "value": "Sign out and remove Native PeerTube data from this TV.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.delete_detail"
   },
   "settings.consent.errors_subtitle": {
@@ -385,7 +385,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics_subtitle"
   },
   "settings.consent.policy_subtitle": {
-    "value": "How Native Stash handles local data, your Stash server and optional reporting.",
+    "value": "How Native PeerTube handles local data, your PeerTube server and optional reporting.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.policy_subtitle"
   },
   "settings.consent.crash_subtitle": {
@@ -433,7 +433,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.ffmpeg.title"
   },
   "settings.legal.source.title": {
-    "value": "Native Stash source code",
+    "value": "Native PeerTube source code",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.source.title"
   },
   "settings.legal.trademarks.title": {
@@ -445,7 +445,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.contact.title"
   },
   "settings.legal.privacy.subtitle": {
-    "value": "How Native Stash handles local data and optional reports.",
+    "value": "How Native PeerTube handles local data and optional reports.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.subtitle"
   },
   "settings.legal.opensource.subtitle": {
@@ -473,27 +473,27 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.section"
   },
   "settings.legal.copy": {
-    "value": "Read the notices that apply to this build, its open-source components and its relationship with Stash, Native Jelly, PlxNative and LG.",
+    "value": "Read the notices that apply to this build, its open-source components and its relationship with PeerTube, Native Jelly, PlxNative and LG.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.copy"
   },
   "settings.about.subtitle": {
-    "value": "A native Stash client built for LG webOS.",
+    "value": "A native PeerTube client built for LG webOS.",
     "description": "Settings, account, onboarding or privacy UI: settings.about.subtitle"
   },
   "settings.legal.privacy.responsible": {
-    "value": "RESPONSIBLE FOR NATIVE STASH DATA",
+    "value": "RESPONSIBLE FOR NATIVE PEERTUBE DATA",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.responsible"
   },
   "settings.legal.privacy.responsible_body": {
-    "value": "pustal, who makes Native Stash, is responsible only for the data Native Stash stores on this television. Native Stash has no account or online service of its own.",
+    "value": "pustal, who makes Native PeerTube, is responsible only for the data Native PeerTube stores on this television. Native PeerTube has no account or online service of its own.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.responsible_body"
   },
   "settings.legal.privacy.servers": {
-    "value": "YOUR STASH SERVER",
+    "value": "YOUR PEERTUBE SERVER",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.servers"
   },
   "settings.legal.privacy.servers_body": {
-    "value": "Native Stash is an independent client for Stash. Apart from the optional reports described below, it has no account or online service of its own: signing in, browsing and playing media, watch progress and every other server feature go directly to the Stash server whose address you enter, and are handled by that server and whoever operates it. Native Stash’s developer does not receive any of it.",
+    "value": "Native PeerTube is an independent client for PeerTube. Apart from the optional reports described below, it has no account or online service of its own: browsing, searching and playing videos go directly to the PeerTube instance whose address you enter, and are handled by that instance and whoever operates it. A video federated from another instance is played from where its files are kept. Native PeerTube’s developer does not receive any of it.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.servers_body"
   },
   "settings.legal.privacy.local": {
@@ -501,7 +501,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.local"
   },
   "settings.legal.privacy.local_body": {
-    "value": "Native Stash stores the address, name, identifier and version of the Stash server you signed in to, and for each person signed in on this television (up to twelve, listed on the Who's watching? screen) their user name, user identifier and profile picture tag there, the access token that server issued to this television and the device identifier it was issued under. It never stores your password. It also keeps downloaded artwork (posters, backdrops, cast images and the profile pictures of the people signed in, cached as bounded files for reuse across restarts), each person's Home library choices and recent searches, kept apart from everyone else's, your playback quality, Direct Play and app language preferences, and local technical logs: a small rotating event log and a bounded storage status snapshot. It also stores your answers to the two optional-reporting questions, the random Crash report ID if you turned crash reports on, the random Analytics ID if you turned product analytics on, any report waiting to be sent, and a marker recording how much of the crash log has already been read. It keeps no bookmark of its own for where you stopped watching: playback position is held by your Stash server. Delete all local data in Settings signs out and removes Native Stash data from this television.",
+    "value": "Native PeerTube stores the address, name, identifier and version of the PeerTube server you signed in to, and for each person signed in on this television (up to twelve, listed on the Who's watching? screen) their user name, user identifier and profile picture tag there, the access token that server issued to this television and the device identifier it was issued under. It never stores your password. It also keeps downloaded artwork (posters, backdrops, cast images and the profile pictures of the people signed in, cached as bounded files for reuse across restarts), each person's Home library choices and recent searches, kept apart from everyone else's, your playback quality, Direct Play and app language preferences, and local technical logs: a small rotating event log and a bounded storage status snapshot. It also stores your answers to the two optional-reporting questions, the random Crash report ID if you turned crash reports on, the random Analytics ID if you turned product analytics on, any report waiting to be sent, and a marker recording how much of the crash log has already been read. Where you stopped watching a video is kept in memory only, until the app closes. Delete all local data in Settings signs out and removes Native PeerTube data from this television.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.local_body"
   },
   "settings.legal.privacy.crashes": {
@@ -509,7 +509,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.crashes"
   },
   "settings.legal.privacy.crashes_body": {
-    "value": "Native Stash's own releases have no crash-report service, so they send no crash reports and Settings does not offer them. A build made with a reporting service would send technical crash details to Sentry in Germany: the signal, code addresses, thread information and device compatibility details. Each report would carry a random Crash report ID created on this television when you turned crash reports on, not derived from your account, your television or anything about you, and never sent with product analytics. Settings shows it as your Crash report ID while crash reports are on.",
+    "value": "Native PeerTube's own releases have no crash-report service, so they send no crash reports and Settings does not offer them. A build made with a reporting service would send technical crash details to Sentry in Germany: the signal, code addresses, thread information and device compatibility details. Each report would carry a random Crash report ID created on this television when you turned crash reports on, not derived from your account, your television or anything about you, and never sent with product analytics. Settings shows it as your Crash report ID while crash reports are on.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.crashes_body"
   },
   "settings.legal.privacy.analytics": {
@@ -517,7 +517,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.analytics"
   },
   "settings.legal.privacy.analytics_body": {
-    "value": "Native Stash's own releases have no analytics service either, so they send no usage data and Settings does not offer it. A build made with one would send screen and feature events and broad sign-in and playback outcomes to PostHog in Germany, with a random Analytics ID created when you turned product analytics on. Settings shows that identifier as your Analytics ID while product analytics is on.",
+    "value": "Native PeerTube's own releases have no analytics service either, so they send no usage data and Settings does not offer it. A build made with one would send screen and feature events and broad sign-in and playback outcomes to PostHog in Germany, with a random Analytics ID created when you turned product analytics on. Settings shows that identifier as your Analytics ID while product analytics is on.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.analytics_body"
   },
   "settings.legal.privacy.excluded": {
@@ -533,7 +533,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.retention"
   },
   "settings.legal.privacy.retention_body": {
-    "value": "Different things here have different lifetimes, so this is stated for each. Signing out removes that one person's Stash sign-in from this television (their user name and identifier there, and the access token) and asks the server to revoke the token; everyone else signed in stays. When the last person signs out, the address, name and identifier of the server signed in to last are kept, with no user or token, so the sign-in screen can offer it under Recent; signing in to another server replaces it. Each person's library choices, searches and subtitle adjustments are kept apart from everyone else's. Signing out does not currently remove anything else Native Stash keeps, including that server, the signed-out person's library choices and searches, your answers to the two optional-reporting questions and the Crash report ID and Analytics ID if they exist: turn a category off, or use Delete all local data, to remove those. A report waiting to be sent is deleted once it is sent, and a queued report of a category you switch off is deleted at that moment; one report that the sender had already picked up at that moment may still be sent, and no further report is picked up after it. The event log rotates continuously and the storage snapshot is replaced when its bounded status changes. Delete all local data removes all of it. A report that has already been sent is held by the service that received it, under that service’s own retention schedule; ask through the contact below what those periods currently are. The app language preference belongs to this television and is kept when you sign out; Delete all local data resets it.",
+    "value": "Different things here have different lifetimes, so this is stated for each. Signing out removes that one person's PeerTube sign-in from this television (their user name and identifier there, and the access token) and asks the server to revoke the token; everyone else signed in stays. When the last person signs out, the address, name and identifier of the server signed in to last are kept, with no user or token, so the sign-in screen can offer it under Recent; signing in to another server replaces it. Each person's library choices, searches and subtitle adjustments are kept apart from everyone else's. Signing out does not currently remove anything else Native PeerTube keeps, including that server, the signed-out person's library choices and searches, your answers to the two optional-reporting questions and the Crash report ID and Analytics ID if they exist: turn a category off, or use Delete all local data, to remove those. A report waiting to be sent is deleted once it is sent, and a queued report of a category you switch off is deleted at that moment; one report that the sender had already picked up at that moment may still be sent, and no further report is picked up after it. The event log rotates continuously and the storage snapshot is replaced when its bounded status changes. Delete all local data removes all of it. A report that has already been sent is held by the service that received it, under that service’s own retention schedule; ask through the contact below what those periods currently are. The app language preference belongs to this television and is kept when you sign out; Delete all local data resets it.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.retention_body"
   },
   "settings.legal.privacy.choices": {
@@ -541,7 +541,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.choices"
   },
   "settings.legal.privacy.choices_body": {
-    "value": "Both optional reports are off until you turn them on, and either can be turned off again at any time in Settings. A one-off sign-in problem report is sent only when you press Send report. Delete all local data removes what Native Stash stored on this television; it does not reach anything already sent. To ask what crash reports or product analytics hold for your installation, or to have them deleted, ask through the contact below and quote your Crash report ID or Analytics ID from Settings, or the Report ID shown after a one-off report. Each identifier is the only handle its reports carry. Turning a category off deletes its identifier from this television, and so does Delete all local data; reports already sent keep the old one, so copy it down first if you intend to ask for their deletion.",
+    "value": "Both optional reports are off until you turn them on, and either can be turned off again at any time in Settings. A one-off sign-in problem report is sent only when you press Send report. Delete all local data removes what Native PeerTube stored on this television; it does not reach anything already sent. To ask what crash reports or product analytics hold for your installation, or to have them deleted, ask through the contact below and quote your Crash report ID or Analytics ID from Settings, or the Report ID shown after a one-off report. Each identifier is the only handle its reports carry. Turning a category off deletes its identifier from this television, and so does Delete all local data; reports already sent keep the old one, so copy it down first if you intend to ask for their deletion.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.choices_body"
   },
   "settings.legal.privacy.processing": {
@@ -549,7 +549,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.processing"
   },
   "settings.legal.privacy.processing_body": {
-    "value": "Optional crash reports are processed by Sentry in Germany and optional product analytics by PostHog in Germany. A Stash server you connect to may be located anywhere and is operated by whoever runs it, not by Native Stash’s developer.",
+    "value": "Optional crash reports are processed by Sentry in Germany and optional product analytics by PostHog in Germany. A PeerTube server you connect to may be located anywhere and is operated by whoever runs it, not by Native PeerTube’s developer.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.processing_body"
   },
   "settings.legal.privacy.uninstall": {
@@ -557,7 +557,7 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.uninstall"
   },
   "settings.legal.privacy.uninstall_body": {
-    "value": "Removing Native Stash removes the application, but webOS gives an application no way to run code as it is removed, so anything kept outside the application’s own directory can survive. Your sign-in is deliberately kept there so that reinstalling does not sign you out. Your optional-reporting answers and their Crash report ID and Analytics ID are kept with that sign-in, so that a decision you have already made is not put to you again after a reinstall. Your app language preference is also kept there. Use Delete all local data BEFORE uninstalling if you want nothing of Native Stash left on this television.",
+    "value": "Removing Native PeerTube removes the application, but webOS gives an application no way to run code as it is removed, so anything kept outside the application’s own directory can survive. Your sign-in is deliberately kept there so that reinstalling does not sign you out. Your optional-reporting answers and their Crash report ID and Analytics ID are kept with that sign-in, so that a decision you have already made is not put to you again after a reinstall. Your app language preference is also kept there. Use Delete all local data BEFORE uninstalling if you want nothing of Native PeerTube left on this television.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.uninstall_body"
   },
   "settings.legal.privacy.contact": {
@@ -565,34 +565,34 @@
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.contact"
   },
   "settings.legal.privacy.contact_body": {
-    "value": "Privacy questions: github.com/pustal/native-stash-webos/issues",
+    "value": "Privacy questions: github.com/pustal/Peertube-Native-for-WebOS/issues",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.privacy.contact_body"
   },
   "settings.legal.ffmpeg.body": {
-    "value": "This software uses libraries from the FFmpeg project under the LGPLv2.1. FFmpeg is copyright (c) the FFmpeg developers; Native Stash does not own FFmpeg.\n\nThe FFmpeg libraries are unmodified and loaded dynamically, and may be replaced with an interface-compatible build. The complete corresponding FFmpeg 9.0 source, exact configure line and build script are published with every Native Stash release.",
+    "value": "This software uses libraries from the FFmpeg project under the LGPLv2.1. FFmpeg is copyright (c) the FFmpeg developers; Native PeerTube does not own FFmpeg.\n\nThe FFmpeg libraries are unmodified and loaded dynamically, and may be replaced with an interface-compatible build. The complete corresponding FFmpeg 9.0 source, exact configure line and build script are published with every Native PeerTube release.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.ffmpeg.body"
   },
   "settings.legal.trademarks.body": {
-    "value": "Stash and the Stash logo belong to the Stash project. They are used here only to say which server software Native Stash works with.\n\nLG and webOS are trademarks of LG Electronics Inc.\n\nNative Stash is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. The Native Jelly and PlxNative names, logos and artwork are not used as Native Stash's identity.\n\nNative Stash is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with the Stash project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
+    "value": "PeerTube and the PeerTube logo are trademarks of Framasoft. They are used here only to say which server software Native PeerTube works with.\n\nLG and webOS are trademarks of LG Electronics Inc.\n\nNative PeerTube is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. The Native Jelly and PlxNative names, logos and artwork are not used as Native PeerTube's identity.\n\nNative PeerTube is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with Framasoft or the PeerTube project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.trademarks.body"
   },
   "settings.legal.contact.body": {
-    "value": "Privacy questions can be asked through github.com/pustal/native-stash-webos/issues. Issues there are public, so do not post anything you would not want others to read.\n\nSecurity vulnerabilities may be reported privately through GitHub Security Advisories for pustal/native-stash-webos. Please do not include access tokens, server addresses or personal media information in a report.",
+    "value": "Privacy questions can be asked through github.com/pustal/Peertube-Native-for-WebOS/issues. Issues there are public, so do not post anything you would not want others to read.\n\nSecurity vulnerabilities may be reported privately through GitHub Security Advisories for pustal/Peertube-Native-for-WebOS. Please do not include access tokens, server addresses or personal media information in a report.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.contact.body"
   },
   "settings.legal.opensource.body": {
-    "value": "Native Stash is open-source software licensed under GPL-3.0-or-later. Copyright (c) 2026 pustal. Based on Native Jelly, copyright (c) 2026 sostk, and on PlxNative, copyright (c) 2026 Gleb Linnik and contributors. You may modify and redistribute it under these terms. There is no warranty, to the extent permitted by law.\n\nThird-party components retain their own licences. The package includes THIRD-PARTY-NOTICES.md and licence texts for the Rust runtime and crates, FFmpeg, Sentry Native, libunwind, NanoSVG, fonts and icons. Platform libraries have separate terms.",
+    "value": "Native PeerTube is open-source software licensed under GPL-3.0-or-later. Copyright (c) 2026 pustal. Based on Native Jelly, copyright (c) 2026 sostk, and on PlxNative, copyright (c) 2026 Gleb Linnik and contributors. You may modify and redistribute it under these terms. There is no warranty, to the extent permitted by law.\n\nThird-party components retain their own licences. The package includes THIRD-PARTY-NOTICES.md and licence texts for the Rust runtime and crates, FFmpeg, Sentry Native, libunwind, NanoSVG, fonts and icons. Platform libraries have separate terms.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.opensource.body"
   },
   "settings.legal.source.body": {
-    "value": "Source for build {build}:\n\nhttps://github.com/pustal/native-stash-webos/tree/{build}\n\nNative Stash is based on Native Jelly, whose source is at https://github.com/sostk/native-jelly, and on PlxNative, whose source is at https://github.com/GLinnik21/plx-native.\n\nA published binary is accompanied by its version-specific complete source bundle and build instructions; a moving branch is not the corresponding-source record. See LICENSING.md in the package.",
+    "value": "Source for build {build}:\n\nhttps://github.com/pustal/Peertube-Native-for-WebOS/tree/{build}\n\nNative PeerTube is based on Native Jelly, whose source is at https://github.com/sostk/native-jelly, and on PlxNative, whose source is at https://github.com/GLinnik21/plx-native.\n\nA published binary is accompanied by its version-specific complete source bundle and build instructions; a moving branch is not the corresponding-source record. See LICENSING.md in the package.",
     "description": "Settings, account, onboarding or privacy UI: settings.legal.source.body",
     "args": {
       "build": "str"
     }
   },
   "settings.about.body": {
-    "value": "Version {version}\nBuild {build}\n\nDeveloped by pustal\n© 2026 pustal\n\nBased on Native Jelly by sostk\nNative Jelly © 2026 sostk\n\nBased on PlxNative by Gleb Linnik\nPlxNative © 2026 Gleb Linnik\n\nOpen source under GPL-3.0-or-later\ngithub.com/pustal/native-stash-webos\n\nNative Stash is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with the Stash project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
+    "value": "Version {version}\nBuild {build}\n\nDeveloped by pustal\n© 2026 pustal\n\nBased on Native Jelly by sostk\nNative Jelly © 2026 sostk\n\nBased on PlxNative by Gleb Linnik\nPlxNative © 2026 Gleb Linnik\n\nOpen source under GPL-3.0-or-later\ngithub.com/pustal/Peertube-Native-for-WebOS\n\nNative PeerTube is an independent, unofficial application. It is not produced by, endorsed by, or affiliated with Framasoft or the PeerTube project, the Native Jelly or PlxNative developers, or LG Electronics Inc.",
     "description": "Settings, account, onboarding or privacy UI: settings.about.body",
     "args": {
       "build": "str",
@@ -627,7 +627,7 @@
     }
   },
   "settings.consent.analytics.present": {
-    "value": "YOUR ANALYTICS ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned product analytics on. It is attached to analytics events so they can be counted as coming from one Analytics ID: one uninterrupted opt-in on one television. It is not derived from your account, your television or anything about you, and it is never sent with crash reports, which carry a separate Crash report ID of their own.\n\nHOW TO HAVE THESE EVENTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these events carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning product analytics off deletes this identifier, and turning analytics on again creates a different one. Delete all local data removes it as well. Signing out of Stash does not, so turn analytics off first if you want it gone when you sign out. Events already sent keep the old identifier, which is why it is worth copying down before you turn analytics off if you intend to ask for their deletion.",
+    "value": "YOUR ANALYTICS ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned product analytics on. It is attached to analytics events so they can be counted as coming from one Analytics ID: one uninterrupted opt-in on one television. It is not derived from your account, your television or anything about you, and it is never sent with crash reports, which carry a separate Crash report ID of their own.\n\nHOW TO HAVE THESE EVENTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these events carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning product analytics off deletes this identifier, and turning analytics on again creates a different one. Delete all local data removes it as well. Signing out of PeerTube does not, so turn analytics off first if you want it gone when you sign out. Events already sent keep the old identifier, which is why it is worth copying down before you turn analytics off if you intend to ask for their deletion.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.analytics.present",
     "args": {
       "contact": "str",
@@ -642,7 +642,7 @@
     }
   },
   "settings.consent.errors.present": {
-    "value": "YOUR CRASH REPORT ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned crash reports on. It is attached to every crash and error report so that repeated crashes under one Crash report ID are counted once, which is what tells a problem that hit many people apart from one television that hit it many times. It is not derived from your account, your television or anything about you, and it is never sent with product analytics, which has a separate Analytics ID of its own.\n\nHOW TO HAVE THESE REPORTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these reports carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning crash reports off deletes this identifier, and turning them on again creates a different one. Delete all local data removes it as well. Signing out of Stash does not, so turn crash reports off first if you want it gone when you sign out. Reports already sent keep the old identifier, which is why it is worth copying down before you turn crash reports off if you intend to ask for their deletion.",
+    "value": "YOUR CRASH REPORT ID\n\n{id}\n\nWHAT IT IS\n\nA random identifier created on this television when you turned crash reports on. It is attached to every crash and error report so that repeated crashes under one Crash report ID are counted once, which is what tells a problem that hit many people apart from one television that hit it many times. It is not derived from your account, your television or anything about you, and it is never sent with product analytics, which has a separate Analytics ID of its own.\n\nHOW TO HAVE THESE REPORTS DELETED\n\nAsk through {contact} and quote the identifier above. It is the only handle these reports carry, so a request without it cannot be matched to anything.\n\nHOW IT ENDS\n\nTurning crash reports off deletes this identifier, and turning them on again creates a different one. Delete all local data removes it as well. Signing out of PeerTube does not, so turn crash reports off first if you want it gone when you sign out. Reports already sent keep the old identifier, which is why it is worth copying down before you turn crash reports off if you intend to ask for their deletion.",
     "description": "Settings, account, onboarding or privacy UI: settings.consent.errors.present",
     "args": {
       "contact": "str",
@@ -731,7 +731,7 @@
   },
   "settings.playback.subtitle_font.copy": {
     "value": "The font for text subtitles, from your server's fallback fonts. Picture and styled subtitles keep their own.",
-    "description": "Explanation under the title of the Subtitle font picker. The fonts are files the server administrator offers as Stash fallback fonts; PGS/VobSub picture subtitles and ASS/SSA styled subtitles are not affected."
+    "description": "Explanation under the title of the Subtitle font picker. The fonts are files the server administrator offers as PeerTube fallback fonts; PGS/VobSub picture subtitles and ASS/SSA styled subtitles are not affected."
   },
   "settings.playback.subtitle_font.default": {
     "value": "Default (Inter)",
@@ -812,10 +812,10 @@
   },
   "settings.audio.default_track": {
     "value": "Default audio track",
-    "description": "Settings, Audio & subtitle languages: row title for Stash's PlayDefaultAudioTrack (play the track the file marks as default even when it is not in the preferred audio language)"
+    "description": "Settings, Audio & subtitle languages: row title for PeerTube's PlayDefaultAudioTrack (play the track the file marks as default even when it is not in the preferred audio language)"
   },
   "settings.playback.force_body": {
-    "value": "Bypasses playback compatibility checks and always uses original quality. Playback may have no sound, display incorrectly, freeze, or crash the app. Native Stash will not automatically switch to compatible playback and may not recover gracefully.\n\nEnable this only if you understand these risks and know how to restart the app and return Direct Play to Auto.",
+    "value": "Bypasses playback compatibility checks and always uses original quality. Playback may have no sound, display incorrectly, freeze, or crash the app. Native PeerTube will not automatically switch to compatible playback and may not recover gracefully.\n\nEnable this only if you understand these risks and know how to restart the app and return Direct Play to Auto.",
     "description": "Settings, consent or sign-in UI: settings.playback.force_body"
   },
   "settings.playback.force_note": {
@@ -823,7 +823,7 @@
     "description": "Settings, consent or sign-in UI: settings.playback.force_note"
   },
   "settings.audio.account_note": {
-    "value": "Saved to your Stash user on the server, so your other Stash apps use them too. Changes apply from the next playback.",
+    "value": "Saved to your PeerTube user on the server, so your other PeerTube apps use them too. Changes apply from the next playback.",
     "description": "Settings, consent or sign-in UI: settings.audio.account_note"
   },
   "settings.playback.copy": {
@@ -831,11 +831,11 @@
     "description": "Explanation under the title of the Video & playback page itself. Each picker opened from it has its own explanation (settings.playback.<field>.copy), so this one is about the page as a whole, not about any single setting."
   },
   "settings.playback.quality.copy": {
-    "value": "The highest quality a video plays at. Larger files are converted by your Stash server to fit. Also available in the player's More menu.",
+    "value": "The highest quality a video plays at. Larger files are converted by your PeerTube server to fit. Also available in the player's More menu.",
     "description": "Explanation under the title of the Default quality picker (Settings, Video & playback). Describes the ceiling and says the same control is in the player's More menu (the More menu drops its Quality section only under Forced Direct Play, where this text is replaced by the Force note)."
   },
   "settings.playback.direct_play.copy": {
-    "value": "Auto plays the original file when this television can; otherwise your Stash server converts it. Disabled always converts. Force skips every check: for troubleshooting only.",
+    "value": "Auto plays the original file when this television can; otherwise your PeerTube server converts it. Disabled always converts. Force skips every check: for troubleshooting only.",
     "description": "Explanation under the title of the Direct Play picker. Names its three modes in order: Auto, Disabled and Force (the picker's third option, 'Force Direct Play (advanced)'). While Force is on the Force note replaces it."
   },
   "settings.playback.subtitle_size.copy": {
@@ -896,7 +896,7 @@
   },
   "settings.audio.mode_default": {
     "value": "As the file marks them",
-    "description": "Subtitles picker option (Stash SubtitleMode Default): load subtitles the file flags as default or forced"
+    "description": "Subtitles picker option (PeerTube SubtitleMode Default): load subtitles the file flags as default or forced"
   },
   "settings.audio.mode_default.short": {
     "value": "As the file marks them",
@@ -1015,7 +1015,7 @@
     "description": "Title of the alert offered after a different app language was saved."
   },
   "settings.language.restart_body": {
-    "value": "The new language applies when Native Stash restarts.",
+    "value": "The new language applies when Native PeerTube restarts.",
     "description": "Body of that alert: the language changes only when the app starts again."
   },
   "settings.language.restart_now": {
@@ -1035,7 +1035,7 @@
   },
   "settings.legal.privacy.plaintext_body": {
     "description": "In-app privacy disclosure, aligned with PRIVACY.md.",
-    "value": "When you enter an address without http:// or https://, Native Stash tries plain http first for an address on your home network and https first for a domain name, and falls back to the other if the first does not answer. Over http, your password, access token and everything Native Stash exchanges with the server travel over the network without encryption. Enter the full https:// address for a server you reach over the internet. Native Stash sends nothing that signs you in over plain http until you allow it for that server. It asks once; the answer covers that server at that address only. Each time it connects, it first checks that the same server answers there. The answers are kept when you sign out; Settings › Unencrypted connections turns each one off, and Delete all local data removes them."
+    "value": "When you enter an address without http:// or https://, Native PeerTube tries plain http first for an address on your home network and https first for a domain name, and falls back to the other if the first does not answer. Over http, your password, access token and everything Native PeerTube exchanges with the server travel over the network without encryption. Enter the full https:// address for a server you reach over the internet. Native PeerTube sends nothing that signs you in over plain http until you allow it for that server. It asks once; the answer covers that server at that address only. Each time it connects, it first checks that the same server answers there. The answers are kept when you sign out; Settings › Unencrypted connections turns each one off, and Delete all local data removes them."
   },
   "settings.legal.privacy.signin_body": {
     "description": "In-app privacy disclosure, aligned with PRIVACY.md.",
@@ -1211,42 +1211,42 @@
   },
   "settings.account.switch_user": {
     "value": "Switch user",
-    "description": "Account menu row: show the screen of everyone signed in to Stash on this TV and switch to one of them"
+    "description": "Account menu row: show the screen of everyone signed in to PeerTube on this TV and switch to one of them"
   },
   "settings.account.add_user": {
     "value": "Add user",
-    "description": "Account menu row and Who's watching tile: sign another person in to the same Stash server"
+    "description": "Account menu row and Who's watching tile: sign another person in to the same PeerTube server"
   },
   "settings.account.loading": {
-    "value": "Your account is still loading. If this stays, restart Native Stash.",
+    "value": "Your account is still loading. If this stays, restart Native PeerTube.",
     "description": "Account menu note shown while the app's saved sign-in cannot be read yet (its storage service has not answered); Settings is still offered below it"
   },
   "settings.account.sign_out_of": {
     "value": "Sign out of {name}",
-    "description": "Account menu row: sign this one user out of Stash on this TV; others stay signed in. {name} is the user's own name",
+    "description": "Account menu row: sign this one user out of PeerTube on this TV; others stay signed in. {name} is the user's own name",
     "args": {
       "name": "str"
     }
   },
   "settings.stash.section": {
-    "value": "Stash server",
-    "description": "Settings root section heading for the Stash server's own tools"
+    "value": "PeerTube server",
+    "description": "Settings root section heading for the PeerTube server's own tools"
   },
   "settings.stash_tasks.title": {
     "value": "Library tasks",
-    "description": "Settings row and page title: run Stash library tasks"
+    "description": "Settings row and page title: run PeerTube library tasks"
   },
   "settings.stash_tasks.detail": {
     "value": "Scan, generate, auto tag, identify or clean the library.",
     "description": "Settings row detail for Library tasks"
   },
   "settings.stash_tasks.copy_idle": {
-    "value": "Tasks run on your Stash server, with the options saved in its Tasks page. Stash is idle.",
+    "value": "Tasks run on your PeerTube server, with the options saved in its Tasks page. PeerTube is idle.",
     "description": "Library tasks page text while no task runs"
   },
   "settings.stash_tasks.copy_running": {
     "value": "Running: {task}",
-    "description": "Library tasks page text: the running task, in Stash's own words",
+    "description": "Library tasks page text: the running task, in PeerTube's own words",
     "args": {
       "task": "str"
     }
@@ -1267,11 +1267,11 @@
     }
   },
   "settings.stash_tasks.copy_started": {
-    "value": "Stash has started the task.",
+    "value": "PeerTube has started the task.",
     "description": "Library tasks page text right after a task was started"
   },
   "settings.stash_tasks.copy_failed": {
-    "value": "That did not work. Check that Stash is running, then try again.",
+    "value": "That did not work. Check that PeerTube is running, then try again.",
     "description": "Library tasks page text when a task could not be started or the status read"
   },
   "settings.stash_tasks.copy_clean_confirm": {
@@ -1291,7 +1291,7 @@
     "description": "Library tasks row"
   },
   "settings.stash_tasks.generate_detail": {
-    "value": "Makes the covers and previews set in Stash's Tasks page.",
+    "value": "Makes the covers and previews set in PeerTube's Tasks page.",
     "description": "Library tasks row detail"
   },
   "settings.stash_tasks.auto_tag": {
@@ -1455,7 +1455,7 @@
   },
   "settings.stash_edit.o_count": {
     "value": "O-count",
-    "description": "Scene editor row: Stash's O-count"
+    "description": "Scene editor row: PeerTube's O-count"
   },
   "settings.stash_edit.o_count_detail": {
     "value": "OK adds one.",
@@ -1467,26 +1467,26 @@
   },
   "settings.stash_edit.organized": {
     "value": "Organized",
-    "description": "Scene editor row: Stash's Organized flag"
+    "description": "Scene editor row: PeerTube's Organized flag"
   },
   "settings.stash_edit.organized_detail": {
-    "value": "Marked as organized in Stash.",
+    "value": "Marked as organized in PeerTube.",
     "description": "Scene editor row detail for Organized"
   },
   "settings.stash_edit.copy": {
-    "value": "Changes are saved to Stash as soon as you make them.",
+    "value": "Changes are saved to PeerTube as soon as you make them.",
     "description": "Scene editor page text"
   },
   "settings.stash_edit.copy_loading": {
-    "value": "Reading from Stash…",
+    "value": "Reading from PeerTube…",
     "description": "Scene editor page text while the scene is read"
   },
   "settings.stash_edit.copy_read_failed": {
-    "value": "This could not be read. Check that Stash is running, then open the editor again.",
+    "value": "This could not be read. Check that PeerTube is running, then open the editor again.",
     "description": "Scene editor page text when the scene could not be read"
   },
   "settings.stash_edit.copy_save_failed": {
-    "value": "That change could not be saved. Check that Stash is running, then try again.",
+    "value": "That change could not be saved. Check that PeerTube is running, then try again.",
     "description": "Scene editor text when a change could not be saved"
   },
   "settings.stash_edit.text_hint": {
@@ -1558,7 +1558,7 @@
     "description": "Text editor line when searching"
   },
   "settings.stash_edit.pick_searching": {
-    "value": "Searching Stash…",
+    "value": "Searching PeerTube…",
     "description": "Results page text while searching"
   },
   "settings.stash_edit.pick_copy": {
@@ -1566,11 +1566,11 @@
     "description": "Results page text"
   },
   "settings.stash_edit.pick_nothing": {
-    "value": "Nothing in Stash has that name. You can create it.",
+    "value": "Nothing in PeerTube has that name. You can create it.",
     "description": "Results page text when nothing matched"
   },
   "settings.stash_edit.pick_failed": {
-    "value": "The search did not work. Check that Stash is running.",
+    "value": "The search did not work. Check that PeerTube is running.",
     "description": "Results page text when the search failed"
   },
   "settings.stash_edit.create": {
@@ -1589,7 +1589,7 @@
     "description": "Scene editor row"
   },
   "settings.stash_edit.delete_detail": {
-    "value": "Removes it from Stash. Its file stays.",
+    "value": "Removes it from PeerTube. Its file stays.",
     "description": "Scene editor row detail"
   },
   "settings.stash_edit.delete_files": {
@@ -1601,7 +1601,7 @@
     "description": "Scene editor row detail"
   },
   "settings.stash_edit.delete_confirm": {
-    "value": "Press OK again to delete the scene from Stash. This cannot be undone.",
+    "value": "Press OK again to delete the scene from PeerTube. This cannot be undone.",
     "description": "Scene editor text asking to confirm a delete"
   },
   "settings.stash_edit.delete_files_confirm": {
@@ -1609,7 +1609,7 @@
     "description": "Scene editor text asking to confirm deleting the file too"
   },
   "settings.stash_edit.delete_failed": {
-    "value": "The scene could not be deleted. Check that Stash is running, then try again.",
+    "value": "The scene could not be deleted. Check that PeerTube is running, then try again.",
     "description": "Scene editor text when the delete failed"
   },
   "settings.stash_edit.markers": {
@@ -1701,11 +1701,11 @@
     "description": "Group editor row"
   },
   "settings.stash_edit.delete_group_detail": {
-    "value": "Removes it from Stash. Its scenes stay.",
+    "value": "Removes it from PeerTube. Its scenes stay.",
     "description": "Group editor row detail"
   },
   "settings.stash_edit.delete_gallery_confirm": {
-    "value": "Press OK again to delete the gallery from Stash. This cannot be undone.",
+    "value": "Press OK again to delete the gallery from PeerTube. This cannot be undone.",
     "description": "Gallery editor text asking to confirm a delete"
   },
   "settings.stash_edit.delete_gallery_files_confirm": {
@@ -1713,7 +1713,7 @@
     "description": "Gallery editor text asking to confirm deleting the file too"
   },
   "settings.stash_edit.delete_group_confirm": {
-    "value": "Press OK again to delete the group from Stash. Its scenes stay. This cannot be undone.",
+    "value": "Press OK again to delete the group from PeerTube. Its scenes stay. This cannot be undone.",
     "description": "Group editor text asking to confirm a delete"
   },
   "settings.stash_edit.title_performer": {
@@ -1805,7 +1805,7 @@
     "description": "Tag editor row"
   },
   "settings.stash_edit.delete_item_confirm": {
-    "value": "Press OK again to delete it from Stash. Its scenes stay. This cannot be undone.",
+    "value": "Press OK again to delete it from PeerTube. Its scenes stay. This cannot be undone.",
     "description": "Performer/studio/tag editor text asking to confirm a delete"
   },
   "settings.stash_edit.scrape": {
@@ -1825,7 +1825,7 @@
     "description": "Scrape page row: scrape from a typed page address"
   },
   "settings.stash_edit.scrape_url_detail": {
-    "value": "A scraper that reads that site must be set up in Stash.",
+    "value": "A scraper that reads that site must be set up in PeerTube.",
     "description": "Scrape page row detail"
   },
   "settings.stash_edit.page_url": {
@@ -1845,12 +1845,12 @@
     "description": "Scrape page text when the scraper found nothing"
   },
   "settings.stash_edit.scrape_failed": {
-    "value": "The scrape did not work. Check that Stash is running and the scraper is set up.",
+    "value": "The scrape did not work. Check that PeerTube is running and the scraper is set up.",
     "description": "Scrape page text when the scrape failed"
   },
   "settings.stash_edit.no_scrapers": {
-    "value": "Stash has no scrapers for this. Add them in Stash's settings, or try a page URL.",
-    "description": "Scrape page text when Stash has no scrapers for this"
+    "value": "PeerTube has no scrapers for this. Add them in PeerTube's settings, or try a page URL.",
+    "description": "Scrape page text when PeerTube has no scrapers for this"
   },
   "settings.stash_edit.stash_box": {
     "value": "stash-box",
@@ -1889,44 +1889,44 @@
     "description": "Scrape review row: a performer to add"
   },
   "settings.stash_edit.will_create": {
-    "value": "New in Stash",
-    "description": "Scrape review row value: this will be created in Stash"
+    "value": "New in PeerTube",
+    "description": "Scrape review row value: this will be created in PeerTube"
   },
   "settings.stash_edit.scrape_url_failed": {
-    "value": "That page could not be scraped. Stash may have no scraper for that site.",
+    "value": "That page could not be scraped. PeerTube may have no scraper for that site.",
     "description": "Scrape page text when scraping a typed page URL failed"
   },
   "settings.stash_server.title": {
     "value": "Server settings",
-    "description": "Settings row and page title: the Stash server's own settings"
+    "description": "Settings row and page title: the PeerTube server's own settings"
   },
   "settings.stash_server.detail": {
-    "value": "Library folders and transcoding, saved in Stash.",
-    "description": "Settings row detail for Stash server"
+    "value": "Library folders and transcoding, saved in PeerTube.",
+    "description": "Settings row detail for PeerTube server"
   },
   "settings.stash_server.copy": {
-    "value": "These are your Stash server's own settings, shared with its web interface.",
-    "description": "Stash server page text"
+    "value": "These are your PeerTube server's own settings, shared with its web interface.",
+    "description": "PeerTube server page text"
   },
   "settings.stash_server.loading": {
     "value": "Reading…",
-    "description": "Stash server page text while reading"
+    "description": "PeerTube server page text while reading"
   },
   "settings.stash_server.read_failed": {
-    "value": "The settings could not be read. Check that Stash is running.",
-    "description": "Stash server page text when the settings could not be read"
+    "value": "The settings could not be read. Check that PeerTube is running.",
+    "description": "PeerTube server page text when the settings could not be read"
   },
   "settings.stash_server.save_failed": {
-    "value": "That was not saved. Check that Stash is running and try again.",
-    "description": "Stash server page text when a save failed"
+    "value": "That was not saved. Check that PeerTube is running and try again.",
+    "description": "PeerTube server page text when a save failed"
   },
   "settings.stash_server.folders": {
     "value": "Library folders",
-    "description": "Stash server section: library folders"
+    "description": "PeerTube server section: library folders"
   },
   "settings.stash_server.add_folder": {
     "value": "Add a folder",
-    "description": "Stash server row and page title: add a library folder"
+    "description": "PeerTube server row and page title: add a library folder"
   },
   "settings.stash_server.add_folder_detail": {
     "value": "Browse the server's folders.",
@@ -1946,11 +1946,11 @@
   },
   "settings.stash_server.transcoding": {
     "value": "Transcoding and tasks",
-    "description": "Stash server section: transcoding and tasks"
+    "description": "PeerTube server section: transcoding and tasks"
   },
   "settings.stash_server.max_transcode": {
     "value": "Largest generated transcode",
-    "description": "Stash server row: largest transcode Generate makes"
+    "description": "PeerTube server row: largest transcode Generate makes"
   },
   "settings.stash_server.max_transcode_detail": {
     "value": "Made by Generate.",
@@ -1958,7 +1958,7 @@
   },
   "settings.stash_server.max_streaming": {
     "value": "Largest live transcode",
-    "description": "Stash server row: largest live transcode"
+    "description": "PeerTube server row: largest live transcode"
   },
   "settings.stash_server.max_streaming_detail": {
     "value": "Made while a scene plays.",
@@ -1966,7 +1966,7 @@
   },
   "settings.stash_server.hardware": {
     "value": "Hardware acceleration",
-    "description": "Stash server row: hardware acceleration"
+    "description": "PeerTube server row: hardware acceleration"
   },
   "settings.stash_server.hardware_detail": {
     "value": "Lets ffmpeg use the server's video hardware.",
@@ -1974,10 +1974,10 @@
   },
   "settings.stash_server.parallel": {
     "value": "Parallel tasks",
-    "description": "Stash server row: parallel tasks"
+    "description": "PeerTube server row: parallel tasks"
   },
   "settings.stash_server.parallel_detail": {
-    "value": "How many tasks Stash runs at once.",
+    "value": "How many tasks PeerTube runs at once.",
     "description": "Row detail"
   },
   "settings.stash_server.original": {
@@ -1989,7 +1989,7 @@
     "description": "Parallel tasks: automatic"
   },
   "settings.stash_server.choice_copy": {
-    "value": "Saved in Stash as soon as you choose.",
+    "value": "Saved in PeerTube as soon as you choose.",
     "description": "Choice page text"
   },
   "settings.stash_server.scan_for": {
@@ -1997,7 +1997,7 @@
     "description": "Folder page section: what to scan the folder for"
   },
   "settings.stash_server.folder_copy": {
-    "value": "What Stash looks for in this folder when it scans.",
+    "value": "What PeerTube looks for in this folder when it scans.",
     "description": "Folder page text"
   },
   "settings.stash_server.remove_folder": {
@@ -2009,7 +2009,7 @@
     "description": "Row detail"
   },
   "settings.stash_server.confirm_remove": {
-    "value": "Press OK again to remove it. Run Clean afterwards to drop what Stash knew of its files.",
+    "value": "Press OK again to remove it. Run Clean afterwards to drop what PeerTube knew of its files.",
     "description": "Folder page text asking to confirm removal"
   },
   "settings.stash_server.add_this": {
@@ -2025,7 +2025,7 @@
     "description": "Browse page section: folders inside"
   },
   "settings.stash_server.browse_copy": {
-    "value": "Open a folder, then add it. Stash scans it for videos and images.",
+    "value": "Open a folder, then add it. PeerTube scans it for videos and images.",
     "description": "Browse page text"
   },
   "settings.stash_server.already": {
@@ -2038,7 +2038,7 @@
   },
   "settings.stash_plugins.title": {
     "value": "Plugins",
-    "description": "Settings row and page title: the Stash server's plugins"
+    "description": "Settings row and page title: the PeerTube server's plugins"
   },
   "settings.stash_plugins.detail": {
     "value": "Turn plugins on or off, change their settings, run their tasks.",
@@ -2049,7 +2049,7 @@
     "description": "Plugins page text"
   },
   "settings.stash_plugins.none": {
-    "value": "No plugins are installed in Stash. Add them in Stash's web interface, then reload.",
+    "value": "No plugins are installed in PeerTube. Add them in PeerTube's web interface, then reload.",
     "description": "Plugins page text when none are installed"
   },
   "settings.stash_plugins.installed": {
@@ -2099,7 +2099,7 @@
     }
   },
   "settings.stash_plugins.run_failed": {
-    "value": "The task did not start. Check that the plugin is on and Stash is running.",
+    "value": "The task did not start. Check that the plugin is on and PeerTube is running.",
     "description": "Plugin page text when a task did not start"
   },
   "settings.stash_plugins.not_a_number": {
@@ -2123,19 +2123,19 @@
     "description": "Plugins page row and page title: plugin packages"
   },
   "settings.stash_packages.plugins_detail": {
-    "value": "From Stash's plugin sources.",
+    "value": "From PeerTube's plugin sources.",
     "description": "Row detail"
   },
   "settings.stash_packages.copy": {
-    "value": "Stash downloads these from its package sources.",
+    "value": "PeerTube downloads these from its package sources.",
     "description": "Packages page text"
   },
   "settings.stash_packages.none": {
-    "value": "Nothing is installed, and Stash has no package sources.",
+    "value": "Nothing is installed, and PeerTube has no package sources.",
     "description": "Packages page text when nothing is installed and there are no sources"
   },
   "settings.stash_packages.working": {
-    "value": "Working… Stash is downloading and setting them up.",
+    "value": "Working… PeerTube is downloading and setting them up.",
     "description": "Packages page text while a job runs"
   },
   "settings.stash_packages.done": {
@@ -2143,7 +2143,7 @@
     "description": "Packages page text after a job finished"
   },
   "settings.stash_packages.failed": {
-    "value": "That did not work. Check that Stash can reach the internet.",
+    "value": "That did not work. Check that PeerTube can reach the internet.",
     "description": "Packages page text when a job failed"
   },
   "settings.stash_packages.installed": {
@@ -2163,7 +2163,7 @@
     "description": "Installed package row"
   },
   "settings.stash_packages.remove_detail": {
-    "value": "Removes it from Stash.",
+    "value": "Removes it from PeerTube.",
     "description": "Row detail"
   },
   "settings.stash_packages.confirm_remove": {
@@ -2171,7 +2171,7 @@
     "description": "Installed package text asking to confirm"
   },
   "settings.stash_packages.installed_copy": {
-    "value": "Installed in Stash.",
+    "value": "Installed in PeerTube.",
     "description": "Installed package page text"
   },
   "settings.stash_packages.is_installed": {
@@ -2191,7 +2191,7 @@
     "description": "Source page text when it offers nothing"
   },
   "settings.stash_packages.source_failed": {
-    "value": "The list could not be fetched. Check that Stash can reach the internet.",
+    "value": "The list could not be fetched. Check that PeerTube can reach the internet.",
     "description": "Source page text when the index could not be read"
   },
   "settings.stash_packages.update_to": {
@@ -2210,13 +2210,13 @@
   },
   "settings.stash_packages.failed_because": {
     "value": "That did not work: {reason}",
-    "description": "Packages page text when a job failed, with Stash's reason",
+    "description": "Packages page text when a job failed, with PeerTube's reason",
     "args": {
       "reason": "str"
     }
   },
   "settings.stash_boxes.title": {
-    "value": "Stash-box servers",
+    "value": "PeerTube-box servers",
     "description": "Settings row and page title"
   },
   "settings.stash_boxes.detail": {
@@ -2225,19 +2225,19 @@
   },
   "settings.stash_boxes.copy": {
     "value": "Scenes are matched against these when you scrape or identify them.",
-    "description": "Stash-box list page text"
+    "description": "PeerTube-box list page text"
   },
   "settings.stash_boxes.none": {
     "value": "No stash-box servers yet. StashDB is the one most people add.",
-    "description": "Stash-box list page text when there are none"
+    "description": "PeerTube-box list page text when there are none"
   },
   "settings.stash_boxes.servers": {
     "value": "Servers",
-    "description": "Stash-box list section"
+    "description": "PeerTube-box list section"
   },
   "settings.stash_boxes.add": {
     "value": "Add a stash-box server",
-    "description": "Stash-box list row and add page title"
+    "description": "PeerTube-box list row and add page title"
   },
   "settings.stash_boxes.add_detail": {
     "value": "You need its address and your API key.",
@@ -2245,15 +2245,15 @@
   },
   "settings.stash_boxes.remove": {
     "value": "Remove server",
-    "description": "Stash-box page row"
+    "description": "PeerTube-box page row"
   },
   "settings.stash_boxes.remove_detail": {
-    "value": "Stash stops matching scenes against it.",
+    "value": "PeerTube stops matching scenes against it.",
     "description": "Row detail"
   },
   "settings.stash_boxes.confirm_remove": {
     "value": "Press OK again to remove it.",
-    "description": "Stash-box page text asking to confirm"
+    "description": "PeerTube-box page text asking to confirm"
   },
   "settings.stash_boxes.name": {
     "value": "Name",
@@ -2315,7 +2315,7 @@
     "description": "Settings row and page title"
   },
   "settings.stash_security.detail": {
-    "value": "Stash's username, password and API key.",
+    "value": "PeerTube's username, password and API key.",
     "description": "Settings row detail"
   },
   "settings.stash_security.sign_in": {
@@ -2324,15 +2324,15 @@
   },
   "settings.stash_security.set": {
     "value": "Set a username and password",
-    "description": "Security row when Stash has no password"
+    "description": "Security row when PeerTube has no password"
   },
   "settings.stash_security.set_detail": {
-    "value": "Stash then asks for them; this TV signs in again by itself.",
+    "value": "PeerTube then asks for them; this TV signs in again by itself.",
     "description": "Row detail"
   },
   "settings.stash_security.change": {
     "value": "Change username and password",
-    "description": "Security row when Stash has a password"
+    "description": "Security row when PeerTube has a password"
   },
   "settings.stash_security.change_detail": {
     "value": "This TV signs in again by itself.",
@@ -2351,15 +2351,15 @@
     "description": "Security row"
   },
   "settings.stash_security.remove_detail": {
-    "value": "Anyone on your network can then open Stash.",
+    "value": "Anyone on your network can then open PeerTube.",
     "description": "Row detail"
   },
   "settings.stash_security.no_password": {
-    "value": "Stash has no password: anyone on your network can open it.",
-    "description": "Security page text when Stash has no password"
+    "value": "PeerTube has no password: anyone on your network can open it.",
+    "description": "Security page text when PeerTube has no password"
   },
   "settings.stash_security.confirm_remove": {
-    "value": "Press OK again to remove the password. Anyone on your network can then open Stash.",
+    "value": "Press OK again to remove the password. Anyone on your network can then open PeerTube.",
     "description": "Text asking to confirm removal"
   },
   "settings.stash_security.confirm_key": {
@@ -2391,7 +2391,7 @@
     "description": "Credentials button"
   },
   "settings.stash_security.save_detail": {
-    "value": "Stash asks for these from now on.",
+    "value": "PeerTube asks for these from now on.",
     "description": "Row detail"
   },
   "settings.stash_security.credentials_title": {
@@ -2407,12 +2407,12 @@
     "description": "Credentials text when passwords differ"
   },
   "settings.stash_security.signed_out": {
-    "value": "Saved in Stash, but this TV could not sign in with them. Sign in again from the sign-in screen.",
+    "value": "Saved in PeerTube, but this TV could not sign in with them. Sign in again from the sign-in screen.",
     "description": "Credentials text when saved but sign-in failed"
   },
   "settings.stash_security.has_password": {
-    "value": "Stash asks for a password (user “{name}”).",
-    "description": "Security page text when Stash has a password",
+    "value": "PeerTube asks for a password (user “{name}”).",
+    "description": "Security page text when PeerTube has a password",
     "args": {
       "name": "str"
     }
@@ -2438,7 +2438,7 @@
     "description": "Row detail"
   },
   "settings.stash_options.copy": {
-    "value": "Saved in Stash; its Tasks page uses them too.",
+    "value": "Saved in PeerTube; its Tasks page uses them too.",
     "description": "Task options page text"
   },
   "settings.stash_options.scan": {
@@ -2466,7 +2466,7 @@
     "description": "Row detail"
   },
   "settings.stash_options.switches_copy": {
-    "value": "Each switch is saved in Stash as you change it.",
+    "value": "Each switch is saved in PeerTube as you change it.",
     "description": "Switches page text"
   },
   "settings.stash_options.tried_in_order": {
@@ -2586,7 +2586,7 @@
     "description": "Row detail"
   },
   "settings.links.project_subtitle": {
-    "value": "Native Stash is free and open source.",
+    "value": "Native PeerTube is free and open source.",
     "description": "Page subtitle"
   },
   "settings.links.project_caption": {
@@ -2598,11 +2598,11 @@
     "description": "About row and page title: the developer's Ko-fi"
   },
   "settings.links.support_detail": {
-    "value": "If you enjoy Native Stash, buy pustal a coffee.",
+    "value": "If you enjoy Native PeerTube, buy pustal a coffee.",
     "description": "Row detail"
   },
   "settings.links.support_subtitle": {
-    "value": "Native Stash is free. Thank you for your support!",
+    "value": "Native PeerTube is free. Thank you for your support!",
     "description": "Page subtitle"
   },
   "settings.links.support_caption": {
@@ -2810,7 +2810,7 @@
     "description": "Server setting label (serverName)"
   },
   "settings.stash_more.f_enabled": {
-    "value": "Start with Stash",
+    "value": "Start with PeerTube",
     "description": "Server setting label (enabled)"
   },
   "settings.stash_more.f_port": {
@@ -2862,7 +2862,7 @@
     "description": "Settings row detail"
   },
   "settings.stash_more.copy": {
-    "value": "The rest of your Stash server's own settings.",
+    "value": "The rest of your PeerTube server's own settings.",
     "description": "More page text"
   },
   "settings.stash_more.paths": {
@@ -2870,11 +2870,11 @@
     "description": "Group"
   },
   "settings.stash_more.paths_detail": {
-    "value": "Where Stash keeps its files and programs.",
+    "value": "Where PeerTube keeps its files and programs.",
     "description": "Group detail"
   },
   "settings.stash_more.paths_copy": {
-    "value": "Stash uses changed paths after it restarts.",
+    "value": "PeerTube uses changed paths after it restarts.",
     "description": "Paths page text"
   },
   "settings.stash_more.files": {
@@ -2906,7 +2906,7 @@
     "description": "Group"
   },
   "settings.stash_more.logs_detail": {
-    "value": "How much Stash writes to its log, and where.",
+    "value": "How much PeerTube writes to its log, and where.",
     "description": "Group detail"
   },
   "settings.stash_more.session": {
@@ -2930,7 +2930,7 @@
     "description": "DLNA page row"
   },
   "settings.stash_more.dlna_now_detail": {
-    "value": "Until Stash restarts.",
+    "value": "Until PeerTube restarts.",
     "description": "Row detail"
   },
   "settings.stash_more.scraping": {
@@ -2942,11 +2942,11 @@
     "description": "Group detail"
   },
   "settings.stash_more.group_copy": {
-    "value": "Each change is saved in Stash at once.",
+    "value": "Each change is saved in PeerTube at once.",
     "description": "Group page text"
   },
   "settings.stash_more.web_only": {
-    "value": "Edit this one in Stash's web interface.",
+    "value": "Edit this one in PeerTube's web interface.",
     "description": "Row detail for a list that can't be typed here"
   },
   "settings.stash_more.log": {
@@ -3002,7 +3002,7 @@
     "description": "Row detail"
   },
   "settings.stash_more.confirm_optimise": {
-    "value": "Press OK again to optimise. Stash may be slow while it runs.",
+    "value": "Press OK again to optimise. PeerTube may be slow while it runs.",
     "description": "Database text asking to confirm"
   },
   "settings.stash_more.optimising": {
@@ -3010,11 +3010,11 @@
     "description": "Database text after optimising started"
   },
   "settings.stash_more.update": {
-    "value": "Check for a newer Stash",
+    "value": "Check for a newer PeerTube",
     "description": "More page row"
   },
   "settings.stash_more.update_detail": {
-    "value": "Stash asks GitHub for its latest release.",
+    "value": "PeerTube asks GitHub for its latest release.",
     "description": "Row detail"
   },
   "settings.stash_more.checking": {
@@ -3036,22 +3036,22 @@
     }
   },
   "settings.stash_more.newer": {
-    "value": "Stash {latest} is out; this server runs {running}.",
-    "description": "More page text when a newer Stash is out",
+    "value": "PeerTube {latest} is out; this server runs {running}.",
+    "description": "More page text when a newer PeerTube is out",
     "args": {
       "latest": "str",
       "running": "str"
     }
   },
   "settings.stash_more.current": {
-    "value": "This server runs the latest Stash ({running}).",
+    "value": "This server runs the latest PeerTube ({running}).",
     "description": "More page text when the server is up to date",
     "args": {
       "running": "str"
     }
   },
   "settings.stash_more.unknown": {
-    "value": "This server runs Stash {running}; it could not reach GitHub to compare.",
+    "value": "This server runs PeerTube {running}; it could not reach GitHub to compare.",
     "description": "More page text when the latest release can't be found",
     "args": {
       "running": "str"

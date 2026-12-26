@@ -1,0 +1,328 @@
+//! PeerTube objects → the Jellyfin-shaped JSON the rest of the app reads (`jf::models`).
+//!
+//! Every function takes an object exactly as the REST API returns it (a video from a list or from
+//! `/videos/{id}`, a channel…) and returns a value that deserializes into `BaseItemDto` (or the
+//! DTO named on the function). Absent fields stay absent rather than being sent empty: the models
+//! default every field, and an empty string where a date or a number belongs would be a wrong
+//! value, not a missing one.
+//!
+//! Converting a video or channel also records what its id alone cannot say (its pictures, its
+//! handle, its length) in [`super::cache`], for the media paths to read back.
+use super::cache::{self, ChannelInfo, VideoArt};
+use super::ids::{self, Kind};
+use super::sessions;
+use serde_json::{json, Map, Value};
+
+/// 100 ns ticks per second, Jellyfin's time unit.
+pub(crate) const TICKS_PER_SECOND: f64 = 10_000_000.0;
+
+/// Seconds → ticks.
+pub(crate) fn ticks(seconds: f64) -> i64 {
+    (seconds.max(0.0) * TICKS_PER_SECOND).round() as i64
+}
+
+/// Ticks → seconds.
+pub(crate) fn seconds(ticks: i64) -> f64 {
+    ticks.max(0) as f64 / TICKS_PER_SECOND
+}
+
+/// A string field of `v`, or `None` when absent, null or empty.
+pub(crate) fn text<'a>(v: &'a Value, field: &str) -> Option<&'a str> {
+    v.get(field).and_then(Value::as_str).filter(|s| !s.trim().is_empty())
+}
+
+/// A number field of `v` (accepted as a JSON number or a numeric string).
+pub(crate) fn number(v: &Value, field: &str) -> Option<f64> {
+    match v.get(field)? {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// An id field of `v` as an unsigned number (`id`, `channel.id`…).
+pub(crate) fn id_of(v: &Value) -> Option<u64> {
+    v.get("id")?.as_u64()
+}
+
+/// A short, stable image tag for a picture: changes when the picture's path does, so a new
+/// thumbnail is fetched again and an unchanged one comes from the TV's image cache.
+pub(crate) fn image_tag(path: &str) -> String {
+    format!("{:012x}", ids::server_number(path))
+}
+
+/// The item list `{Items, TotalRecordCount, StartIndex}` (`QueryResult`).
+pub(crate) fn query_result(items: Vec<Value>, total: i64, start: i64) -> Value {
+    json!({ "Items": items, "TotalRecordCount": total.max(0), "StartIndex": start.max(0) })
+}
+
+/// A PeerTube timestamp (`2025-03-14T10:00:00.000Z`) as a Jellyfin date, and its year.
+fn insert_date(obj: &mut Map<String, Value>, when: &str) {
+    obj.insert("PremiereDate".into(), json!(when));
+    if let Some(y) = when.get(..4).and_then(|y| y.parse::<i64>().ok()) {
+        obj.insert("ProductionYear".into(), json!(y));
+    }
+}
+
+/// The library views. *Recent*, *Trending* and *Local* are movie libraries (each video is a
+/// title); *Channels* is a series library, because each channel is a series of videos
+/// ([`super::channels`]).
+pub(crate) fn views(server_id: &str) -> Vec<Value> {
+    let view = |n: u64, name: &str, kind: &str| json!({
+        "Id": ids::guid(Kind::View, n), "Name": name, "ServerId": server_id,
+        "Type": "CollectionFolder", "CollectionType": kind, "IsFolder": true,
+    });
+    vec![
+        view(ids::RECENT_VIEW, "Recent", "movies"),
+        view(ids::TRENDING_VIEW, "Trending", "movies"),
+        view(ids::LOCAL_VIEW, "Local", "movies"),
+        view(ids::CHANNELS_VIEW, "Channels", "tvshows"),
+    ]
+}
+
+// ---- pictures -------------------------------------------------------------------------------
+
+/// The largest of an actor's images (`avatars`, `banners`), as its path on the instance that
+/// answered, else its absolute URL (`fileUrl`, recent versions). The path comes first: the
+/// instance serves (and caches) every federated picture itself, so artwork stays on the one server
+/// the app is talking to. Older instances had a single `avatar`.
+pub(crate) fn largest_image(v: &Value, list: &str, single: &str) -> Option<String> {
+    let best = v.get(list).and_then(Value::as_array).into_iter().flatten()
+        .max_by_key(|i| i.get("width").and_then(Value::as_u64).unwrap_or(0))
+        .or_else(|| v.get(single).filter(|i| i.is_object()))?;
+    text(best, "path").or_else(|| text(best, "fileUrl")).map(str::to_string)
+}
+
+/// Record what a channel's id cannot say: its handle and pictures.
+pub(crate) fn remember_channel(server: u64, c: &Value) -> Option<ChannelInfo> {
+    let id = id_of(c)?;
+    let name = text(c, "name")?;
+    let handle = match text(c, "host") {
+        Some(host) => format!("{name}@{host}"),
+        None => name.to_string(),
+    };
+    let info = ChannelInfo { handle, avatar: largest_image(c, "avatars", "avatar"), banner: largest_image(c, "banners", "banner") };
+    cache::put_channel(server, id, info.clone());
+    Some(info)
+}
+
+// ---- videos ---------------------------------------------------------------------------------
+
+/// A video's description: the full text from `/videos/{id}`, else the list's truncated one.
+fn description(v: &Value) -> Option<&str> {
+    text(v, "description").or_else(|| text(v, "truncatedDescription"))
+}
+
+/// The viewer's progress in a video (kept for this run, [`sessions::progress`]).
+pub(crate) fn user_data(server: u64, video: u64, duration: f64) -> Value {
+    let p = sessions::progress(server, video);
+    let mut data = json!({
+        "PlaybackPositionTicks": ticks(p.position),
+        "PlayCount": i64::from(p.played),
+        "Played": p.played,
+        "IsFavorite": false,
+    });
+    if duration > 0.0 && p.position > 0.0 {
+        data["PlayedPercentage"] = json!((p.position / duration * 100.0).clamp(0.0, 100.0));
+    }
+    data
+}
+
+/// A video as a `Movie` item, listed under library view `view`. `server` is the instance's
+/// [`ids::server_number`], `server_id` its item id.
+pub(crate) fn video(v: &Value, server: u64, server_id: &str, view: u64) -> Option<Value> {
+    let number = id_of(v)?;
+    let id = ids::guid(Kind::Video, number);
+    let name = text(v, "name")?.to_string();
+    let duration = number_of_seconds(v);
+    let art = VideoArt { thumbnail: text(v, "thumbnailPath").map(str::to_string), preview: text(v, "previewPath").map(str::to_string) };
+    cache::put_video_art(server, number, art.clone());
+    if duration > 0.0 {
+        cache::put_duration(server, number, duration);
+    }
+    let mut item = json!({
+        "Id": id,
+        "Name": name,
+        "SortName": name.to_lowercase(),
+        "ServerId": server_id,
+        "Type": "Movie",
+        "MediaType": "Video",
+        "IsFolder": false,
+        "ParentId": ids::guid(Kind::View, view),
+        // PeerTube's thumbnails are 16:9.
+        "PrimaryImageAspectRatio": 16.0 / 9.0,
+        "UserData": user_data(server, number, duration),
+    });
+    let obj = item.as_object_mut()?;
+    if let Some(thumb) = art.thumbnail.as_deref().or(art.preview.as_deref()) {
+        obj.insert("ImageTags".into(), json!({ "Primary": image_tag(thumb) }));
+    }
+    if let Some(preview) = art.preview.as_deref().or(art.thumbnail.as_deref()) {
+        obj.insert("BackdropImageTags".into(), json!([image_tag(preview)]));
+    }
+    if let Some(d) = description(v) {
+        obj.insert("Overview".into(), json!(d));
+    }
+    if let Some(when) = text(v, "originallyPublishedAt").or_else(|| text(v, "publishedAt")) {
+        insert_date(obj, when);
+    }
+    if let Some(when) = text(v, "publishedAt") {
+        obj.insert("DateCreated".into(), json!(when));
+    }
+    if duration > 0.0 {
+        obj.insert("RunTimeTicks".into(), json!(ticks(duration)));
+    }
+    // The instance's category is the app's genre (its filter menu); the video's own tags its tags.
+    let category: Vec<&str> = v.get("category").and_then(|c| text(c, "label")).filter(|_| v["category"]["id"].is_number()).into_iter().collect();
+    obj.insert("Genres".into(), json!(category));
+    let tags: Vec<&str> = v.get("tags").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    obj.insert("Tags".into(), json!(tags));
+    // The channel is shown where a studio would be, and opens the channel's page.
+    if let Some(channel) = v.get("channel").filter(|c| c.is_object()) {
+        remember_channel(server, channel);
+        if let (Some(cname), Some(cid)) = (text(channel, "displayName").or_else(|| text(channel, "name")), id_of(channel)) {
+            let studio = ids::series_guid(ids::Source::Channel(cid)).unwrap_or_else(|| ids::guid(Kind::Channel, cid));
+            obj.insert("Studios".into(), json!([{ "Name": cname, "Id": studio }]));
+        }
+    }
+    if let Some(source) = media_source(v, None) {
+        if let Some(h) = source["MediaStreams"][0]["Height"].as_i64() {
+            obj.insert("Height".into(), json!(h));
+            obj.insert("Width".into(), json!(h * 16 / 9));
+        }
+        obj.insert("MediaStreams".into(), source["MediaStreams"].clone());
+        obj.insert("MediaSources".into(), json!([source]));
+    }
+    Some(item)
+}
+
+/// A video's length in seconds (0 for a live stream, or when the answer does not say).
+pub(crate) fn number_of_seconds(v: &Value) -> f64 {
+    number(v, "duration").filter(|d| *d > 0.0).unwrap_or(0.0)
+}
+
+// ---- playable files -------------------------------------------------------------------------
+
+/// One progressive file of a video (a "web video"): what playing it needs to know.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WebFile {
+    /// The resolution's height (1080, 720…; 0 for an audio-only file with a still picture).
+    pub(crate) height: i64,
+    pub(crate) url: String,
+    pub(crate) size: i64,
+    pub(crate) fps: Option<f64>,
+}
+
+impl WebFile {
+    /// The container, from the file's extension: PeerTube writes MP4 (H.264 and AAC) unless the
+    /// instance keeps originals, which can be WebM.
+    pub(crate) fn container(&self) -> &'static str {
+        let path = self.url.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        if path.ends_with(".webm") {
+            "webm"
+        } else if path.ends_with(".mkv") {
+            "mkv"
+        } else if path.ends_with(".ogv") || path.ends_with(".ogg") {
+            "ogg"
+        } else {
+            "mp4"
+        }
+    }
+
+    /// The bitrate the file needs, in bits per second, from its size and the video's length.
+    pub(crate) fn bitrate(&self, duration: f64) -> Option<i64> {
+        (duration > 0.0 && self.size > 0).then(|| (self.size as f64 * 8.0 / duration) as i64)
+    }
+}
+
+/// A video's progressive files, the largest resolution first. Files that carry only audio or only
+/// video (a split HLS rendition listed among them by recent versions) cannot play alone and are
+/// left out. An HLS-only video has none: playing it is stage 3's work.
+pub(crate) fn web_files(v: &Value) -> Vec<WebFile> {
+    let mut files: Vec<WebFile> = v.get("files").and_then(Value::as_array).into_iter().flatten()
+        .filter(|f| f.get("hasVideo").and_then(Value::as_bool) != Some(false))
+        .filter(|f| f.get("hasAudio").and_then(Value::as_bool) != Some(false) || f["resolution"]["id"].as_i64() == Some(0))
+        .filter_map(|f| Some(WebFile {
+            height: f["resolution"]["id"].as_i64().unwrap_or(0),
+            url: text(f, "fileUrl")?.to_string(),
+            size: number(f, "size").unwrap_or(0.0) as i64,
+            fps: number(f, "fps").filter(|n| *n > 0.0),
+        }))
+        .collect();
+    files.sort_by(|a, b| b.height.cmp(&a.height));
+    files
+}
+
+/// The file to play under a bitrate ceiling: the largest that fits it, else the smallest there is.
+/// Without a ceiling, the largest.
+pub(crate) fn pick_file(files: &[WebFile], duration: f64, max_bitrate: Option<i64>) -> Option<&WebFile> {
+    let fits = |f: &&WebFile| match (max_bitrate, f.bitrate(duration)) {
+        (Some(max), Some(need)) => need <= max,
+        _ => true,
+    };
+    files.iter().find(fits).or_else(|| files.last())
+}
+
+/// The media source of a video: the file [`pick_file`] chooses under `max_bitrate`, as a file the
+/// TV plays itself. `None` when the video has no progressive file (HLS only, or a live stream).
+///
+/// PeerTube reports no codecs, so they follow from the container: PeerTube's own transcodes are
+/// H.264 and AAC in MP4; a WebM is VP9 (or VP8) and Opus. The route planner decides from these
+/// whether the TV can play it.
+pub(crate) fn media_source(v: &Value, max_bitrate: Option<i64>) -> Option<Value> {
+    let id = ids::guid(Kind::Video, id_of(v)?);
+    let duration = number_of_seconds(v);
+    let files = web_files(v);
+    let f = pick_file(&files, duration, max_bitrate)?;
+    let (vcodec, acodec) = match f.container() {
+        "webm" => ("vp9", "opus"),
+        "ogg" => ("theora", "vorbis"),
+        _ => ("h264", "aac"),
+    };
+    let mut video = json!({ "Type": "Video", "Index": 0, "Codec": vcodec, "IsDefault": true, "VideoRange": "SDR", "VideoRangeType": "SDR" });
+    if f.height > 0 {
+        video["Height"] = json!(f.height);
+        video["Width"] = json!(f.height * 16 / 9);
+    }
+    if let Some(fps) = f.fps {
+        video["AverageFrameRate"] = json!(fps);
+        video["RealFrameRate"] = json!(fps);
+    }
+    if let Some(b) = f.bitrate(duration) {
+        video["BitRate"] = json!(b);
+    }
+    let audio = json!({ "Type": "Audio", "Index": 1, "Codec": acodec, "IsDefault": true });
+    let mut source = json!({
+        "Id": id,
+        "Name": text(v, "name").unwrap_or(""),
+        "Protocol": "File",
+        "Container": f.container(),
+        "Path": f.url,
+        "SupportsDirectPlay": true,
+        "SupportsDirectStream": true,
+        // PeerTube converts nothing on request; a smaller file is the only alternative.
+        "SupportsTranscoding": false,
+        "MediaStreams": [video, audio],
+        "DefaultAudioStreamIndex": 1,
+    });
+    if f.size > 0 {
+        source["Size"] = json!(f.size);
+    }
+    if let Some(b) = f.bitrate(duration) {
+        source["Bitrate"] = json!(b);
+    }
+    if duration > 0.0 {
+        source["RunTimeTicks"] = json!(ticks(duration));
+    }
+    Some(source)
+}
+
+/// A category as a genre entry of the filter menu (`NameIdPair`), from `/videos/categories`
+/// (`{"1": "Music", …}`).
+pub(crate) fn categories(map: &Value) -> Vec<Value> {
+    let mut list: Vec<(u64, &str)> = map.as_object().into_iter().flatten()
+        .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?)))
+        .collect();
+    list.sort_by(|a, b| a.1.cmp(b.1));
+    list.into_iter().map(|(n, name)| json!({ "Name": name, "Id": ids::guid(Kind::Category, n) })).collect()
+}

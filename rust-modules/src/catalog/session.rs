@@ -175,7 +175,7 @@ pub(crate) fn plex_tv_credential(snapshot_user: &UserRef) -> Option<String> {
 /// every boot, with a fresh `X-Plex-Client-Identifier` each time.
 ///
 /// The first entry is still deliberately OUTSIDE the app install dir: appinstalld replaces
-/// `applications/io.github.pustal.nativestash/` wholesale on every ipk (re)install, which silently signed the
+/// `applications/io.github.pustal.nativepeertube/` wholesale on every ipk (re)install, which silently signed the
 /// user out when the file lived there.
 #[cfg(not(test))]
 fn auth_paths() -> Vec<std::path::PathBuf> {
@@ -231,7 +231,7 @@ fn fallback_file() -> std::path::PathBuf {
     static PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     PATH.get_or_init(|| {
         let dir = std::env::temp_dir()
-            .join(format!("nativestash-session-fallback-{}", std::process::id()));
+            .join(format!("nativepeertube-session-fallback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::create_dir_all(&dir);
         dir.join("auth.json")
@@ -347,7 +347,7 @@ impl TempSession {
     /// which profile it is says so with [`TempSession::watching`].
     pub(crate) fn new(tag: &str) -> TempSession {
         let dir =
-            std::env::temp_dir().join(format!("nativestash-session-{}-{tag}", std::process::id()));
+            std::env::temp_dir().join(format!("nativepeertube-session-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("a writable temp dir");
         redirect_for_test(Some(dir.join("auth.json")));
@@ -659,7 +659,7 @@ pub struct Session {
     /// Install-wide, skipped at the default like [`Session::skip_interval`].
     #[serde(default, deserialize_with = "de_soft_back_hides_controls", skip_serializing_if = "is_default_back_hides_controls")]
     pub(crate) back_hides_controls: BackHidesControls,
-    /// **Native Stash's PIN lock** (`stash::pin_lock`): the PIN asked for when the app opens and
+    /// **Native PeerTube's PIN lock** (`stash::pin_lock`): the PIN asked for when the app opens and
     /// when it comes back from the background, kept as a [`PinVerifier`] rather than the digits.
     /// Install-wide, like every preference here. `None` (absent, or a record of the wrong shape)
     /// is no lock. Skipped when absent, so a session without one serializes as before.
@@ -894,7 +894,7 @@ impl Default for CanonicalSessionPreferences {
 /// deliberately readable while Keymanager is unavailable.  The returned string contains every
 /// credential and all unknown extensions and must only cross the authenticated helper socket.
 /// The protected half of a canonical session record, as this build writes it.
-const SESSION_AUTH_FORMAT: &str = "nativestash-session-auth";
+const SESSION_AUTH_FORMAT: &str = "nativepeertube-session-auth";
 /// The same blob under its pre-rebrand name (a07eaeb). The app id changed two days earlier
 /// (c06fcaf), so builds of this app id wrote it; read under either, written under the current one.
 const LEGACY_SESSION_AUTH_FORMAT: &str = "plxnative-session-auth";
@@ -4404,7 +4404,7 @@ fn read_legacy_locked() -> ReadState {
     read_legacy_filtered_locked(false)
 }
 
-const FALLBACK_MARKER: &str = "_nativestash_session_fallback";
+const FALLBACK_MARKER: &str = "_nativepeertube_session_fallback";
 /// An in-place sign-out tombstone, distinct from Session's permissive empty object.
 const SESSION_TOMBSTONE: &[u8] = b"null\n";
 
@@ -5154,7 +5154,7 @@ fn has_protected_authority() -> bool {
 }
 
 /// Write `json` to `path` so that whatever reads it sees the WHOLE previous file or the WHOLE new
-/// one — never a truncated one, and never bytes of both. The `nativestash.new` → `mv` dance the
+/// one — never a truncated one, and never bytes of both. The `nativepeertube.new` → `mv` dance the
 /// Makefile's deploy does, for the same reason and against a worse loss: the file being replaced
 /// here is the credentials.
 ///
@@ -5949,7 +5949,7 @@ pub(crate) fn client_id_from_entropy(mut b: [u8; 16]) -> String {
 pub struct Account {
     /// **This device** holds a session: a plex.tv account token, or at least a server + PMS token
     /// it can stream on. The opposite of "offer them Sign in". Note it describes the session ON
-    /// DISK, not the identity currently in use: an automated boot on `/tmp/nativestash-token` streams
+    /// DISK, not the identity currently in use: an automated boot on `/tmp/nativepeertube-token` streams
     /// on an injected token yet still reports the stored account here — deliberately, because the
     /// stored account is exactly what a "Sign out" would clear.
     pub signed_in: bool,
