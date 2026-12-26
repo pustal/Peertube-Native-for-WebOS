@@ -11,29 +11,33 @@
 //! | Request                                   | From PeerTube                                           |
 //! | ----------------------------------------- | ------------------------------------------------------- |
 //! | `GET /System/Info/Public`                 | `/config` (the probe: is this a PeerTube instance?)     |
-//! | `POST /Users/AuthenticateByName`          | nothing yet: browsing needs no account, so an empty     |
-//! |                                           | username and password sign in as a visitor              |
+//! | `POST /Users/AuthenticateByName`          | the OAuth password grant ([`super::auth`]), or a        |
+//! |                                           | visitor's sign-in with both fields empty                |
+//! | `GET /Users/Me`                           | `/users/me`                                             |
 //! | `GET /UserViews`                          | the libraries ([`convert::views`])                      |
 //! | `GET /Items`                              | a library's videos (`/videos`, sorted per library), a   |
 //! |                                           | search (`/search/videos`, `/search/video-channels`),    |
-//! |                                           | the items named by `Ids`; channels are [`channels`]'    |
+//! |                                           | the items named by `Ids`; channels and playlists are    |
+//! |                                           | [`series`]'; signed in, the subscriptions' videos       |
 //! | `GET /Items/{id}`                         | one video (`/videos/{id}`), channel, season or episode  |
 //! | `GET /Items/Latest`                       | a library's newest (or trending) videos, or channels    |
-//! | `GET /UserItems/Resume`                   | the videos stopped part-way in this run                 |
-//! | `GET /Shows/…`                            | a channel's seasons, videos and next video ([`channels`]) |
+//! | `GET /UserItems/Resume`                   | the videos stopped part-way: in the account's history,  |
+//! |                                           | and in this run                                         |
+//! | `GET /Shows/…`                            | a series' seasons, videos and next video ([`series`])   |
 //! | `GET /Items/{id}/Similar`                 | the newest other videos of the same channel             |
 //! | `GET /Items/Filters`, `/Items/Filters2`   | the instance's categories                               |
 //! | `POST /Items/{id}/PlaybackInfo`           | the progressive file that fits the bitrate ceiling      |
 //! | `POST /Sessions/Playing…`                 | resume point and view reports ([`super::sessions`])     |
-//! | `POST`/`DELETE /UserPlayedItems/{id}`     | the watched mark, kept for this run                     |
+//! | `POST`/`DELETE /UserPlayedItems/{id}`     | the watched mark; unwatched also leaves the history     |
+//! | `POST`/`DELETE /UserFavoriteItems/{id}`   | a like (a video) or a subscription (a channel)          |
 //!
-//! Requests for things a visitor has nothing of (favourites, playlists, Live TV, Quick Connect,
-//! intros, media segments, special features) get the empty answer a Jellyfin server without them
-//! gives.
+//! Requests for things PeerTube has nothing of (Live TV, Quick Connect, intros, media segments,
+//! special features), or a visitor has nothing of (favourites, playlists), get the empty answer a
+//! Jellyfin server without them gives.
 use super::api::{self, ApiError};
 use super::convert::{self, text};
 use super::ids::{self, Kind};
-use super::{cache, channels, media, sessions};
+use super::{account, auth, cache, media, series, sessions};
 use crate::catalog::Client;
 use crate::http::{Method, Reply};
 use serde_json::{json, Value};
@@ -132,11 +136,19 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Get, ["System", "Info", "Public"]) | (Get, ["System", "Info"]) => system_info(ctx),
         (Get, ["Users", "Public"]) => Ok(ok(json!([]))),
         (Post, ["Users", "AuthenticateByName"]) => authenticate(ctx, req),
-        (Get, ["Users", "Me"]) => Ok(ok(user(&ctx.server_id))),
-        (Post, ["Users", "Configuration"]) | (Post, ["Sessions", "Capabilities", ..]) | (Post, ["Sessions", "Logout"]) => Ok(status(204)),
+        (Get, ["Users", "Me"]) => Ok(ok(user(account::me(ctx)?.as_ref(), &ctx.server_id))),
+        (Post, ["Sessions", "Logout"]) => {
+            auth::revoke(ctx.client);
+            Ok(status(204))
+        }
+        (Post, ["Users", "Configuration"]) | (Post, ["Sessions", "Capabilities", ..]) => Ok(status(204)),
         (Get, ["QuickConnect", "Enabled"]) => Ok(ok(json!(false))),
         (_, ["QuickConnect", ..]) => Ok(status(401)),
-        (Get, ["UserViews"]) => Ok(ok(convert::query_result(convert::views(&ctx.server_id), 4, 0))),
+        (Get, ["UserViews"]) => {
+            let views = convert::views(&ctx.server_id, account::signed_in(ctx));
+            let n = views.len() as i64;
+            Ok(ok(convert::query_result(views, n, 0)))
+        }
         (Get, ["Items"]) => items(ctx, req),
         (Get, ["Items", "Latest"]) => latest(ctx, req),
         (Get, ["Items", "Filters"]) | (Get, ["Items", "Filters2"]) => filters(ctx, req),
@@ -147,9 +159,9 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Get, ["Items", _, "Intros"]) | (Get, ["Items", _, "Collections"]) | (Get, ["Items", _, "ThemeMedia"]) => Ok(ok(empty())),
         (Post, ["Items", id, "PlaybackInfo"]) => playback_info(ctx, req, id),
         (Get, ["Persons"]) => Ok(ok(empty())),
-        (Get, ["Shows", "NextUp"]) => channels::next_up(ctx, req),
-        (Get, ["Shows", id, "Seasons"]) => channels::seasons(ctx, id),
-        (Get, ["Shows", id, "Episodes"]) => channels::episodes(ctx, req, id),
+        (Get, ["Shows", "NextUp"]) => series::next_up(ctx, req),
+        (Get, ["Shows", id, "Seasons"]) => series::seasons(ctx, id),
+        (Get, ["Shows", id, "Episodes"]) => series::episodes(ctx, req, id),
         (Get, ["Shows", ..]) | (Get, ["LiveTv", ..]) | (Get, ["MediaSegments", _]) | (Get, ["Playlists", ..]) => Ok(ok(empty())),
         (Get, ["Localization", "Cultures"]) => Ok(ok(cultures())),
         (Post, ["Sessions", "Playing"]) => session(ctx, req, sessions::Report::Start),
@@ -158,6 +170,8 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Delete, ["Videos", "ActiveEncodings"]) => Ok(status(204)),
         (Post, ["UserPlayedItems", id]) => played(ctx, id, true),
         (Delete, ["UserPlayedItems", id]) => played(ctx, id, false),
+        (Post, ["UserFavoriteItems", id]) => favourite(ctx, id, true),
+        (Delete, ["UserFavoriteItems", id]) => favourite(ctx, id, false),
         _ => {
             nj_base::eventlog::log(&format!("peertube: no answer for {} /{}", req.method.as_str(), req.segments.join("/")));
             Ok(status(404))
@@ -209,13 +223,18 @@ fn system_info(ctx: &Ctx<'_>) -> Answer {
     })))
 }
 
-/// The viewer as Jellyfin's `UserDto`: a visitor, who may watch everything public.
-fn user(server_id: &str) -> Value {
+/// The viewer as Jellyfin's `UserDto`: the signed-in user (`me`, from `/users/me`), else a
+/// visitor, who may watch everything public.
+fn user(me: Option<&Value>, server_id: &str) -> Value {
+    let (number, name) = match me {
+        Some(m) => (m["id"].as_u64().unwrap_or(1), m["username"].as_str().unwrap_or("PeerTube")),
+        None => (1, "Visitor"),
+    };
     json!({
-        "Id": ids::guid(Kind::User, 1),
-        "Name": "Visitor",
+        "Id": ids::guid(Kind::User, number),
+        "Name": name,
         "ServerId": server_id,
-        "HasPassword": false,
+        "HasPassword": me.is_some(),
         "Configuration": {
             "SubtitleMode": "Default", "PlayDefaultAudioTrack": true, "EnableNextEpisodeAutoPlay": true,
         },
@@ -226,18 +245,33 @@ fn user(server_id: &str) -> Value {
     })
 }
 
-/// Sign-in. Browsing needs no account, so an empty username and password sign in as a visitor
-/// ([`super::ANONYMOUS`] is the stored credential, and nothing is ever sent for it). Signing in to
-/// an account (PeerTube's OAuth password grant) is stage 2; until then a username is refused, and
-/// the event log says why.
+/// Sign-in, in either of the two ways the sign-in screen offers:
+///
+/// * **a username and password**: traded once for the account's OAuth tokens ([`super::auth`]),
+///   which become the stored credential; the password is not kept;
+/// * **both empty**: a visitor ([`super::ANONYMOUS`] is the stored credential, and nothing is ever
+///   sent for it).
+///
+/// A refused sign-in (and an account with two-factor authentication on, which this app cannot
+/// ask for yet) answers `401`; the event log says which.
 fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
     let username = req.body["Username"].as_str().unwrap_or("").trim();
     let password = req.body["Pw"].as_str().unwrap_or("");
-    if !username.is_empty() || !password.is_empty() {
-        nj_base::eventlog::log("peertube: signing in to an account is not supported yet; leave both fields empty to browse");
-        return Ok(status(401));
+    if username.is_empty() && password.is_empty() {
+        return Ok(ok(json!({ "User": user(None, &ctx.server_id), "AccessToken": super::ANONYMOUS, "ServerId": ctx.server_id })));
     }
-    Ok(ok(json!({ "User": user(&ctx.server_id), "AccessToken": super::ANONYMOUS, "ServerId": ctx.server_id })))
+    let token = match auth::sign_in(ctx.client, username, password) {
+        Ok(t) => t,
+        Err(auth::SignInError::Refused | auth::SignInError::TwoFactor) => return Ok(status(401)),
+        Err(auth::SignInError::Api(e)) => return Err(e),
+    };
+    // The account, read with the new token (the client still holds the old credential until the
+    // sign-in screen adopts the answer).
+    let header = format!("Authorization: Bearer {}", token.access);
+    let reply = ctx.client.peertube_send("/api/v1/users/me", Method::Get, &[crate::http::ACCEPT_JSON, header.as_str()], None)
+        .ok_or(ApiError::Transport)?;
+    let me: Option<Value> = reply.ok().then(|| crate::http::compression::parse(&reply.body).ok()).flatten();
+    Ok(ok(json!({ "User": user(me.as_ref(), &ctx.server_id), "AccessToken": token.encode(), "ServerId": ctx.server_id })))
 }
 
 // ---- listings -------------------------------------------------------------------------------
@@ -302,17 +336,26 @@ fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
         return by_ids(ctx, &asked);
     }
     if let Some(parent) = req.param("parentid") {
-        if view_of(req) == Some(ids::CHANNELS_VIEW) {
-            return channels::listing(ctx, req);
+        match view_of(req) {
+            Some(ids::CHANNELS_VIEW) => return series::listing(ctx, req),
+            Some(ids::PLAYLISTS_VIEW) => return series::playlists(ctx, req),
+            Some(ids::SUBSCRIPTIONS_VIEW) => return subscriptions(ctx, req),
+            _ => {}
         }
-        if let Some(answer) = channels::children(ctx, req, parent) {
+        if let Some(answer) = series::children(ctx, req, parent) {
             return answer;
         }
     }
     let types = req.list("includeitemtypes");
     let has = |t: &str| types.iter().any(|x| x.eq_ignore_ascii_case(t));
     if req.list("filters").iter().any(|f| f == "IsFavorite") {
-        // A visitor has no favourites.
+        // Favourite channels are the subscribed ones; liked videos have no list in the API.
+        if has("Series") && account::signed_in(ctx) {
+            let (start, limit) = paging(req);
+            let page = account::subscriptions(ctx, start, limit)?;
+            let (rows, total) = convert_rows(&page, |c| series::channel_series(ctx, c, None, true));
+            return Ok(ok(convert::query_result(rows, total, start)));
+        }
         return Ok(ok(empty()));
     }
     if let Some(q) = req.param("searchterm") {
@@ -344,7 +387,7 @@ fn search(ctx: &Ctx<'_>, req: &Request, q: &str, channels_only: bool) -> Answer 
         let page = ctx.get("/search/videos", &[("search", q.to_string()), ("count", limit.to_string()), ("sort", "-match".into())])?;
         rows.extend(convert_rows(&page, |v| ctx.video(v, ids::RECENT_VIEW)).0);
     }
-    rows.extend(channels::search(ctx, q, (limit / 4).max(5))?);
+    rows.extend(series::search(ctx, q, (limit / 4).max(5))?);
     let n = rows.len() as i64;
     Ok(ok(convert::query_result(rows, n, 0)))
 }
@@ -371,8 +414,18 @@ fn by_ids(ctx: &Ctx<'_>, asked: &[String]) -> Answer {
 fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
     let limit = req.int("limit").unwrap_or(16).clamp(1, PAGE_MAX);
     let view = view_of(req).unwrap_or(ids::RECENT_VIEW);
-    if view == ids::CHANNELS_VIEW {
-        return Ok(ok(json!(channels::latest(ctx, limit)?)));
+    match view {
+        ids::CHANNELS_VIEW => return Ok(ok(json!(series::latest(ctx, limit)?))),
+        ids::PLAYLISTS_VIEW => {
+            let reply = series::playlists(ctx, &Request::parse(&format!("/Items?Limit={limit}"), Method::Get, None))?;
+            let list: Value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
+            return Ok(ok(list["Items"].clone()));
+        }
+        ids::SUBSCRIPTIONS_VIEW => {
+            let page = account::subscription_videos(ctx, 0, limit, "-publishedAt")?;
+            return Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)));
+        }
+        _ => {}
     }
     let sort = if view == ids::TRENDING_VIEW { "-trending" } else { "-publishedAt" };
     let mut params = vec![("start", "0".to_string()), ("count", limit.to_string()), ("sort", sort.to_string())];
@@ -383,7 +436,8 @@ fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
     Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)))
 }
 
-/// `GET /UserItems/Resume`: the videos stopped part-way in this run, the most recent first. Only
+/// `GET /UserItems/Resume`: the videos stopped part-way, the most recent first — those watched in
+/// this run, then (signed in) the rest of the account's watch history that stopped part-way. Only
 /// the first library (or none) has the row, so it is not repeated under every library.
 fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
     if view_of(req).is_some_and(|v| v != ids::RECENT_VIEW) {
@@ -391,14 +445,45 @@ fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
     }
     let limit = req.int("limit").unwrap_or(16).clamp(1, PAGE_MAX) as usize;
     let mut rows = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for video in sessions::resumable(ctx.server, limit) {
         // A video deleted since is simply not listed.
-        if let Ok(v) = ctx.get(&format!("/videos/{video}"), &[]) {
+        if let Ok(v) = account::video_details(ctx, video) {
             rows.extend(ctx.video(&v, ids::RECENT_VIEW));
+            seen.insert(video);
+        }
+    }
+    // The history lists videos with where they stopped; converting them seeds the resume point.
+    for v in account::history(ctx, (limit * 2) as i64)? {
+        if rows.len() >= limit {
+            break;
+        }
+        let Some(n) = convert::id_of(&v) else { continue };
+        if seen.contains(&n) {
+            continue;
+        }
+        if let Some(row) = ctx.video(&v, ids::RECENT_VIEW) {
+            if row["UserData"]["PlaybackPositionTicks"].as_i64().unwrap_or(0) > 0 {
+                rows.push(row);
+                seen.insert(n);
+            }
         }
     }
     let n = rows.len() as i64;
     Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+/// The *Subscriptions* library: the newest videos of the channels the account follows (empty for
+/// a visitor, who has none).
+fn subscriptions(ctx: &Ctx<'_>, req: &Request) -> Answer {
+    if !account::signed_in(ctx) {
+        return Ok(ok(empty()));
+    }
+    let (start, limit) = paging(req);
+    let (sort, _) = sort_of(req, ids::SUBSCRIPTIONS_VIEW);
+    let page = account::subscription_videos(ctx, start, limit, &sort)?;
+    let (rows, total) = convert_rows(&page, |v| ctx.video(v, ids::SUBSCRIPTIONS_VIEW));
+    Ok(ok(convert::query_result(rows, total, start)))
 }
 
 /// `GET /Items/Filters{,2}`: the filter menus. The first (*Genre*) lists the instance's
@@ -416,13 +501,15 @@ fn filters(ctx: &Ctx<'_>, req: &Request) -> Answer {
 pub(super) fn item(ctx: &Ctx<'_>, guid: &str) -> Answer {
     let Some((kind, n)) = ids::parse(guid) else { return Ok(status(404)) };
     match kind {
-        Kind::Series | Kind::Season | Kind::Episode | Kind::Channel => channels::item(ctx, guid),
+        Kind::Series | Kind::Season | Kind::Episode | Kind::Channel => series::item(ctx, guid),
         Kind::Video => {
-            let v = ctx.get(&format!("/videos/{n}"), &[])?;
-            Ok(ctx.video(&v, ids::RECENT_VIEW).map(ok).unwrap_or_else(|| status(404)))
+            let v = account::video_details(ctx, n)?;
+            let Some(mut row) = ctx.video(&v, ids::RECENT_VIEW) else { return Ok(status(404)) };
+            row["UserData"]["IsFavorite"] = json!(account::liked(ctx, n)?);
+            Ok(ok(row))
         }
-        Kind::View => Ok(convert::views(&ctx.server_id).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
-        Kind::Category | Kind::User | Kind::Server => Ok(status(404)),
+        Kind::View => Ok(convert::views(&ctx.server_id, true).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
+        Kind::Category | Kind::Playlist | Kind::User | Kind::Server => Ok(status(404)),
     }
 }
 
@@ -458,7 +545,7 @@ fn similar(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
 /// URL is remembered for the stream path ([`super::media::stream_url`]) rather than derived.
 fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     let Some(video) = ids::video_of(guid) else { return Ok(status(404)) };
-    let details = ctx.get(&format!("/videos/{video}"), &[])?;
+    let details = account::video_details(ctx, video)?;
     let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
     let Some(mut source) = convert::media_source(&details, max_bitrate) else {
         let why = if details["isLive"].as_bool() == Some(true) { "a live stream" } else { "only offered as HLS" };
@@ -509,15 +596,38 @@ fn session(ctx: &Ctx<'_>, req: &Request, kind: sessions::Report) -> Answer {
 fn played(ctx: &Ctx<'_>, guid: &str, watched: bool) -> Answer {
     let videos: Vec<u64> = match ids::video_of(guid) {
         Some(v) => vec![v],
-        None => match channels::videos_of_folder(ctx, guid)? {
+        None => match series::videos_of_folder(ctx, guid)? {
             Some(list) => list,
             None => return Ok(status(404)),
         },
     };
     for v in videos {
         sessions::set_played(ctx.server, v, watched);
+        if !watched {
+            account::forget_history(ctx, v);
+        }
     }
     Ok(ok(json!({ "Played": watched, "PlayCount": i64::from(watched), "PlaybackPositionTicks": 0 })))
+}
+
+/// `/UserFavoriteItems/{id}`: like a video (or stop liking it), or subscribe to a channel (or
+/// unsubscribe). A visitor has neither, so this answers `401`, the app's "sign in to do that".
+fn favourite(ctx: &Ctx<'_>, guid: &str, on: bool) -> Answer {
+    if !account::signed_in(ctx) {
+        return Ok(status(401));
+    }
+    if let Some(video) = ids::video_of(guid) {
+        account::rate(ctx, video, on)?;
+        return Ok(ok(json!({ "IsFavorite": on })));
+    }
+    let channel = ids::series_of(guid).and_then(|s| match s {
+        ids::Source::Channel(n) => Some(n),
+        ids::Source::Playlist(_) => None,
+    }).or_else(|| ids::number_of(guid, Kind::Channel));
+    match channel {
+        Some(n) if account::subscribe(ctx, n, on)? => Ok(ok(json!({ "IsFavorite": on }))),
+        _ => Ok(status(404)),
+    }
 }
 
 // ---- helpers --------------------------------------------------------------------------------

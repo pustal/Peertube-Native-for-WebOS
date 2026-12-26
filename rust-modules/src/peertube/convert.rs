@@ -66,18 +66,27 @@ fn insert_date(obj: &mut Map<String, Value>, when: &str) {
 
 /// The library views. *Recent*, *Trending* and *Local* are movie libraries (each video is a
 /// title); *Channels* is a series library, because each channel is a series of videos
-/// ([`super::channels`]).
-pub(crate) fn views(server_id: &str) -> Vec<Value> {
+/// ([`super::series`]). Signed in (`account`), *Subscriptions* (a movie library, first) and
+/// *Playlists* (a series library) join them.
+pub(crate) fn views(server_id: &str, account: bool) -> Vec<Value> {
     let view = |n: u64, name: &str, kind: &str| json!({
         "Id": ids::guid(Kind::View, n), "Name": name, "ServerId": server_id,
         "Type": "CollectionFolder", "CollectionType": kind, "IsFolder": true,
     });
-    vec![
+    let mut list = Vec::new();
+    if account {
+        list.push(view(ids::SUBSCRIPTIONS_VIEW, "Subscriptions", "movies"));
+    }
+    list.extend([
         view(ids::RECENT_VIEW, "Recent", "movies"),
         view(ids::TRENDING_VIEW, "Trending", "movies"),
         view(ids::LOCAL_VIEW, "Local", "movies"),
         view(ids::CHANNELS_VIEW, "Channels", "tvshows"),
-    ]
+    ]);
+    if account {
+        list.push(view(ids::PLAYLISTS_VIEW, "Playlists", "tvshows"));
+    }
+    list
 }
 
 // ---- pictures -------------------------------------------------------------------------------
@@ -131,14 +140,19 @@ pub(crate) fn user_data(server: u64, video: u64, duration: f64) -> Value {
 /// A video as a `Movie` item, listed under library view `view`. `server` is the instance's
 /// [`ids::server_number`], `server_id` its item id.
 pub(crate) fn video(v: &Value, server: u64, server_id: &str, view: u64) -> Option<Value> {
-    let number = id_of(v)?;
-    let id = ids::guid(Kind::Video, number);
+    let video_id = id_of(v)?;
+    let id = ids::guid(Kind::Video, video_id);
     let name = text(v, "name")?.to_string();
     let duration = number_of_seconds(v);
+    // Signed in, the instance says where the account stopped (on any device): it is where this
+    // run's progress starts, unless this run already has its own.
+    if let Some(at) = v.get("userHistory").and_then(|h| number(h, "currentTime")) {
+        sessions::seed(server, video_id, at, duration);
+    }
     let art = VideoArt { thumbnail: text(v, "thumbnailPath").map(str::to_string), preview: text(v, "previewPath").map(str::to_string) };
-    cache::put_video_art(server, number, art.clone());
+    cache::put_video_art(server, video_id, art.clone());
     if duration > 0.0 {
-        cache::put_duration(server, number, duration);
+        cache::put_duration(server, video_id, duration);
     }
     let mut item = json!({
         "Id": id,
@@ -151,7 +165,7 @@ pub(crate) fn video(v: &Value, server: u64, server_id: &str, view: u64) -> Optio
         "ParentId": ids::guid(Kind::View, view),
         // PeerTube's thumbnails are 16:9.
         "PrimaryImageAspectRatio": 16.0 / 9.0,
-        "UserData": user_data(server, number, duration),
+        "UserData": user_data(server, video_id, duration),
     });
     let obj = item.as_object_mut()?;
     if let Some(thumb) = art.thumbnail.as_deref().or(art.preview.as_deref()) {

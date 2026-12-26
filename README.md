@@ -10,13 +10,13 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.1.0 browses a PeerTube instance without an account and plays its web videos; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.2.0 browses a PeerTube instance with or without an account, plays its web videos, and brings a signed-in account's subscriptions, playlists, likes and watch history; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
 | 0 | The project: name, package id, logo, splash and icons | **done** |
 | 1 | Pick an instance and browse it without an account: Recent, Trending and Local libraries, channels with Play and Shuffle, video pages, search on the instance. Playback of the instance's **web videos** (plain MP4 files), federated ones included, with resume until the app closes | **0.1.0** |
-| 2 | Signing in (username and password, through PeerTube's own OAuth): subscriptions, watch history and resume kept on your account, playlists, likes | planned |
+| 2 | Signing in (username and password, through PeerTube's own OAuth): subscriptions, watch history and resume kept on your account, playlists, likes | **0.2.0** |
 | 3 | Playback of **HLS-only** instances (fragmented MP4 with byte ranges, which the player cannot read yet), and choosing the resolution | planned |
 | 4 | Several instances side by side, as in PeerTube for webOS, and Sepia Search across the federation | planned |
 | 5 | Comments, captions, live streams | planned |
@@ -30,17 +30,18 @@ PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) 
 
 ## Features
 
-- **Browse any instance without an account.** Enter its address (`videos.example.org` is enough) and leave Username and Password empty.
+- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. (An account with two-factor authentication cannot sign in yet.)
 - **Two tabs of libraries**, switched with the pills under the top bar:
-  - **Videos**: **Recent** (every video the instance knows, newest first), **Trending**, and **Local** (only the instance's own videos).
-  - **Channels**: the channels the instance knows.
+  - **Videos**: **Subscriptions** (signed in: the newest videos of the channels you follow), **Recent** (every video the instance knows, newest first), **Trending**, and **Local** (only the instance's own videos).
+  - **Channels**: the channels the instance knows, and (signed in) **Playlists**: your own, Watch later included, each with Play and Shuffle.
 - **Home**: Continue watching, and the newest videos and channels of each library.
 - **Sorting and filters**: name, date, views and length; the genre filter lists the instance's categories.
 - **Video page**: thumbnail, description, date, length, category, tags, and the channel (which opens it); More like this shows other videos of the channel.
 - **Channels**: each opens with **Play** (carries on with a video stopped part-way, else the first one not yet watched), **Shuffle**, and its videos newest first, in parts of 100. Its videos play one after another, with **Previous** and **Next** in the player.
 - **Search** across the instance's videos and channels.
 - **Player** (Native Jelly's): hardware decoding of the instance's web videos, federated ones included (their files are played from their own instance), at the largest resolution the quality limit in Settings allows.
-- **Progress**: a video stopped part-way is listed under Continue watching and resumes, until the app closes; finishing one marks it watched. The instance counts your view, as with PeerTube's own player.
+- **Progress**: a video stopped part-way is listed under Continue watching and resumes. Signed in, it is kept in your account's watch history on the instance (so it survives the app closing, and shows on your other devices), and marking a video unwatched removes it from the history; as a visitor it is kept until the app closes. The instance counts your view, as with PeerTube's own player.
+- **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and Favourites lists the channels you follow; a video's favourite star likes it.
 - **GitHub and Ko-fi** (Settings → About): each opens a page with its address and a QR code to scan with your phone.
 - **PIN lock** (Settings → PIN lock) and **Magic Remote** pointing, from Native Stash and Native Jelly.
 
@@ -65,7 +66,10 @@ Native Jelly's screens, stores and player speak Jellyfin: `/Items` queries, `Pla
 | video | a title |
 | channel, playlist | a series: its videos are the episodes |
 | category | the genre filter |
-| watch position | the resume point (kept until the app closes) |
+| subscription | a channel's favourite, and the Subscriptions library |
+| like | a video's favourite |
+| playlist | a series in the Playlists library |
+| watch history | the resume point (kept until the app closes for a visitor) |
 | instance | the server |
 
 ## Building
@@ -98,8 +102,9 @@ python3 tools/mkicons.py assets/logo-master.png --out-dir=pkg/nightly --sizes=80
 ## Project layout
 
 ```
-rust-modules/src/peertube/ the PeerTube adapter: REST transport, conversion, the request gateway,
-                          channels as series, media paths and playback reports (see its mod.rs)
+rust-modules/src/peertube/ the PeerTube adapter: REST transport, sign-in, conversion, the request
+                          gateway, channels and playlists as series, the account's features,
+                          media paths and playback reports (see its mod.rs)
 rust-modules/src/stash/   Native Stash's Stash adapter, carried over and switched off
 rust-modules/src/         the application, from Native Jelly: screens, stores, player, UI framework
 src/                      the C boot shim and the Starfish media seam

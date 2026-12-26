@@ -2,7 +2,9 @@
 //! client's own door ([`Client::peertube_send`]), so it takes the same transport, resolve pin and
 //! send gate as every other request the app makes.
 //!
-//! Browsing needs no account, so nothing here carries a credential yet.
+//! A visitor's calls carry no credential. A signed-in account's carry `Authorization: Bearer`
+//! ([`super::auth::bearer`]), refreshed when it is due; when the instance still refuses one, the
+//! tokens are refreshed once more and the call is made again before the refusal is believed.
 use crate::catalog::Client;
 use crate::http::Method;
 use serde_json::Value;
@@ -29,21 +31,60 @@ pub(crate) fn query(params: &[(&str, String)]) -> String {
     if parts.is_empty() { String::new() } else { format!("?{}", parts.join("&")) }
 }
 
-/// `GET /api/v1{path}{query}` and its JSON answer.
+/// `GET /api/v1{path}{query}` and its JSON answer, as the signed-in account when there is one.
 pub(crate) fn get(client: &Client, path: &str, params: &[(&str, String)]) -> Result<Value, ApiError> {
     let full = format!("/api/v1{path}{}", query(params));
-    let reply = client.peertube_send(&full, Method::Get, &[crate::http::ACCEPT_JSON], None).ok_or(ApiError::Transport)?;
-    read(reply.status, &reply.body, &full)
+    call(client, &full, Method::Get, None, true)
+}
+
+/// [`get`] without the account's credential, whoever is signed in: for the few calls that must
+/// not carry one (the instance's public OAuth client).
+pub(crate) fn get_without_account(client: &Client, path: &str, params: &[(&str, String)]) -> Result<Value, ApiError> {
+    let full = format!("/api/v1{path}{}", query(params));
+    call(client, &full, Method::Get, None, false)
 }
 
 /// `POST /api/v1{path}` with a JSON body; the answer's JSON (`Null` for an empty answer, such as
 /// the `204` a view report gets).
 pub(crate) fn post(client: &Client, path: &str, body: &Value) -> Result<Value, ApiError> {
-    let full = format!("/api/v1{path}");
+    send_json(client, Method::Post, path, body)
+}
+
+/// `PUT /api/v1{path}` with a JSON body (a rating).
+pub(crate) fn put(client: &Client, path: &str, body: &Value) -> Result<Value, ApiError> {
+    send_json(client, Method::Put, path, body)
+}
+
+/// `DELETE /api/v1{path}` (an unsubscription, a history entry).
+pub(crate) fn delete(client: &Client, path: &str) -> Result<Value, ApiError> {
+    call(client, &format!("/api/v1{path}"), Method::Delete, None, true)
+}
+
+fn send_json(client: &Client, method: Method, path: &str, body: &Value) -> Result<Value, ApiError> {
     let bytes = serde_json::to_vec(body).map_err(|_| ApiError::Malformed)?;
-    let headers = [crate::http::ACCEPT_JSON, "Content-Type: application/json"];
-    let reply = client.peertube_send(&full, Method::Post, &headers, Some(&bytes)).ok_or(ApiError::Transport)?;
-    read(reply.status, &reply.body, &full)
+    call(client, &format!("/api/v1{path}"), method, Some(&bytes), true)
+}
+
+/// One call, with the account's credential when `as_account` and there is one. A refused access
+/// token is refreshed once and the call made again.
+fn call(client: &Client, full: &str, method: Method, body: Option<&[u8]>, as_account: bool) -> Result<Value, ApiError> {
+    let auth = if as_account { super::auth::bearer(client, false)? } else { None };
+    let reply = send(client, full, method, body, auth.as_deref()).ok_or(ApiError::Transport)?;
+    if reply.status == 401 && auth.is_some() {
+        let fresh = super::auth::bearer(client, true)?;
+        let again = send(client, full, method, body, fresh.as_deref()).ok_or(ApiError::Transport)?;
+        return read(again.status, &again.body, full);
+    }
+    read(reply.status, &reply.body, full)
+}
+
+fn send(client: &Client, full: &str, method: Method, body: Option<&[u8]>, auth: Option<&str>) -> Option<crate::http::Reply> {
+    let mut headers = vec![crate::http::ACCEPT_JSON];
+    if body.is_some() {
+        headers.push("Content-Type: application/json");
+    }
+    headers.extend(auth);
+    client.peertube_send(full, method, &headers, body)
 }
 
 /// An answer's JSON, or the error its status means.

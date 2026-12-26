@@ -1,6 +1,6 @@
 # Native PeerTube Privacy Policy
 
-Applies to Native PeerTube 0.1.0. Last updated 26 December 2026.
+Applies to Native PeerTube 0.2.0. Last updated 26 December 2026.
 
 Native PeerTube is based on Native Jelly by sostk, which is based on PlxNative by Gleb Linnik. This
 policy covers Native PeerTube only.
@@ -23,8 +23,12 @@ host, as a web browser playing the video would. While a video plays, Native Peer
 instance you browse that it is being watched (`POST /api/v1/videos/{id}/views`, with the position),
 as PeerTube's own player does; that is how the instance counts views.
 
-Native PeerTube 0.1.0 signs in to no account: it browses as a visitor, and sends no password, key or
-token to any instance.
+You can browse as a visitor, which sends no password, key or token to any instance, or sign in to
+your account on the instance. Signing in sends your username and password once, to that instance's
+own sign-in endpoint (`/api/v1/users/token`); the instance answers with sign-in tokens, which
+Native PeerTube keeps and renews with the same instance, and sends only to it. Signed in, your watch
+history, subscriptions, likes and playlists are the instance's: what you watch, subscribe to or like
+on the TV is sent to it as you do, as its own web interface would.
 
 When you enter an address without `http://` or `https://`, Native PeerTube tries plain http first for
 an address on your home network and https first for a domain name, and falls back to the other if
@@ -49,15 +53,16 @@ reporting service's credentials, which Native PeerTube's releases are not.)
 ## Data stored on this television
 
 Native PeerTube stores the address, name, identifier and version of the PeerTube instance you signed
-in to and a device identifier, in one file created with mode 0600. It never stores a password. It
-also keeps downloaded artwork (thumbnails and channel pictures, cached as
+in to, the sign-in tokens it issued when you signed in to an account, and a device identifier, in
+one file created with mode 0600. It never stores a password. It also keeps downloaded artwork (thumbnails and channel pictures, cached as
 bounded files for reuse across restarts); your Home library choices, recent searches, last library,
 sort choices and subtitle timing adjustments; your playback quality, Direct Play and app language
 preferences; and local technical logs: a small rotating event log and a bounded storage status
 snapshot. Where you stopped watching a video is kept in memory only, until the app closes; nothing
-of it is written to the television or sent to the instance.
+of it is written to the television. Signed in, it is also saved in your account's watch history on
+the instance.
 
-Signing out removes the sign-in from this television. When you sign out, Native PeerTube keeps the
+Signing out removes the sign-in from this television, and asks the instance to revoke its tokens. When you sign out, Native PeerTube keeps the
 address and name of the server, so the sign-in screen can offer it under
 Recent; signing in to another server replaces it. Delete all local data signs out and removes
 everything listed here. **webOS gives an application no way to run code as it is removed**, so the

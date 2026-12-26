@@ -961,10 +961,12 @@ NDK_SHA256 = $(NDK_SHA256_$(NDK_PLAT))
 # webos-d7ed7ee (openlgtv/buildroot-nc4, which webosbrew's CMake fetches by tag) pointed at on
 # 2026-12-16; tags can move, commits cannot. NDK_TARGET_DIGEST is ci/ndk-target-manifest.py over
 # the finished SDK's sysroot, headers and GCC's C target runtime; the linux-aarch64
-# asset above has the same digest.
+# asset above has the same digest. Re-pinned 2026-12-26: a source build on an x86_64 Linux host and
+# the linux-aarch64 asset (sha256 above, extracted and relocated) both gave 366b38ff…, by this
+# script and by the copy Native Stash carried; the previous pin matched neither.
 NDK_SRC_COMMIT_linux-x86_64 = a2787d6c9607f70a5946454fcd06d99909a7a604
 NDK_BR_COMMIT_linux-x86_64  = 79af0e655b4ae9252a93ec55a2cd786b335c4a6c
-NDK_TARGET_DIGEST_linux-x86_64 = 452b4063972962e0094f49dbb41b2315bb4e35e03e5a6d10f842f6771a91e93d
+NDK_TARGET_DIGEST_linux-x86_64 = 366b38ffc5f7e3c36a858559c7f76f16aabfef18b09a1f94f793e4e0aba19cf8
 # Fetch this checkout's DEV telemetry credentials from GitHub into the gitignored local file.
 #
 # **GitHub is the single source of truth for every credential**, including the dev ones; the working

@@ -23,12 +23,16 @@
 //! | video          | a `Movie` in the *Recent*, *Trending* and *Local* libraries   |
 //! |                | (`CollectionType: movies`), each in its own order              |
 //! | channel        | a `Series` in the *Channels* library (`tvshows`); its videos   |
-//! |                | are the `Episode`s, cut into `Season`s ([`channels`]), so its  |
+//! |                | are the `Episode`s, cut into `Season`s ([`series`]), so its    |
 //! |                | page has Play, Shuffle and Next                                |
+//! | playlist       | a `Series` in the *Playlists* library (signed in)              |
+//! | subscriptions  | the *Subscriptions* library (signed in), and a channel's       |
+//! |                | `UserData.IsFavorite`                                          |
+//! | like           | a video's `UserData.IsFavorite`                                |
 //! | category       | the item's `Genres`: the genre filter                          |
 //! | channel        | also the item's `Studios`, so a video's page links to it       |
-//! | progress       | `UserData.PlaybackPositionTicks` / `Played`, kept for this run |
-//! |                | ([`sessions`]) until signing in keeps it on the instance       |
+//! | progress       | `UserData.PlaybackPositionTicks` / `Played`: the account's     |
+//! |                | watch history when signed in, kept for this run ([`sessions`]) |
 //!
 //! # Modules
 //!
@@ -37,15 +41,18 @@
 //! * [`convert`]: PeerTube objects → Jellyfin-shaped JSON.
 //! * [`cache`]: what an id cannot say (pictures, a channel's handle, the negotiated file).
 //! * [`gateway`]: the request router and its handlers.
-//! * [`channels`]: channels as series.
+//! * [`series`]: channels and playlists as series.
+//! * [`auth`]: signing in (OAuth's password grant) and keeping the tokens fresh.
+//! * [`account`]: what a signed-in account adds (subscriptions, likes, history, playlists).
 //! * [`media`]: artwork and stream paths.
 //! * [`sessions`]: playback reports → resume point, watched mark and view count.
 //!
 //! # Signing in
 //!
-//! Not yet: every public video can be watched without an account, so the sign-in takes an empty
-//! username and password and stores [`ANONYMOUS`], which is never sent anywhere. Signing in to an
-//! account (PeerTube's OAuth password grant, its subscriptions and watch history) is stage 2.
+//! Either way: every public video can be watched without an account, so an empty username and
+//! password sign in as a visitor and store [`ANONYMOUS`], which is never sent anywhere. A username
+//! and password sign in to that account on the instance ([`auth`]): the password is traded once
+//! for OAuth tokens, and only the tokens are kept.
 //!
 //! # Federated files
 //!
@@ -53,13 +60,15 @@
 //! files live on its own instance (or that instance's object storage). Its stream is therefore an
 //! absolute URL on another host ([`media::stream_url`]), while its pictures are served by the
 //! instance the app browses.
+pub(crate) mod account;
 pub(crate) mod api;
+pub(crate) mod auth;
 pub(crate) mod cache;
-pub(crate) mod channels;
 pub(crate) mod convert;
 pub(crate) mod gateway;
 pub(crate) mod ids;
 pub(crate) mod media;
+pub(crate) mod series;
 pub(crate) mod sessions;
 
 #[cfg(test)]
@@ -67,8 +76,7 @@ mod tests;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// The credential stored for a visitor (no account). It is never sent: nothing here sends a
-/// credential yet.
+/// The credential stored for a visitor (no account). It is never sent.
 pub(crate) const ANONYMOUS: &str = "peertube-visitor";
 
 /// The product name the gateway reports for a PeerTube instance (`PublicSystemInfo.ProductName`).

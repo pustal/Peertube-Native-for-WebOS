@@ -126,11 +126,13 @@ fn a_list_video_without_files_or_description_still_converts() {
 
 #[test]
 fn the_libraries_are_three_movie_libraries_and_the_channels() {
-    let all = convert::views("s");
+    let all = convert::views("s", false);
     let views: QueryResult<BaseItemDto> = serde_json::from_value(convert::query_result(all, 4, 0)).unwrap();
     let kinds: Vec<_> = views.items.iter().map(|v| (v.name.as_str(), v.collection_type.as_deref().unwrap_or(""))).collect();
     assert_eq!(kinds, [("Recent", "movies"), ("Trending", "movies"), ("Local", "movies"), ("Channels", "tvshows")]);
     assert!(views.items.iter().all(|v| crate::jf::convert::section(v).is_some()), "the app accepts every view as a library");
+    let signed_in: Vec<String> = convert::views("s", true).iter().filter_map(|v| v["Name"].as_str().map(str::to_string)).collect();
+    assert_eq!(signed_in, ["Subscriptions", "Recent", "Trending", "Local", "Channels", "Playlists"], "an account adds its own two");
 }
 
 #[test]
@@ -181,4 +183,30 @@ fn the_probe_answer_is_one_the_sign_in_accepts() {
     super::set_active_for_test(false);
     assert!(accepted, "a PeerTube instance is accepted");
     assert!(jellyfin_refused, "and a Jellyfin server is not, in Native PeerTube");
+}
+
+#[test]
+fn a_signed_in_answer_resumes_where_the_account_stopped() {
+    let _serial = nj_base::testlock::serial();
+    let mut v = video_fixture();
+    v["id"] = json!(4201);
+    v["userHistory"] = json!({ "currentTime": 125 });
+    let it: BaseItemDto = serde_json::from_value(convert::video(&v, 610, "s", ids::RECENT_VIEW).unwrap()).unwrap();
+    let ud = it.user_data.expect("user data");
+    assert_eq!(ud.playback_position_ticks, 1_250_000_000, "the account's history is the resume point");
+    assert!(!ud.played);
+    let mut done = video_fixture();
+    done["id"] = json!(4202);
+    done["userHistory"] = json!({ "currentTime": 595 });
+    let it: BaseItemDto = serde_json::from_value(convert::video(&done, 610, "s", ids::RECENT_VIEW).unwrap()).unwrap();
+    let ud = it.user_data.unwrap();
+    assert!(ud.played && ud.playback_position_ticks == 0, "stopped in the last 30 seconds: watched");
+}
+
+#[test]
+fn playlist_and_subscription_ids_are_series_and_views_the_app_reads() {
+    let playlist = ids::series_guid(ids::Source::Playlist(12)).unwrap();
+    assert_eq!(ids::series_of(&playlist), Some(ids::Source::Playlist(12)));
+    let views: Vec<BaseItemDto> = convert::views("s", true).into_iter().map(|v| serde_json::from_value(v).unwrap()).collect();
+    assert!(views.iter().all(|v| crate::jf::convert::section(v).is_some()), "the account's libraries are libraries too");
 }

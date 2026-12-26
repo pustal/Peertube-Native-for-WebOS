@@ -75,6 +75,19 @@ fn update(server: u64, video: u64, f: impl FnOnce(&mut Progress)) {
     }
 }
 
+/// Start video `video`'s progress from the account's watch history (`at` seconds into a video of
+/// `duration`), unless this run already has progress of its own for it, which is newer. A point
+/// within the last 30 seconds is a finished video.
+pub(crate) fn seed(server: u64, video: u64, at: f64, duration: f64) {
+    let Ok(mut t) = progress_table().lock() else { return };
+    if t.contains_key(&(server, video)) || at <= 0.0 {
+        return;
+    }
+    let finished = duration > 0.0 && at >= duration - END_ZONE_S;
+    // No `at`: a history entry is older than anything watched in this run, and sorts after it.
+    t.insert((server, video), Progress { position: if finished { 0.0 } else { at }, played: finished, at: None });
+}
+
 /// Mark a video watched (finished, no resume point) or unwatched (no mark, no resume point).
 pub(crate) fn set_played(server: u64, video: u64, played: bool) {
     update(server, video, |p| {
@@ -83,12 +96,13 @@ pub(crate) fn set_played(server: u64, video: u64, played: bool) {
     });
 }
 
-/// The videos with a resume point on instance `server`, the most recently watched first.
+/// The videos with a resume point watched in this run on instance `server`, the most recently
+/// watched first (a resume point only learned from the account's history is the history's to list).
 pub(crate) fn resumable(server: u64, limit: usize) -> Vec<u64> {
     let Ok(t) = progress_table().lock() else { return Vec::new() };
     let mut list: Vec<(Instant, u64)> = t.iter()
         .filter(|((s, _), p)| *s == server && p.position > 0.0)
-        .map(|((_, v), p)| (p.at.unwrap_or_else(Instant::now), *v))
+        .filter_map(|((_, v), p)| Some((p.at?, *v)))
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0));
     list.into_iter().take(limit).map(|(_, v)| v).collect()
@@ -247,6 +261,19 @@ mod tests {
         v.report(Report::Progress, 80.0, false, t0 + Duration::from_secs(80));
         let w = v.report(Report::Stop, 90.0, false, t0 + Duration::from_secs(90));
         assert!(w.finished && w.keep.is_none() && w.view.is_none(), "{w:?}");
+    }
+
+    #[test]
+    fn the_history_seeds_progress_but_never_overrides_this_runs_own() {
+        let _serial = nj_base::testlock::serial();
+        seed(903, 1, 120.0, 600.0);
+        assert_eq!(progress(903, 1).position, 120.0);
+        seed(903, 2, 590.0, 600.0);
+        assert!(progress(903, 2).played && progress(903, 2).position == 0.0, "a point at the very end is a finished video");
+        update(903, 3, |p| p.position = 50.0);
+        seed(903, 3, 400.0, 600.0);
+        assert_eq!(progress(903, 3).position, 50.0, "this run's progress is newer than the history");
+        assert!(resumable(903, 10) == [3], "only what this run watched is listed from memory");
     }
 
     #[test]

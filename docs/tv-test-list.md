@@ -18,6 +18,33 @@ suspended and resumed.
 Good instances to try: a small one, a large federated one, and one known to serve
 **only HLS** (to check the "not yet" path below).
 
+## 0.2.0 — signing in
+
+TV: · webOS:
+
+- [ ] ★ **Sign in with a username and password** on an instance where you have an
+      account; the account's name shows in the app.
+- [ ] A wrong password is refused with the "did not work" message.
+- [ ] An account with two-factor authentication is refused, and the event log says
+      why.
+- [ ] On a plain `http://` instance, the app asks once before sending the password.
+- [ ] The **Subscriptions** library lists the newest videos of the channels you follow.
+- [ ] Favourite (star) a channel: you are subscribed to it on the instance (check in
+      a web browser), and it shows under Favourites. Unstar it: unsubscribed.
+- [ ] Favourite (star) a video: it is liked on the instance. Unstar: the like goes.
+- [ ] The **Playlists** library lists your playlists, Watch later included; each
+      opens with Play and Shuffle and its videos in the playlist's order.
+- [ ] ★ Stop a video part-way, **close the app**, open it again: Continue watching
+      still lists it, and it resumes where you stopped. The instance's web interface
+      shows the same point in your history.
+- [ ] A video stopped part-way in a web browser shows under Continue watching on the
+      TV and resumes there.
+- [ ] Mark a video unwatched: it leaves your history on the instance (PeerTube 6 or
+      newer).
+- [ ] ★ **A day later** (the access token lives a day), the app still works without
+      signing in again: the sign-in renewed itself. After a restart too.
+- [ ] Signing out, then back in as a visitor (both fields empty), still works.
+
 ## 0.1.0 — first release: browse without an account, play web videos
 
 TV: · webOS:

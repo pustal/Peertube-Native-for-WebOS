@@ -22,7 +22,8 @@
 //!
 //! # Series, seasons and episodes
 //!
-//! A channel holds videos in an order, so it is shown as a **series** ([`Source`]): its page has
+//! A channel holds videos in an order, and so does a playlist, so each is shown as a **series**
+//! ([`Source`]): its page has
 //! the app's Play, Shuffle and episode list, and its videos play one after another. Those ids pack
 //! more than one PeerTube id into the 12 digits ([`series_guid`], [`season_guid`],
 //! [`episode_guid`]):
@@ -50,6 +51,8 @@ pub(crate) enum Kind {
     Channel = 2,
     /// A video category (the instance's list, `/api/v1/videos/categories`): the genre filter.
     Category = 3,
+    /// A video playlist (only ever inside a [`Source`]).
+    Playlist = 4,
     /// A [`Source`] shown as a series ([`series_guid`]).
     Series = 7,
     /// One season (a run of [`SEASON_SIZE`] videos) of a series ([`season_guid`]).
@@ -70,6 +73,7 @@ impl Kind {
             1 => Self::Video,
             2 => Self::Channel,
             3 => Self::Category,
+            4 => Self::Playlist,
             7 => Self::Series,
             8 => Self::Season,
             9 => Self::Episode,
@@ -89,6 +93,10 @@ pub(crate) const TRENDING_VIEW: u64 = 2;
 pub(crate) const LOCAL_VIEW: u64 = 3;
 /// The *Channels* library: the instance's channels, as series.
 pub(crate) const CHANNELS_VIEW: u64 = 4;
+/// The *Subscriptions* library (signed in): the newest videos of the channels the account follows.
+pub(crate) const SUBSCRIPTIONS_VIEW: u64 = 5;
+/// The *Playlists* library (signed in): the account's own playlists, as series.
+pub(crate) const PLAYLISTS_VIEW: u64 = 6;
 
 /// How many videos one season of a series holds. A long channel is cut into seasons of this many,
 /// so no screen ever loads more than this at once.
@@ -98,6 +106,7 @@ pub(crate) const SEASON_SIZE: u64 = 100;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Source {
     Channel(u64),
+    Playlist(u64),
 }
 
 /// The largest source id a series id can carry (5 hex digits).
@@ -110,6 +119,7 @@ impl Source {
     pub(crate) fn parts(self) -> (Kind, u64) {
         match self {
             Self::Channel(n) => (Kind::Channel, n),
+            Self::Playlist(n) => (Kind::Playlist, n),
         }
     }
 
@@ -117,6 +127,7 @@ impl Source {
     pub(crate) fn of(kind: Kind, n: u64) -> Option<Self> {
         match kind {
             Kind::Channel => Some(Self::Channel(n)),
+            Kind::Playlist => Some(Self::Playlist(n)),
             _ => None,
         }
     }
@@ -130,11 +141,6 @@ impl Source {
 
     fn unpacked(v: u64) -> Option<Self> {
         Self::of(Kind::from_digit((v >> 20) as u32 & 0xf)?, v & MAX_SOURCE)
-    }
-
-    /// The source's own PeerTube number.
-    pub(crate) fn number(self) -> u64 {
-        self.parts().1
     }
 }
 
@@ -282,6 +288,18 @@ mod tests {
         assert_eq!(video_of(&guid(Kind::Video, 77)), Some(77));
         assert_eq!(series_of(&episode), None, "an episode is not a series");
         assert_eq!(video_of(&series), None);
+    }
+
+    #[test]
+    fn a_channel_and_a_playlist_of_the_same_number_are_two_series() {
+        let channel = series_guid(Source::Channel(9)).unwrap();
+        let playlist = series_guid(Source::Playlist(9)).unwrap();
+        assert_ne!(channel, playlist);
+        assert_eq!(series_of(&playlist), Some(Source::Playlist(9)));
+        let a = episode_guid(Source::Channel(9), 5).unwrap();
+        let b = episode_guid(Source::Playlist(9), 5).unwrap();
+        assert_ne!(crate::jf::ids::intern(&a), crate::jf::ids::intern(&b), "one video in two series is two episodes");
+        assert_eq!((video_of(&a), video_of(&b)), (Some(5), Some(5)));
     }
 
     #[test]

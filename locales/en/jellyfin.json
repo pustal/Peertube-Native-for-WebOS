@@ -80,7 +80,7 @@
     "description": "PeerTube sign-in: explanation beside the server address field"
   },
   "jellyfin.login.credentials_intro": {
-    "value": "Leave Username and Password empty to browse as a visitor. Signing in with an account comes in a later version.",
+    "value": "Sign in with your account on this instance, or leave Username and Password empty to browse as a visitor.",
     "description": "PeerTube sign-in: explanation beside the username and password fields"
   },
   "jellyfin.login.quick_connect_intro": {
@@ -156,7 +156,7 @@
     "description": "PeerTube sign-in error: the server's first-run setup is incomplete"
   },
   "jellyfin.login.error_credentials": {
-    "value": "Signing in with an account is not available yet. Leave Username and Password empty to browse as a visitor.",
+    "value": "That did not work. Check the username and password (an account with two-factor authentication cannot sign in here yet), or leave both empty to browse as a visitor.",
     "description": "PeerTube sign-in error: wrong username or password"
   },
   "jellyfin.login.error_quick_connect_off": {

@@ -65,6 +65,7 @@ static VIDEO_ART: Map<VideoArt> = Map::new();
 static CHANNELS: Map<ChannelInfo> = Map::new();
 static STREAMS: Map<String> = Map::new();
 static DURATIONS: Map<f64> = Map::new();
+static PLAYLIST_ART: Map<Option<String>> = Map::new();
 
 /// Remember video `id`'s pictures on instance `server` (an [`super::ids::server_number`]).
 pub(crate) fn put_video_art(server: u64, id: u64, art: VideoArt) {
@@ -94,6 +95,16 @@ pub(crate) fn put_duration(server: u64, id: u64, seconds: f64) {
 /// Video `id`'s length in seconds, when a listing or page has shown it.
 pub(crate) fn duration(server: u64, id: u64) -> Option<f64> {
     DURATIONS.get(server, id)
+}
+
+/// Remember playlist `id`'s picture (its `thumbnailPath`; `None` for a playlist without one).
+pub(crate) fn put_playlist_art(server: u64, id: u64, thumbnail: Option<String>) {
+    PLAYLIST_ART.put(server, id, thumbnail);
+}
+
+/// Playlist `id`'s picture, when a listing or page has shown the playlist.
+pub(crate) fn playlist_art(server: u64, id: u64) -> Option<String> {
+    PLAYLIST_ART.get(server, id).flatten()
 }
 
 /// Remember the file URL a playback of video `id` was negotiated to play.

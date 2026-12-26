@@ -6,7 +6,8 @@
 //! | `/Items/{video}/Images/Primary`           | the video's `thumbnailPath`                     |
 //! | `/Items/{video}/Images/Backdrop` / `Thumb`| the video's `previewPath` (the large picture)   |
 //! | `/Items/{episode}/Images/…`               | the same, for the episode's video               |
-//! | `/Items/{series, season or channel}/…`    | the channel's avatar (`Primary`) or banner      |
+//! | `/Items/{series, season or channel}/…`    | the channel's avatar (`Primary`) or banner, or  |
+//! |                                           | a playlist's thumbnail                          |
 //! | `/Videos/{video}/stream…`                 | the progressive file the playback negotiated    |
 //!
 //! None of these follow from the id alone ([`super::cache`] says why), so they are read from what
@@ -67,12 +68,15 @@ pub(crate) fn image_path(client: &Client, jf_path: &str) -> Option<String> {
     let (guid, picture) = artwork_request(jf_path)?;
     let server = server_of(client);
     let (kind, n) = ids::parse(guid)?;
-    let channel = |id: u64| {
-        let info = cache::channel(server, id)?;
-        match picture {
-            Picture::Primary => info.avatar,
-            Picture::Wide => info.banner.or(info.avatar),
+    let source = |s: ids::Source| match s {
+        ids::Source::Channel(id) => {
+            let info = cache::channel(server, id)?;
+            match picture {
+                Picture::Primary => info.avatar,
+                Picture::Wide => info.banner.or(info.avatar),
+            }
         }
+        ids::Source::Playlist(id) => cache::playlist_art(server, id),
     };
     match kind {
         Kind::Video | Kind::Episode => {
@@ -82,9 +86,10 @@ pub(crate) fn image_path(client: &Client, jf_path: &str) -> Option<String> {
                 Picture::Wide => art.preview.or(art.thumbnail),
             }
         }
-        Kind::Channel => channel(n),
-        Kind::Series => channel(ids::series_of(guid)?.number()),
-        Kind::Season => channel(ids::season_of(guid)?.0.number()),
+        Kind::Channel => source(ids::Source::Channel(n)),
+        Kind::Playlist => source(ids::Source::Playlist(n)),
+        Kind::Series => source(ids::series_of(guid)?),
+        Kind::Season => source(ids::season_of(guid)?.0),
         Kind::Category | Kind::View | Kind::User | Kind::Server => None,
     }
 }

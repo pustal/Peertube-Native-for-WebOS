@@ -500,6 +500,9 @@ fn carries_credential(path: &str, headers: &[&str]) -> bool {
         // A Jellyfin sign-in carries the password (or the Quick Connect secret) in its BODY: it is
         // a credential whatever its headers say.
         || path.to_ascii_lowercase().starts_with("/users/authenticate")
+        // A PeerTube sign-in (`peertube::auth`) carries the password, or the refresh token, in
+        // its form body: the OAuth token endpoint is a credential whatever its headers say.
+        || path.to_ascii_lowercase().starts_with("/api/v1/users/token")
         || path.to_ascii_lowercase().contains("x-plex-token=")
         || headers.iter().any(|header| {
             header.split_once(':').is_some_and(|(name, _)| {
@@ -1248,6 +1251,19 @@ mod tests {
         }
         assert!(!carries_credential("/System/Info/Public", &[ACCEPT_JSON]), "the anonymous probe carries nothing");
         assert!(!carries_credential("/Users/Public", &[ACCEPT_JSON]));
+    }
+
+    /// A PeerTube sign-in posts the password (or a refresh token) to the OAuth token endpoint, and
+    /// every signed-in call carries `Authorization: Bearer`: both are credentials over plaintext,
+    /// while a visitor's calls carry none.
+    #[test]
+    fn a_peertube_sign_in_and_its_bearer_token_are_credentials() {
+        let origin = Origin::parse("http://192.168.1.20:9000").unwrap();
+        assert!(carries_credential("/api/v1/users/token", &[ACCEPT_JSON]));
+        assert!(!credential_transport_allowed_by_policy(&origin, "/api/v1/users/token", &[ACCEPT_JSON], CredentialPolicy::HttpsOnly));
+        assert!(carries_credential("/api/v1/users/me", &[ACCEPT_JSON, "Authorization: Bearer abc"]));
+        assert!(!carries_credential("/api/v1/videos?count=5", &[ACCEPT_JSON]), "a visitor's listing carries nothing");
+        assert!(!carries_credential("/api/v1/oauth-clients/local", &[ACCEPT_JSON]), "the public client id is no credential");
     }
 
     /// A Stash server's API key and session cookie are credentials: over plaintext they need the
