@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.7.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists, likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.8.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Native PeerTube is **early**. Version 0.7.0 browses PeerTube instances with or w
 | 5 | Captions (PeerTube's WebVTT files, as subtitles), and choosing the resolution on the video page (*Version*) | **0.5.0** |
 | 6 | Live streams: played from their HLS playlist, and a *Live* library | **0.6.0** |
 | 7 | Comments, read on the video page (its Comments column, and a sheet of the newest) | **0.7.0** |
+| 8 | Adding a video to your playlists from the TV, and editing them (rename, reorder, remove) | **0.8.0** |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
@@ -48,6 +49,7 @@ PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) 
 - **Captions**: a video's captions are its subtitle tracks, in the player's Subtitles menu and the video page's *Audio & Subtitles*, chosen by your subtitle language preferences like any other. Ones made by speech recognition say *(auto)*.
 - **Resolution**: on the video page, *Version* lists **Automatic** (the largest resolution the quality limit allows) and each resolution the video has.
 - **Progress**: a video stopped part-way is listed under Continue watching and resumes. Signed in, it is kept in your account's watch history on the instance (so it survives the app closing, and shows on your other devices), and marking a video unwatched removes it from the history; as a visitor it is kept until the app closes. The instance counts your view, as with PeerTube's own player.
+- **Playlists** (signed in): *Add to playlist* on a video's page puts it in one of your playlists, or a new private one; the editor renames a playlist, moves its videos and takes them out. Your playlists are the *Playlists* library. A video found with Sepia Search cannot be added.
 - **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and Favourites lists the channels you follow; a video's favourite star likes it.
 - **GitHub and Ko-fi** (Settings → About): each opens a page with its address and a QR code to scan with your phone.
 - **PIN lock** (Settings → PIN lock) and **Magic Remote** pointing, from Native Stash and Native Jelly.
@@ -110,7 +112,8 @@ python3 tools/mkicons.py assets/logo-master.png --out-dir=pkg/nightly --sizes=80
 
 ```
 rust-modules/src/peertube/ the PeerTube adapter: REST transport, sign-in, conversion, the request
-                          gateway, channels and playlists as series, the account's features,
+                          gateway, channels and playlists as series, playlist editing, the
+                          account's features,
                           media paths and playback reports (see its mod.rs)
 rust-modules/src/stash/   Native Stash's Stash adapter, carried over and switched off
 rust-modules/src/         the application, from Native Jelly: screens, stores, player, UI framework

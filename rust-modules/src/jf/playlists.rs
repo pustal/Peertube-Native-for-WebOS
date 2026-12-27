@@ -653,4 +653,99 @@ mod tests {
         });
         assert_eq!(result, Err(Error::Failed));
     }
+
+    /// **Native PeerTube**: this editor, unchanged, against the PeerTube adapter
+    /// (`peertube::playlists`), against a local server answering as a PeerTube instance does. Each
+    /// Jellyfin call becomes PeerTube's: the list, a new private playlist holding the video, an
+    /// add that is already there, a move, a removal, a rename.
+    #[test]
+    fn the_editor_edits_a_peertube_accounts_playlists() {
+        use std::io::{Read, Write};
+        let _serial = nj_base::testlock::serial();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen = log.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut c) = conn else { return };
+                let mut req = Vec::new();
+                let mut b = [0u8; 4096];
+                let head_end = loop {
+                    let Ok(n) = c.read(&mut b) else { break None };
+                    if n == 0 { break None; }
+                    req.extend_from_slice(&b[..n]);
+                    if let Some(i) = req.windows(4).position(|w| w == b"\r\n\r\n") { break Some(i + 4); }
+                };
+                let Some(head_end) = head_end else { continue };
+                let head = String::from_utf8_lossy(&req[..head_end]).to_string();
+                let length: usize = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0))).unwrap_or(0);
+                while req.len() < head_end + length {
+                    let Ok(n) = c.read(&mut b) else { break };
+                    if n == 0 { break; }
+                    req.extend_from_slice(&b[..n]);
+                }
+                let line = head.lines().next().unwrap_or("").to_string();
+                let mut parts = line.split(' ');
+                let (method, path) = (parts.next().unwrap_or("").to_string(), parts.next().unwrap_or("").to_string());
+                let body = String::from_utf8_lossy(&req[head_end..]).to_string();
+                seen.lock().unwrap().push(format!("{method} {path} {body}").trim_end().to_string());
+                let plain = path.split('?').next().unwrap_or("");
+                let video = json!({ "id": 7, "uuid": "u7", "name": "Sintel", "duration": 60 });
+                let answer = match (method.as_str(), plain) {
+                    ("GET", "/api/v1/users/me") => json!({ "username": "ana", "account": { "name": "ana" } }),
+                    ("GET", "/api/v1/accounts/ana/video-playlists") => json!({ "total": 1, "data": [
+                        { "id": 12, "displayName": "Talks", "videosLength": 2, "privacy": { "id": 3 } } ] }),
+                    ("POST", "/api/v1/video-playlists") => json!({ "videoPlaylist": { "id": 13, "uuid": "p13" } }),
+                    ("POST", "/api/v1/video-playlists/13/videos") => json!({ "videoPlaylistElement": { "id": 90 } }),
+                    ("GET", "/api/v1/video-playlists/12/videos") => json!({ "total": 2, "data": [
+                        { "id": 51, "position": 1, "video": video.clone() },
+                        { "id": 52, "position": 2, "video": { "id": 8, "uuid": "u8", "name": "Tears", "duration": 70 } } ] }),
+                    ("POST", "/api/v1/video-playlists/12/videos/reorder") | ("DELETE", "/api/v1/video-playlists/12/videos/51")
+                    | ("PUT", "/api/v1/video-playlists/12") => Value::Null,
+                    _ => json!({ "error": "unexpected" }),
+                };
+                let status = if answer.get("error").is_some() { "404 Not Found" } else if answer.is_null() { "204 No Content" } else { "200 OK" };
+                let text = if answer.is_null() { String::new() } else { answer.to_string() };
+                let _ = c.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).as_bytes());
+            }
+        });
+        crate::peertube::set_active_for_test(true);
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let token = crate::peertube::auth::Token { access: "a".into(), refresh: "r".into(), expires_at: u64::MAX / 2 }.encode();
+        let client = crate::catalog::Client::for_test(origin, &token);
+        let mut send = |method: Method, path: &str, payload: Option<Value>| -> Result<Vec<u8>, Error> {
+            let bytes = payload.map(|json| json.to_string());
+            let reply = crate::peertube::gateway::answer(&client, path, method, bytes.as_deref().map(str::as_bytes)).ok_or(Error::Failed)?;
+            if reply.ok() { Ok(reply.body) } else { Err(Error::Failed) }
+        };
+        let video = crate::peertube::ids::guid(crate::peertube::ids::Kind::Video, 7);
+        let list = Request::List.run("ana", &mut send);
+        let playlist = crate::peertube::ids::guid(crate::peertube::ids::Kind::Playlist, 12);
+        let created = Request::Create { name: "Later ".into(), item: Some(ids::rating_key(&video)) }.run("ana", &mut send);
+        let again = Request::Add { playlist: playlist.clone(), item: ids::rating_key(&video) }.run("ana", &mut send);
+        let entries = Request::Entries { playlist: playlist.clone() }.run("ana", &mut send);
+        let moved = Request::Move { playlist: playlist.clone(), entry: "51".into(), index: 1 }.run("ana", &mut send);
+        let removed = Request::Remove { playlist: playlist.clone(), entry: "51".into() }.run("ana", &mut send);
+        let renamed = Request::Rename { playlist: playlist.clone(), name: "Best talks".into() }.run("ana", &mut send);
+        crate::peertube::set_active_for_test(false);
+
+        let Ok(Reply::Lists(lists)) = list else { panic!("list: {list:?}") };
+        assert_eq!((lists.len(), lists[0].name.as_str(), lists[0].count), (1, "Talks", Some(2)));
+        let Ok(Reply::Created(made)) = created else { panic!("create: {created:?}") };
+        assert_eq!(made.id, crate::peertube::ids::guid(crate::peertube::ids::Kind::Playlist, 13));
+        assert!(matches!(again, Ok(Reply::AlreadyPresent)), "{again:?}");
+        let Ok(Reply::Entries(rows)) = entries else { panic!("entries: {entries:?}") };
+        assert_eq!(rows.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["51", "52"], "element ids, unique");
+        assert!(matches!(moved, Ok(Reply::Saved)) && matches!(removed, Ok(Reply::Saved)) && matches!(renamed, Ok(Reply::Saved)));
+        let lines = log.lock().unwrap().clone();
+        let has = |want: &str| lines.iter().any(|l| l.starts_with(want));
+        assert!(has(r#"POST /api/v1/video-playlists {"displayName":"Later","privacy":3}"#), "private, the name trimmed: {lines:?}");
+        assert!(has(r#"POST /api/v1/video-playlists/13/videos {"videoId":7}"#), "{lines:?}");
+        assert!(has(r#"POST /api/v1/video-playlists/12/videos/reorder {"insertAfterPosition":2,"reorderLength":1,"startPosition":1}"#), "{lines:?}");
+        assert!(has("DELETE /api/v1/video-playlists/12/videos/51"), "{lines:?}");
+        assert!(has(r#"PUT /api/v1/video-playlists/12 {"displayName":"Best talks"}"#), "{lines:?}");
+        assert!(!lines.iter().any(|l| l.contains("/video-playlists/12/videos {")), "an add already there sends nothing: {lines:?}");
+    }
 }
+

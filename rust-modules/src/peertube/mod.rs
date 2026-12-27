@@ -47,6 +47,7 @@
 //! * [`media`]: artwork and stream paths.
 //! * [`hls`]: an HLS rendition played as the one fragmented MP4 file it is stored as.
 //! * [`comments`]: a video's newest comments, read with its page.
+//! * [`playlists`]: the account's playlists, edited as Jellyfin's are.
 //! * [`remote`]: videos on other instances, found with Sepia Search and played from their own.
 //! * [`sessions`]: playback reports → resume point, watched mark and view count.
 //!
@@ -73,6 +74,7 @@ pub(crate) mod gateway;
 pub(crate) mod hls;
 pub(crate) mod ids;
 pub(crate) mod media;
+pub(crate) mod playlists;
 pub(crate) mod remote;
 pub(crate) mod series;
 pub(crate) mod sessions;

@@ -38,7 +38,7 @@
 use super::api::{self, ApiError};
 use super::convert::{self, text};
 use super::ids::{self, Kind};
-use super::{account, auth, cache, media, remote, series, sessions};
+use super::{account, auth, cache, media, playlists, remote, series, sessions};
 use crate::catalog::Client;
 use crate::http::{Method, Reply};
 use serde_json::{json, Value};
@@ -163,6 +163,13 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Get, ["Shows", "NextUp"]) => series::next_up(ctx, req),
         (Get, ["Shows", id, "Seasons"]) => series::seasons(ctx, id),
         (Get, ["Shows", id, "Episodes"]) => series::episodes(ctx, req, id),
+        (Get, ["Playlists", id]) => playlists::membership(ctx, id),
+        (Get, ["Playlists", id, "Items"]) => playlists::entries(ctx, req, id),
+        (Post, ["Playlists"]) => playlists::create(ctx, req),
+        (Post, ["Playlists", id]) => playlists::update(ctx, req, id),
+        (Post, ["Playlists", id, "Items"]) => playlists::add(ctx, req, id),
+        (Delete, ["Playlists", id, "Items"]) => playlists::remove(ctx, req, id),
+        (Post, ["Playlists", id, "Items", element, "Move", index]) => playlists::move_to(ctx, id, element, index),
         (Get, ["Shows", ..]) | (Get, ["LiveTv", ..]) | (Get, ["MediaSegments", _]) | (Get, ["Playlists", ..]) => Ok(ok(empty())),
         (Get, ["Localization", "Cultures"]) => Ok(ok(cultures())),
         (Post, ["Sessions", "Playing"]) => session(ctx, req, sessions::Report::Start),
@@ -350,6 +357,10 @@ fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
     }
     let types = req.list("includeitemtypes");
     let has = |t: &str| types.iter().any(|x| x.eq_ignore_ascii_case(t));
+    // The playlist editor's list of the account's playlists (`jf::playlists`).
+    if has("Playlist") && types.len() == 1 {
+        return playlists::list(ctx, req);
+    }
     if req.list("filters").iter().any(|f| f == "IsFavorite") {
         // Favourite channels are the subscribed ones; liked videos have no list in the API.
         if has("Series") && account::signed_in(ctx) {

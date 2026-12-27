@@ -225,6 +225,15 @@ pub(crate) fn parse(guid: &str) -> Option<(Kind, u64)> {
     Some((kind, number))
 }
 
+/// The item id behind a screen's item key: the screens keep Jellyfin's short numeric *rating key*
+/// (`jf::ids::rating_key`), not the id itself, though an id is taken as it is.
+pub(crate) fn of_key(key: &str) -> Option<String> {
+    if parse(key).is_some() {
+        return Some(key.to_string());
+    }
+    crate::jf::ids::guid_of_key(key).filter(|g| parse(g).is_some())
+}
+
 /// The tail of a [`file_source_id`]: not [`MARK`], so a source id is never read as an item id.
 const FILE_MARK: &str = "ff9ee77ebe00";
 
@@ -353,5 +362,15 @@ mod tests {
         assert_eq!(a, server_number("HTTPS://videos.example.org"));
         assert_ne!(a, server_number("https://tube.example.org"));
         assert!(a <= MAX_NUMBER);
+    }
+
+    /// The screens hold an item's short rating key; the adapter's lookups (comments, *Add to
+    /// playlist*) need the id behind it.
+    #[test]
+    fn a_screens_item_key_leads_back_to_the_item_id() {
+        let video = guid(Kind::Video, 77);
+        assert_eq!(of_key(&video).as_deref(), Some(video.as_str()), "an id is taken as it is");
+        assert_eq!(of_key(&crate::jf::ids::rating_key(&video)).as_deref(), Some(video.as_str()));
+        assert_eq!(of_key("not a key"), None);
     }
 }

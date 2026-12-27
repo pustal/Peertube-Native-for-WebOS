@@ -72,7 +72,8 @@ pub(crate) fn for_item(rk: &str) -> Option<Comments> {
     }
     let roster = crate::jf::store::roster();
     let origin = roster.current()?.origin()?;
-    let (server, video) = super::remote::key_of(rk, ids::server_number(&origin.server_url()))?;
+    let guid = ids::of_key(rk)?;
+    let (server, video) = super::remote::key_of(&guid, ids::server_number(&origin.server_url()))?;
     get(server, video)
 }
 

@@ -19,6 +19,21 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.8.0 — adding to playlists
+
+TV: · webOS:
+
+- [ ] ★ Signed in, a video's page offers **Add to playlist**; as a visitor it does not, nor does a
+      video found with Sepia Search.
+- [ ] ★ It lists your account's playlists (Watch later among them, if the instance lists it); picking
+      one adds the video, and the video shows in that playlist in the *Playlists* library.
+- [ ] Adding a video already in the playlist says it is already there, and adds nothing.
+- [ ] **New playlist** with a name: it appears on the instance's web interface as **private**,
+      holding the video.
+- [ ] In the editor: rename a playlist, move a video up and down, take one out; the web interface
+      agrees after each.
+- [ ] ★ Comments (the 0.7.0 list below) now actually show: this release fixes their lookup.
+
 ## 0.7.0 — comments
 
 TV: · webOS:
