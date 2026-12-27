@@ -43,7 +43,7 @@ sees the words you search for, along with your television's network address, as 
 use does. Nothing that signs you in is sent to it. Its own privacy terms apply to what it receives.
 
 A video found this way that the instance you browse does not know is opened and played from its own
-instance, as a visitor: its page and files come from that instance (no password, key or token is
+instance, as a visitor: its page, captions and files come from that instance (no password, key or token is
 sent to it), and while it plays Native PeerTube tells that instance it is being watched
 (`POST /api/v1/videos/{uuid}/views`, with the position), as PeerTube's own player does. Where you
 stopped such a video is kept in memory only, until the app closes; it is not saved in your

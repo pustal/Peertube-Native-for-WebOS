@@ -122,7 +122,21 @@ pub(crate) fn stream_url(client_server: u64, jf_path: &str) -> Option<String> {
 pub(crate) fn rewrite(client: &Client, jf_path: &str) -> String {
     image_path(client, jf_path)
         .or_else(|| stream_url(server_of(client), jf_path))
+        .or_else(|| caption_url(server_of(client), jf_path))
         .unwrap_or_else(|| jf_path.to_string())
+}
+
+/// The caption file behind a subtitle stream's path (`/Videos/{id}/{source}/Subtitles/{index}/…`,
+/// [`super::convert::subtitle_path`]; the player asks for `Stream.srt` whatever the format), from
+/// the captions the playback was negotiated with. An absolute URL, or a path on the instance.
+pub(crate) fn caption_url(client_server: u64, jf_path: &str) -> Option<String> {
+    let path = jf_path.split('?').next().unwrap_or(jf_path);
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let ["Videos", guid, _source, "Subtitles", index, ..] = parts.as_slice() else { return None };
+    let index: usize = index.parse().ok()?;
+    let (server, video) = super::remote::key_of(guid, client_server)?;
+    let k = index.checked_sub(super::convert::FIRST_SUBTITLE)?;
+    super::cache::captions(server, video).get(k).map(|c| c.url.clone())
 }
 
 /// Whether a rewritten path is an absolute URL (a file on another host) rather than a path on the

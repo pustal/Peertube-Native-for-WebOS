@@ -2,6 +2,7 @@
 //! choice, and the conversion of PeerTube objects into the item model, checked by deserializing
 //! the converted JSON into the very DTOs the rest of the app reads.
 use super::convert;
+use super::{cache, media};
 use super::gateway::test_support::*;
 use super::ids::{self, Kind};
 use crate::http::Method;
@@ -233,3 +234,77 @@ fn playlist_and_subscription_ids_are_series_and_views_the_app_reads() {
     let views: Vec<BaseItemDto> = convert::views("s", true).into_iter().map(|v| serde_json::from_value(v).unwrap()).collect();
     assert!(views.iter().all(|v| crate::jf::convert::section(v).is_some()), "the account's libraries are libraries too");
 }
+
+#[test]
+fn captions_become_external_webvtt_subtitle_streams() {
+    let list = json!({ "total": 3, "data": [
+        { "language": { "id": "en", "label": "English" }, "captionPath": "/lazy-static/video-captions/a-en.vtt" },
+        { "language": { "id": "pt-BR", "label": "Portuguese (Brazil)" }, "fileUrl": "https://cdn.example/a-pt.vtt", "automaticallyGenerated": true },
+        { "language": { "id": "fr", "label": "French" } },
+    ] });
+    let local = convert::captions(&list, None);
+    assert_eq!(local.len(), 2, "a caption without a file is left out");
+    assert_eq!(local[0].url, "/lazy-static/video-captions/a-en.vtt", "a path on the instance");
+    assert_eq!(local[1].url, "https://cdn.example/a-pt.vtt");
+    assert!(local[1].automatic);
+    assert_eq!(convert::captions(&list, Some("https://other.example"))[0].url, "https://other.example/lazy-static/video-captions/a-en.vtt",
+        "a remote video's relative path is made absolute against its instance");
+
+    let v = video_fixture();
+    let files = convert::web_files(&v);
+    let src = convert::media_source_for(&v, "vid", &files[0], &local).unwrap();
+    let streams = src["MediaStreams"].as_array().unwrap();
+    assert_eq!(streams.len(), 4);
+    assert_eq!(streams[3]["DisplayTitle"], "Portuguese (Brazil) (auto)", "speech recognition says so");
+    assert_eq!(streams[2]["DeliveryUrl"], "/Videos/vid/vid/Subtitles/2/0/Stream.vtt");
+    assert_eq!((streams[2]["Index"].as_i64(), streams[2]["IsExternal"].as_bool()), (Some(2), Some(true)));
+}
+
+#[test]
+fn a_subtitle_path_reads_back_to_its_caption_file() {
+    let _serial = nj_base::testlock::serial();
+    let guid = ids::guid(Kind::Video, 77);
+    cache::put_captions(903, 77, vec![
+        cache::Caption { url: "/lazy-static/video-captions/a-en.vtt".into(), ..Default::default() },
+        cache::Caption { url: "https://cdn.example/a-pt.vtt".into(), ..Default::default() },
+    ]);
+    let path = |i: usize| format!("/Videos/{guid}/{guid}/Subtitles/{i}/0/Stream.srt?api_key=x");
+    assert_eq!(media::caption_url(903, &path(2)).as_deref(), Some("/lazy-static/video-captions/a-en.vtt"));
+    assert_eq!(media::caption_url(903, &path(3)).as_deref(), Some("https://cdn.example/a-pt.vtt"));
+    assert_eq!(media::caption_url(903, &path(4)), None, "no such caption");
+    assert_eq!(media::caption_url(903, &path(1)), None, "the audio is not a caption");
+    assert_eq!(media::caption_url(904, &path(2)), None, "another instance's video of that number");
+    assert_eq!(media::caption_url(903, &format!("/Videos/{guid}/stream.mp4")), None);
+}
+
+#[test]
+fn each_resolution_is_a_version_after_automatic() {
+    let v = video_fixture();
+    let id = ids::guid(Kind::Video, 42);
+    let sources = convert::media_sources(&v, &id);
+    let names: Vec<&str> = sources.iter().map(|s| s["Name"].as_str().unwrap_or("")).collect();
+    assert_eq!(names[1..], ["1080p", "720p", "360p"]);
+    assert_eq!(sources[0]["Id"].as_str(), Some(id.as_str()), "Automatic is the item itself");
+    for (s, h) in sources[1..].iter().zip([1080, 720, 360]) {
+        assert_eq!(ids::file_height(&id, s["Id"].as_str().unwrap()), Some(h));
+        assert_eq!(s["MediaStreams"][0]["Height"].as_i64(), Some(h));
+    }
+    let mut one = video_fixture();
+    one["files"] = json!([one["files"][0].clone()]);
+    assert_eq!(convert::media_sources(&one, &id).len(), 1, "one file: nothing to choose");
+}
+
+#[test]
+fn a_file_source_id_is_never_an_item_id_and_belongs_to_its_video() {
+    let id = ids::guid(Kind::Video, 42);
+    let source = ids::file_source_id(&id, 720).unwrap();
+    assert_eq!(source.len(), 32);
+    assert!(ids::parse(&source).is_none());
+    assert_eq!(ids::file_height(&id, &source.to_uppercase()), Some(720));
+    assert_eq!(ids::file_height(&ids::guid(Kind::Video, 43), &source), None, "another video's version");
+    assert_eq!(ids::file_height(&id, &id), None, "the item itself is Automatic");
+    assert_eq!(ids::file_source_id("not an id", 720), None);
+    let remote = ids::guid(Kind::Remote, ids::remote_number("9c9de5e8-0a1e-484a-b099-e80766180a6d"));
+    assert_eq!(ids::file_height(&remote, &ids::file_source_id(&remote, 0).unwrap()), Some(0));
+}
+

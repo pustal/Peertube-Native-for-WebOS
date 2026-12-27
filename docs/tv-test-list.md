@@ -19,6 +19,34 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.5.0 — captions, resolutions
+
+TV: · webOS:
+
+You need a video with captions (PeerTube shows a *CC* in its player) and one with several
+resolutions; most transcoded videos have several.
+
+### Captions
+
+- [ ] ★ A video with captions: the player's Subtitles menu lists them by language. Choosing one
+      shows it, **in time** with the speech; Off hides it.
+- [ ] The video page's *Audio & Subtitles* lists them too, and the choice carries into the player.
+- [ ] With a preferred subtitle language set (Settings → Subtitles) that the video has, that
+      caption comes on by itself.
+- [ ] A caption made by speech recognition is named "… (auto)".
+- [ ] An HLS-only video's captions work as a web video's do.
+- [ ] A video found with Sepia Search (0.4.0): its captions come from its own instance and show.
+- [ ] A video without captions plays as before; the event log shows no error about captions.
+
+### Resolution
+
+- [ ] ★ The video page of a video with several resolutions shows **Version**: *Automatic*, then
+      each resolution, largest first.
+- [ ] ★ Picking a smaller one (say 480p) plays that file (the player's info panel shows 480 lines;
+      the event log names the `-480` file).
+- [ ] *Automatic* follows the quality limit in Settings, as before.
+- [ ] A video with one resolution shows no Version pill.
+
 ## 0.4.0 — several instances, Sepia Search
 
 TV: · webOS:

@@ -126,6 +126,16 @@ pub(crate) fn item(v: &Value, server_id: &str) -> Option<Value> {
     convert::video_as(&v, VideoKey { server: SERVER, video: number, id: ids::guid(Kind::Remote, number), own: false }, server_id, ids::RECENT_VIEW)
 }
 
+/// The captions of remote video `number`, from its own instance, their paths made absolute
+/// there. None when it has none or they cannot be read: captions never stop a playback.
+/// **Blocking.**
+pub(crate) fn captions(client: &Client, number: u64) -> Vec<cache::Caption> {
+    let Some(place) = place(number) else { return Vec::new() };
+    get_json(client, &format!("{}/api/v1/videos/{}/captions", place.base, crate::catalog::urlenc_str(&place.uuid)))
+        .map(|list| convert::captions(&list, Some(&place.base)))
+        .unwrap_or_default()
+}
+
 /// One `GET` of an absolute URL and its JSON answer. **Blocking.**
 fn get_json(client: &Client, url: &str) -> Result<Value, ApiError> {
     let reply = client.peertube_send_elsewhere(url, Method::Get, &[crate::http::ACCEPT_JSON], None).ok_or(ApiError::Transport)?;
@@ -335,11 +345,15 @@ mod tests {
         // Its own instance's answer names its watch page there: the local server.
         let mut full = sepia_video();
         full["url"] = json!("{BASE}/w/kkGMgK9ZtnKfYAgnEtQxbv");
-        full["files"] = json!([{ "resolution": { "id": 720 }, "size": 60_000_000, "fileUrl": file }]);
+        full["files"] = json!([{ "resolution": { "id": 720 }, "size": 60_000_000, "fileUrl": file },
+            { "resolution": { "id": 360 }, "size": 15_000_000, "fileUrl": "https://videos.example.net/static/web-videos/s-360.mp4" }]);
         full["description"] = json!("An open movie.");
         let (base, log) = serve(vec![
             ("/search/videos", 200, json!({ "total": 2, "data": [sepia_video(), live] })),
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/views", 204, Value::Null),
+            ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/captions", 200, json!({ "total": 1, "data": [
+                { "language": { "id": "en", "label": "English" }, "captionPath": "/lazy-static/video-captions/s-en.vtt" } ] })),
+            ("/lazy-static/video-captions/s-en.vtt", 200, json!("WEBVTT")),
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d", 200, full),
         ]);
         *SEPIA_FOR_TEST.lock().unwrap() = Some(base.clone());
@@ -363,15 +377,34 @@ mod tests {
         let info: Value = serde_json::from_slice(&reply.body).unwrap();
         assert_eq!(info["MediaSources"][0]["Path"].as_str(), Some(file));
         assert_eq!(info["MediaSources"][0]["Id"].as_str(), Some(crate::jf::ids::normalize(&guid).as_str()));
+        // Its captions are its own instance's, and the player fetches them from there: the
+        // subtitle stream's path (asked for as SubRip, as the player does) reaches the VTT file.
+        let sub = &info["MediaSources"][0]["MediaStreams"][2];
+        assert_eq!((sub["Type"].as_str(), sub["Language"].as_str(), sub["DeliveryMethod"].as_str()), (Some("Subtitle"), Some("en"), Some("External")));
+        let asked = sub["DeliveryUrl"].as_str().unwrap().replace("Stream.vtt", "Stream.srt");
+        let fetched = c.jf_get_file(&asked, &["X-Emby-Token: never-sent"]).expect("fetched");
+        assert_eq!(fetched.body, b"\"WEBVTT\"");
         assert_eq!(super::super::media::stream_url(42, &format!("/Videos/{guid}/stream.mp4?static=true")).as_deref(), Some(file),
             "whichever instance is in use");
         assert_eq!(super::super::media::image_path(&c, &format!("/Items/{guid}/Images/Primary")).as_deref(),
             Some("https://sepiasearch.org/lazy-static/thumbnails/s.jpg"));
 
+        // The video page's *Versions*: Automatic, then each resolution; picking 360p plays it,
+        // answered under the id that was asked for.
+        let sources = page["MediaSources"].as_array().unwrap();
+        assert_eq!(sources.iter().map(|s| s["Name"].as_str().unwrap_or("")).collect::<Vec<_>>()[1..], ["720p", "360p"]);
+        let low = sources[2]["Id"].as_str().unwrap().to_string();
+        let body = json!({ "MediaSourceId": low }).to_string();
+        let reply = super::super::gateway::answer(&c, &format!("/Items/{guid}/PlaybackInfo"), Method::Post, Some(body.as_bytes())).expect("answered");
+        let info: Value = serde_json::from_slice(&reply.body).unwrap();
+        assert_eq!(info["MediaSources"][0]["Path"].as_str(), Some("https://videos.example.net/static/web-videos/s-360.mp4"));
+        assert_eq!(info["MediaSources"][0]["Id"].as_str(), Some(low.as_str()));
+
         report_view(&c, n, 12.7);
         let lines = log.lock().unwrap().clone();
         assert_eq!(lines.last().map(String::as_str), Some(format!("POST /api/v1/videos/{uuid}/views {{\"currentTime\":12}}").as_str()));
-        assert_eq!(lines.len(), 4, "a search, the page, the playback's details, the view: {lines:?}");
+        assert_eq!(lines.len(), 8, "a search, the page, two playbacks' details and captions, the caption, the view: {lines:?}");
+        assert!(lines.iter().any(|l| l == "GET /lazy-static/video-captions/s-en.vtt"), "{lines:?}");
 
         *SEPIA_FOR_TEST.lock().unwrap() = None;
         super::super::set_active_for_test(false);

@@ -8,7 +8,7 @@
 //!
 //! Converting a video or channel also records what its id alone cannot say (its pictures, its
 //! handle, its length) in [`super::cache`], for the media paths to read back.
-use super::cache::{self, ChannelInfo, VideoArt};
+use super::cache::{self, Caption, ChannelInfo, VideoArt};
 use super::ids::{self, Kind};
 use super::sessions;
 use serde_json::{json, Map, Value};
@@ -221,15 +221,36 @@ pub(crate) fn video_as(v: &Value, key: VideoKey, server_id: &str, view: u64) -> 
             obj.insert("Studios".into(), json!([{ "Name": cname, "Id": studio }]));
         }
     }
-    if let Some(source) = media_source(v, &id, None) {
+    let sources = media_sources(v, &id);
+    if let Some(source) = sources.first() {
         if let Some(h) = source["MediaStreams"][0]["Height"].as_i64() {
             obj.insert("Height".into(), json!(h));
             obj.insert("Width".into(), json!(h * 16 / 9));
         }
         obj.insert("MediaStreams".into(), source["MediaStreams"].clone());
-        obj.insert("MediaSources".into(), json!([source]));
+        obj.insert("MediaSources".into(), json!(sources));
     }
     Some(item)
+}
+
+/// A video's media sources, as the video page lists its *Versions*: first the *Automatic* one
+/// (the item's own id; the quality limit picks its file when it plays), then, when there is more
+/// than one resolution to choose from, one per resolution, largest first, each under its
+/// [`ids::file_source_id`]. A listing that carries no files (PeerTube's lists do not) has none.
+pub(crate) fn media_sources(v: &Value, id: &str) -> Vec<Value> {
+    let Some(mut automatic) = media_source(v, id, None) else { return Vec::new() };
+    automatic["Name"] = json!(nj_platform::i18n::msg::browse_detail_version_automatic());
+    let files: Vec<WebFile> = web_files(v).into_iter().filter(|f| f.height > 0).collect();
+    let mut sources = vec![automatic];
+    if files.len() > 1 {
+        sources.extend(files.iter().filter_map(|f| {
+            let mut source = media_source_for(v, id, f, &[])?;
+            source["Id"] = json!(ids::file_source_id(id, f.height)?);
+            source["Name"] = json!(format!("{}p", f.height));
+            Some(source)
+        }));
+    }
+    sources
 }
 
 /// A video's length in seconds (0 for a live stream, or when the answer does not say).
@@ -326,15 +347,49 @@ pub(crate) fn pick_file(files: &[WebFile], duration: f64, max_bitrate: Option<i6
 pub(crate) fn media_source(v: &Value, id: &str, max_bitrate: Option<i64>) -> Option<Value> {
     let files = web_files(v);
     let f = pick_file(&files, number_of_seconds(v), max_bitrate)?;
-    media_source_for(v, id, f)
+    media_source_for(v, id, f, &[])
 }
 
-/// The media source of video `v` (item id `id`) playing file `f`.
+/// The first subtitle stream's index: 0 is the video, 1 the audio.
+pub(crate) const FIRST_SUBTITLE: usize = 2;
+
+/// The path a subtitle stream of item `id` is delivered at, `index` its stream index: the shape
+/// the player fetches an external subtitle by (`jf::playback`), which [`super::media::rewrite`]
+/// reads back to the caption file.
+pub(crate) fn subtitle_path(id: &str, index: usize) -> String {
+    format!("/Videos/{id}/{id}/Subtitles/{index}/0/Stream.vtt")
+}
+
+/// A video's captions, from `GET /api/v1/videos/{id}/captions` (`{"total", "data": [...]}`).
+/// `base` is the instance a remote video lives on: its relative caption paths are made absolute
+/// against it, as its pictures are ([`super::remote::rebased`]). A caption without a file is
+/// left out.
+pub(crate) fn captions(list: &Value, base: Option<&str>) -> Vec<Caption> {
+    list["data"].as_array().into_iter().flatten()
+        .filter_map(|c| {
+            let url = match (text(c, "fileUrl"), text(c, "captionPath")) {
+                (Some(u), _) => u.to_string(),
+                (None, Some(p)) if super::media::is_absolute(p) => p.to_string(),
+                (None, Some(p)) => base.map_or_else(|| p.to_string(), |b| format!("{b}{p}")),
+                (None, None) => return None,
+            };
+            Some(Caption {
+                url,
+                language: c["language"]["id"].as_str().unwrap_or("").to_string(),
+                label: c["language"]["label"].as_str().unwrap_or("").to_string(),
+                automatic: c["automaticallyGenerated"].as_bool() == Some(true),
+            })
+        })
+        .collect()
+}
+
+/// The media source of video `v` (item id `id`) playing file `f`, with `captions` as external
+/// WebVTT subtitle streams the player fetches by itself.
 ///
 /// PeerTube reports no codecs, so they follow from the container: PeerTube's own transcodes are
 /// H.264 and AAC in MP4 (its HLS files too); a WebM is VP9 (or VP8) and Opus. The route planner
 /// decides from these whether the TV can play it.
-pub(crate) fn media_source_for(v: &Value, id: &str, f: &WebFile) -> Option<Value> {
+pub(crate) fn media_source_for(v: &Value, id: &str, f: &WebFile, captions: &[Caption]) -> Option<Value> {
     let duration = number_of_seconds(v);
     let (vcodec, acodec) = match f.container() {
         "webm" => ("vp9", "opus"),
@@ -354,6 +409,19 @@ pub(crate) fn media_source_for(v: &Value, id: &str, f: &WebFile) -> Option<Value
         video["BitRate"] = json!(b);
     }
     let audio = json!({ "Type": "Audio", "Index": 1, "Codec": acodec, "IsDefault": true });
+    let mut streams = vec![video, audio];
+    for (k, c) in captions.iter().enumerate() {
+        let index = FIRST_SUBTITLE + k;
+        let name = if c.label.is_empty() { c.language.clone() } else { c.label.clone() };
+        // Made by speech recognition: said so, as PeerTube's own player does.
+        let title = if c.automatic { format!("{name} (auto)") } else { name };
+        streams.push(json!({
+            "Type": "Subtitle", "Index": index, "Codec": "webvtt", "Language": c.language,
+            "Title": title, "DisplayTitle": title, "IsExternal": true, "IsTextSubtitleStream": true,
+            "SupportsExternalStream": true, "DeliveryMethod": "External",
+            "DeliveryUrl": subtitle_path(id, index), "IsDefault": false, "IsForced": false,
+        }));
+    }
     let mut source = json!({
         "Id": id,
         "Name": text(v, "name").unwrap_or(""),
@@ -364,7 +432,7 @@ pub(crate) fn media_source_for(v: &Value, id: &str, f: &WebFile) -> Option<Value
         "SupportsDirectStream": true,
         // PeerTube converts nothing on request; a smaller file is the only alternative.
         "SupportsTranscoding": false,
-        "MediaStreams": [video, audio],
+        "MediaStreams": streams,
         "DefaultAudioStreamIndex": 1,
     });
     if f.size > 0 {

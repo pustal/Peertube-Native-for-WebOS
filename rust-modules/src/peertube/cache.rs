@@ -26,6 +26,20 @@ pub(crate) struct VideoArt {
     pub(crate) preview: Option<String>,
 }
 
+/// One caption (subtitle) file of a video, from `GET /api/v1/videos/{id}/captions`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Caption {
+    /// The WebVTT file: an absolute URL (recent versions' `fileUrl`, or a remote video's), else a
+    /// path on the instance that listed it (`captionPath`).
+    pub(crate) url: String,
+    /// Its language code, as PeerTube spells it (`en`, `pt-BR`…).
+    pub(crate) language: String,
+    /// Its language's name, in the instance's own language (`English`).
+    pub(crate) label: String,
+    /// Made by the instance's speech recognition (PeerTube 6.2 and later), not by a person.
+    pub(crate) automatic: bool,
+}
+
 /// A channel's handle and pictures.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ChannelInfo {
@@ -66,6 +80,7 @@ static CHANNELS: Map<ChannelInfo> = Map::new();
 static STREAMS: Map<String> = Map::new();
 static DURATIONS: Map<f64> = Map::new();
 static PLAYLIST_ART: Map<Option<String>> = Map::new();
+static CAPTIONS: Map<Vec<Caption>> = Map::new();
 
 /// Remember video `id`'s pictures on instance `server` (an [`super::ids::server_number`]).
 pub(crate) fn put_video_art(server: u64, id: u64, art: VideoArt) {
@@ -110,6 +125,17 @@ pub(crate) fn playlist_art(server: u64, id: u64) -> Option<String> {
 /// Remember the file URL a playback of video `id` was negotiated to play.
 pub(crate) fn put_stream(server: u64, id: u64, url: String) {
     STREAMS.put(server, id, url);
+}
+
+/// Remember the captions the last playback of video `id` was negotiated with: the subtitle
+/// streams' paths (`media::rewrite`) are read back to their files from them.
+pub(crate) fn put_captions(server: u64, id: u64, captions: Vec<Caption>) {
+    CAPTIONS.put(server, id, captions);
+}
+
+/// The captions of the last playback of video `id`, in the order its subtitle streams number them.
+pub(crate) fn captions(server: u64, id: u64) -> Vec<Caption> {
+    CAPTIONS.get(server, id).unwrap_or_default()
 }
 
 /// The file URL the last playback of video `id` was negotiated to play.

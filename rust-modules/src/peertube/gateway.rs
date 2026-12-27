@@ -566,17 +566,23 @@ fn similar(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
 fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     let Some((key, video)) = remote::key_of(guid, ctx.server) else { return Ok(status(404)) };
     let details = if key == remote::SERVER { remote::details(ctx.client, video)? } else { account::video_details(ctx, video)? };
+    let captions = if key == remote::SERVER { remote::captions(ctx.client, video) } else { captions(ctx, video) };
     let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
-    let Some(mut source) = playable_source(&details, guid, max_bitrate) else {
+    // A *Version* the viewer picked on the video page names its resolution; else the quality
+    // limit picks.
+    let picked = req.body["MediaSourceId"].as_str().or_else(|| req.param("MediaSourceId")).and_then(|s| ids::file_height(guid, s));
+    let Some(mut source) = playable_source(&details, guid, max_bitrate, picked, &captions) else {
         let why = if details["isLive"].as_bool() == Some(true) { "a live stream, which this version does not play" } else { "no file that plays on its own" };
         nj_base::eventlog::log(&format!("peertube: video {video} has {why}"));
         return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
     };
     let url = source["Path"].as_str().unwrap_or_default().to_string();
     cache::put_stream(key, video, url.clone());
+    cache::put_captions(key, video, captions);
     // An episode plays its video, under its own id: the app matches the source to the item it
-    // asked about.
-    source["Id"] = json!(crate::jf::ids::normalize(guid));
+    // asked about, or to the *Version* it asked for when the viewer picked one.
+    let asked = picked.and_then(|h| ids::file_source_id(guid, h)).filter(|_| source["MediaStreams"][0]["Height"].as_i64() == picked);
+    source["Id"] = json!(asked.unwrap_or_else(|| crate::jf::ids::normalize(guid)));
     let direct = req.body["EnableDirectPlay"].as_bool().unwrap_or(true);
     source["SupportsDirectPlay"] = json!(direct);
     source["SupportsDirectStream"] = json!(direct);
@@ -590,19 +596,36 @@ fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     Ok(ok(json!({ "MediaSources": [source], "PlaySessionId": play_session_id() })))
 }
 
-/// The media source to play: the file [`convert::pick_file`] chooses under `max_bitrate`. An HLS
+/// The captions of video `video` on the instance (`/videos/{id}/captions`). A video without
+/// any, or an instance that cannot list them, plays without: captions never stop a playback.
+/// **Blocking.**
+fn captions(ctx: &Ctx<'_>, video: u64) -> Vec<cache::Caption> {
+    match ctx.get(&format!("/videos/{video}/captions"), &[]) {
+        Ok(list) => convert::captions(&list, None),
+        Err(e) => {
+            nj_base::eventlog::log(&format!("peertube: the captions of video {video} could not be read ({e:?})"));
+            Vec::new()
+        }
+    }
+}
+
+/// The media source to play: the resolution the viewer `picked` (a *Version*), else the file
+/// [`convert::pick_file`] chooses under `max_bitrate`. An HLS
 /// rendition's file plays only once its fragment index is built ([`super::hls::prepare`]); when
 /// that fails for the chosen resolution, the next smaller one is tried. **Blocking.**
-fn playable_source(details: &Value, guid: &str, max_bitrate: Option<i64>) -> Option<Value> {
+fn playable_source(details: &Value, guid: &str, max_bitrate: Option<i64>, picked: Option<i64>, captions: &[cache::Caption]) -> Option<Value> {
     let files = convert::web_files(details);
-    let first = convert::pick_file(&files, convert::number_of_seconds(details), max_bitrate)?;
+    let first = match picked.and_then(|h| files.iter().find(|f| f.height == h)) {
+        Some(f) => f,
+        None => convert::pick_file(&files, convert::number_of_seconds(details), max_bitrate)?,
+    };
     let from = files.iter().position(|f| f == first).unwrap_or(0);
     files[from..].iter().find_map(|f| {
         let ready = match &f.hls_master {
             Some(master) => super::hls::prepare(&f.url, master, f.height),
             None => true,
         };
-        ready.then(|| convert::media_source_for(details, guid, f)).flatten()
+        ready.then(|| convert::media_source_for(details, guid, f, captions)).flatten()
     })
 }
 

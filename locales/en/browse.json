@@ -139,6 +139,10 @@
     "value": "Automatic",
     "description": "browse detail tracks_automatic: the row in the audio and subtitle chooser that leaves the choice to the user's playback preferences and the file's own defaults"
   },
+  "browse.detail.version_automatic": {
+    "value": "Automatic",
+    "description": "Native PeerTube: the first entry of a video's Versions list, which leaves the resolution to the quality limit in Settings (the other entries are resolutions such as 1080p)"
+  },
   "browse.detail.mark_watched": {
     "value": "Mark as Watched",
     "description": "browse detail mark_watched"

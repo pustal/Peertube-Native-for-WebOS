@@ -223,6 +223,31 @@ pub(crate) fn parse(guid: &str) -> Option<(Kind, u64)> {
     Some((kind, number))
 }
 
+/// The tail of a [`file_source_id`]: not [`MARK`], so a source id is never read as an item id.
+const FILE_MARK: &str = "ff9ee77ebe00";
+
+/// The media source id of video item `guid`'s file of resolution `height`: one *Version* of the
+/// video page, picked by the viewer instead of by the quality limit. The item's own id stays the
+/// *Automatic* version. 32 hex digits, as Jellyfin's are: the item's kind and number, the height,
+/// then [`FILE_MARK`].
+pub(crate) fn file_source_id(guid: &str, height: i64) -> Option<String> {
+    let norm: String = guid.chars().filter(char::is_ascii_hexdigit).map(|c| c.to_ascii_lowercase()).collect();
+    parse(&norm)?;
+    let height = u32::try_from(height).ok().filter(|h| *h < 0x1000_0000)?;
+    Some(format!("{}{height:07x}{FILE_MARK}", &norm[..13]))
+}
+
+/// The resolution a media source id picks for item `guid` ([`file_source_id`]), or `None` for
+/// the item's own id (*Automatic*) and anything else.
+pub(crate) fn file_height(guid: &str, source_id: &str) -> Option<i64> {
+    let norm: String = source_id.chars().filter(char::is_ascii_hexdigit).map(|c| c.to_ascii_lowercase()).collect();
+    let item: String = guid.chars().filter(char::is_ascii_hexdigit).map(|c| c.to_ascii_lowercase()).collect();
+    if norm.len() != 32 || !norm.ends_with(FILE_MARK) || item.get(..13) != norm.get(..13) {
+        return None;
+    }
+    i64::from_str_radix(&norm[13..20], 16).ok()
+}
+
 /// The PeerTube number of an item id of `kind`.
 pub(crate) fn number_of(guid: &str, kind: Kind) -> Option<u64> {
     match parse(guid)? {

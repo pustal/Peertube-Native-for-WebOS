@@ -34,6 +34,7 @@
   "browse.detail.tracks": "音频和字幕",
   "browse.detail.tracks_converts": "需转换",
   "browse.detail.tracks_automatic": "自动",
+  "browse.detail.version_automatic": "自动",
   "browse.detail.mark_watched": "标为已看",
   "browse.detail.mark_unwatched": "标为未看",
   "browse.detail.mark_show_watched": "将合集标记为已看",

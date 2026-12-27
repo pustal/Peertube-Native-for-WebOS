@@ -42,10 +42,11 @@ description: |
 
   Native PeerTube draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, the same way as [Native PeerTube](https://github.com/pustal/Peertube-Native-for-WebOS), and is the native sibling of [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS).
 
-  **What it does (0.4.0)**
+  **What it does (0.5.0)**
 
   * Browse any PeerTube instance without an account, or sign in to yours: its recent, trending and local videos, its channels, its categories, and search
   * Signed in: your subscriptions' newest videos, your playlists, likes, and your watch history kept on your account
+  * Captions as subtitles, and a choice of resolution on the video page
   * Several instances side by side, each with its own sign-in, switched on the Who's watching screen
   * Optionally, search all of PeerTube with Sepia Search; videos found on other instances play from their own instance
   * Video pages with the description, date, category, tags and the channel; channel pages with Play all and Shuffle, their videos playing one after another
