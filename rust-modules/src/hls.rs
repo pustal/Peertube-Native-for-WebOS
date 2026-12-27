@@ -311,6 +311,37 @@ impl MediaPlaylist {
         Ok(self.segments.len())
     }
 
+    /// For a **sliding-window live playlist** (no `EXT-X-START`, no `EXT-X-ENDLIST` and no
+    /// `EXT-X-PLAYLIST-TYPE`: the instance keeps only its newest segments, as PeerTube's live
+    /// does): the segment to start on, and where it begins in nanoseconds, so that playback is as
+    /// near real time as the HLS spec lets a client choose. That is the newest segment starting at
+    /// least three target durations from the end (RFC 8216 §6.3.3), or the first one when the
+    /// whole window is shorter. Every other playlist has a start of its own (`None`): a VOD or
+    /// EVENT list is played from its beginning or the time asked for.
+    pub(crate) fn live_edge_start(&self) -> Result<Option<(usize, i64)>, Error> {
+        if self.start_offset_micros.is_some() || self.end_list || self.playlist_type.is_some() {
+            return Ok(None);
+        }
+        let total_ns = self.total_duration()?.as_nanos();
+        let reserve_ns = u128::from(self.target_duration_secs)
+            .saturating_mul(3)
+            .saturating_mul(1_000_000_000);
+        let latest_ns = total_ns.saturating_sub(reserve_ns);
+        let mut chosen = (0usize, 0u128);
+        let mut start_ns = 0u128;
+        for (index, segment) in self.segments.iter().enumerate() {
+            if start_ns > latest_ns {
+                break;
+            }
+            chosen = (index, start_ns);
+            start_ns = start_ns
+                .checked_add(segment.duration.as_nanos())
+                .ok_or(Error::DurationOverflow)?;
+        }
+        let start = i64::try_from(chosen.1).map_err(|_| Error::DurationOverflow)?;
+        Ok(Some((chosen.0, start)))
+    }
+
     /// For a playlist without EXT-X-START: the segment covering a content time, and where that
     /// segment begins in nanoseconds. A time on a boundary opens the segment starting there.
     pub(crate) fn start_by_time(&self, micros: i64) -> Result<(usize, i64), Error> {
@@ -1332,6 +1363,48 @@ mod tests {
         assert_eq!(media.start_by_time(4_004_000), Ok((2, 4_004_000_000)));
         assert_eq!(media.start_by_time(-1), Ok((0, 0)));
         assert_eq!(media.start_by_time(60_000_000), Ok((4, 8_008_000_000)), "past the end is the end");
+    }
+
+    /// A live playlist as PeerTube serves it: a sliding window of its newest segments, with no
+    /// playlist type and no end.
+    fn live_media(segments: u64, seconds: u32, target: u32) -> MediaPlaylist {
+        let base = source("/static/streaming-playlists/hls/live/0-1080.m3u8");
+        let mut text = format!("#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:{target}\n#EXT-X-MEDIA-SEQUENCE:120\n");
+        for n in 0..segments {
+            text.push_str(&format!("#EXTINF:{seconds}.000000,\n0-{:06}.ts\n", 120 + n));
+        }
+        parse_media(&base, &text).unwrap()
+    }
+
+    /// A sliding-window live starts as near real time as the spec allows: on the newest segment
+    /// that begins at least three target durations before the end, not on the oldest it lists.
+    #[test]
+    fn a_live_window_starts_three_target_durations_from_its_end() {
+        // 15 segments of 4 s (60 s), target 4: the end is 60 s, so the latest allowed start is
+        // 48 s, segment 12.
+        let live = live_media(15, 4, 4);
+        assert_eq!(live.live_edge_start(), Ok(Some((12, 48_000_000_000))));
+        // A window no longer than three target durations starts at its beginning.
+        assert_eq!(live_media(3, 4, 4).live_edge_start(), Ok(Some((0, 0))));
+        assert_eq!(live_media(0, 4, 4).live_edge_start(), Ok(Some((0, 0))), "nothing listed yet");
+        // Segments shorter than the target: still three target durations of media ahead.
+        assert_eq!(live_media(10, 2, 3).live_edge_start(), Ok(Some((5, 10_000_000_000))));
+    }
+
+    /// Only a sliding window: a VOD list, an EVENT list that grows from its start, a finished
+    /// list and a list with its own start tag keep their own start.
+    #[test]
+    fn only_a_sliding_window_starts_at_the_live_edge() {
+        assert_eq!(jellyfin_media().live_edge_start(), Ok(None), "VOD");
+        let mut event = live_media(15, 4, 4);
+        event.playlist_type = Some(PlaylistType::Event);
+        assert_eq!(event.live_edge_start(), Ok(None), "EVENT");
+        let mut ended = live_media(15, 4, 4);
+        ended.end_list = true;
+        assert_eq!(ended.live_edge_start(), Ok(None), "ended");
+        let mut started = live_media(15, 4, 4);
+        started.start_offset_micros = Some(0);
+        assert_eq!(started.live_edge_start(), Ok(None), "EXT-X-START");
     }
 
     #[test]

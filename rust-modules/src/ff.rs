@@ -5826,7 +5826,9 @@ fn hls_cursor_open(
 }
 
 /// Where a cursor's first refresh starts. EXT-X-START (PMS) names the segment itself, and the
-/// display base already places it. Without one the segment covering the hint is opened; the first
+/// display base already places it. A sliding-window live playlist opened from its start (Native
+/// PeerTube's lives) starts near its live edge (`MediaPlaylist::live_edge_start`), not on the
+/// oldest segment it still lists. Otherwise the segment covering the hint is opened; the first
 /// cursor moves the display base onto that segment's real start, and a candidate whose segment
 /// does not begin at the handoff boundary would repeat or skip content, so it is refused.
 fn hls_start_index(cursor: &HlsCursor, media: &crate::hls::MediaPlaylist) -> Result<usize, HlsExit> {
@@ -5836,9 +5838,25 @@ fn hls_start_index(cursor: &HlsCursor, media: &crate::hls::MediaPlaylist) -> Res
             .map_err(|_| HlsExit::Failed("HLS start offset is outside the supported timeline"));
     }
     let hint_ns = cursor.start_hint_ns.max(0);
-    let (index, start_ns) = media
-        .start_by_time(hint_ns / 1_000)
-        .map_err(|_| HlsExit::Failed("HLS playlist duration overflow"))?;
+    let live_edge = if hint_ns == 0 && cursor.publishes_duration {
+        media
+            .live_edge_start()
+            .map_err(|_| HlsExit::Failed("HLS playlist duration overflow"))?
+    } else {
+        None
+    };
+    if let Some((index, _)) = live_edge {
+        crate::player::log(&format!(
+            "hls: live window of {} segments; starting at segment {index}, near its live edge",
+            media.segments.len()
+        ));
+    }
+    let (index, start_ns) = match live_edge {
+        Some(edge) => edge,
+        None => media
+            .start_by_time(hint_ns / 1_000)
+            .map_err(|_| HlsExit::Failed("HLS playlist duration overflow"))?,
+    };
     let drift_ns = start_ns - hint_ns;
     if cursor.publishes_duration {
         if drift_ns != 0 {

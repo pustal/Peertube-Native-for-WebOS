@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.9.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.10.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Native PeerTube is **early**. Version 0.9.0 browses PeerTube instances with or w
 | 7 | Comments, read on the video page (its Comments column, and a sheet of the newest) | **0.7.0** |
 | 8 | Adding a video to your playlists from the TV, and editing them (rename, reorder, remove) | **0.8.0** |
 | 9 | Signing in with two-factor authentication: the authenticator app's code, after the password | **0.9.0** |
+| 10 | Lives played near real time: started at the live edge, not the oldest segment listed | **0.10.0** |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
@@ -46,7 +47,7 @@ PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) 
 - **Search** across the instance's videos and channels. With **Search all of PeerTube** on (Settings, off unless you turn it on), an **Across PeerTube** row adds the videos [Sepia Search](https://sepiasearch.org) finds on every instance it indexes; one the instance does not know opens and plays from its own instance, as a visitor (no like, channel link or account history for it). Sepia Search is run by Framasoft and sees what you search for; see [PRIVACY.md](PRIVACY.md).
 - **Player** (Native Jelly's): hardware decoding of the instance's videos, web videos and HLS alike, federated ones included (their files are played from their own instance), at the largest resolution the quality limit in Settings allows.
 - **Comments**: on a video's page, the footer's fourth column is **Comments**: how many there are and the newest one. OK on it opens a sheet of the newest 30, each with its author, date and how many replies it has, paged with UP/DOWN. They are read-only, and replies are counted, not shown.
-- **Live streams**: a *Live* library lists the instance's live streams that are streaming now; one plays from its live HLS playlist, a little behind real time (from the oldest segment the instance still lists), with no seeking. One that has not started or has ended says it cannot be played.
+- **Live streams**: a *Live* library lists the instance's live streams that are streaming now; one plays from its live HLS playlist near real time (about three segments behind its live edge, as PeerTube's own player), with no seeking. One that has not started or has ended says it cannot be played.
 - **Captions**: a video's captions are its subtitle tracks, in the player's Subtitles menu and the video page's *Audio & Subtitles*, chosen by your subtitle language preferences like any other. Ones made by speech recognition say *(auto)*.
 - **Resolution**: on the video page, *Version* lists **Automatic** (the largest resolution the quality limit allows) and each resolution the video has.
 - **Progress**: a video stopped part-way is listed under Continue watching and resumes. Signed in, it is kept in your account's watch history on the instance (so it survives the app closing, and shows on your other devices), and marking a video unwatched removes it from the history; as a visitor it is kept until the app closes. The instance counts your view, as with PeerTube's own player.

@@ -19,6 +19,15 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.10.0 — lives near real time
+
+TV: · webOS:
+
+- [ ] ★ A live streaming now: it starts within about three segments (typically 10–20 s) of the
+      instance's web player, not about a minute behind.
+- [ ] It keeps playing without stalling for several minutes after the start.
+- [ ] An ended live's replay, and an ordinary video, still start from the beginning (or resume).
+
 ## 0.9.0 — two-factor sign-in
 
 TV: · webOS:
