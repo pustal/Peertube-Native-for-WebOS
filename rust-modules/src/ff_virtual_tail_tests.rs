@@ -22,6 +22,7 @@ fn tailed(aq: *mut AuQueue, size: i64, tail: &[u8], off: i64) -> AvioState {
         bounce_pos: 0,
         heal: HealBudget::default(),
         tail: Some(VirtualTail { bytes: tail.to_vec(), away: false }),
+        split: None,
     }
 }
 

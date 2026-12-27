@@ -120,6 +120,31 @@ fn an_hls_only_video_plays_its_renditions_files() {
     assert_eq!(src["MediaStreams"][0]["Codec"], "h264");
 }
 
+/// PeerTube 7.1's split audio: each resolution's HLS file is video only, and the playlist has one
+/// audio-only file. The video files are offered, marked to play laid out with that audio; the
+/// audio-only file is not a choice of its own.
+#[test]
+fn a_split_audio_videos_renditions_are_offered_with_their_audio() {
+    let mut v = video_fixture();
+    v["files"] = json!([]);
+    v["streamingPlaylists"] = json!([{ "id": 1, "type": 1, "playlistUrl": "https://x.example/static/hls/a/master.m3u8", "files": [
+        { "resolution": { "id": 0, "label": "Audio only" }, "size": 5_000_000, "fileUrl": "https://x.example/static/hls/a/a-0-fragmented.mp4", "hasAudio": true, "hasVideo": false },
+        { "resolution": { "id": 360 }, "size": 15_000_000, "fileUrl": "https://x.example/static/hls/a/a-360-fragmented.mp4", "hasAudio": false, "hasVideo": true },
+        { "resolution": { "id": 720 }, "size": 60_000_000, "fileUrl": "https://x.example/static/hls/a/a-720-fragmented.mp4", "hasAudio": false, "hasVideo": true },
+    ] }]);
+    let files = convert::web_files(&v);
+    assert_eq!(files.iter().map(|f| (f.height, f.split_audio)).collect::<Vec<_>>(), [(720, true), (360, true)]);
+    let src = convert::media_source(&v, "v", None).unwrap();
+    let kinds: Vec<&str> = src["MediaStreams"].as_array().unwrap().iter().filter_map(|s| s["Type"].as_str()).collect();
+    assert!(kinds.starts_with(&["Video", "Audio"]), "the audio is the rendition's: {kinds:?}");
+    // A web video that is video only still has no audio to play with.
+    let mut web = video_fixture();
+    web["files"] = json!([{ "resolution": { "id": 720 }, "size": 1, "fileUrl": "https://x.example/v-720.mp4", "hasAudio": false, "hasVideo": true },
+        { "resolution": { "id": 0 }, "size": 1, "fileUrl": "https://x.example/a.mp4", "hasAudio": true, "hasVideo": false }]);
+    web["streamingPlaylists"] = json!([]);
+    assert!(convert::web_files(&web).is_empty());
+}
+
 #[test]
 fn web_videos_are_preferred_to_hls_and_a_live_stream_has_nothing_to_play() {
     let mut v = video_fixture();

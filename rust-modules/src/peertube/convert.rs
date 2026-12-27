@@ -277,6 +277,9 @@ pub(crate) struct WebFile {
     /// For an HLS rendition's fragmented file, its master playlist: the file plays once
     /// [`super::hls::prepare`] has built its fragment index from it.
     pub(crate) hls_master: Option<String>,
+    /// A video-only HLS file whose audio is the playlist's audio-only file (PeerTube 7.1's split
+    /// audio): it plays laid out with that audio as one virtual file ([`super::hls::Layout`]).
+    pub(crate) split_audio: bool,
 }
 
 impl WebFile {
@@ -302,19 +305,30 @@ impl WebFile {
 }
 
 /// The playable files of a list of `files` objects (`master`: the HLS master playlist they belong
-/// to, if any), the largest resolution first. A file that carries only audio or only video (a
-/// split HLS rendition) cannot play alone and is left out.
+/// to, if any), the largest resolution first. A file that carries only audio or only video plays
+/// only as a split HLS rendition: a video-only file of an HLS playlist that also has an audio-only
+/// file ([`WebFile::split_audio`]). The audio-only file itself is that audio, not a choice, and
+/// anywhere else (a web video) neither kind can play alone.
 fn files_of(list: Option<&Value>, master: Option<&str>) -> Vec<WebFile> {
-    let mut files: Vec<WebFile> = list.and_then(Value::as_array).into_iter().flatten()
-        .filter(|f| f.get("hasVideo").and_then(Value::as_bool) != Some(false))
-        .filter(|f| f.get("hasAudio").and_then(Value::as_bool) != Some(false) || f["resolution"]["id"].as_i64() == Some(0))
-        .filter_map(|f| Some(WebFile {
-            height: f["resolution"]["id"].as_i64().unwrap_or(0),
-            url: text(f, "fileUrl")?.to_string(),
-            size: number(f, "size").unwrap_or(0.0) as i64,
-            fps: number(f, "fps").filter(|n| *n > 0.0),
-            hls_master: master.map(str::to_string),
-        }))
+    let all: Vec<&Value> = list.and_then(Value::as_array).into_iter().flatten().collect();
+    let flag = |f: &Value, k: &str| f.get(k).and_then(Value::as_bool);
+    let has_split_audio = master.is_some() && all.iter().any(|f| flag(f, "hasVideo") == Some(false) && flag(f, "hasAudio") != Some(false));
+    let mut files: Vec<WebFile> = all.into_iter()
+        .filter(|f| flag(f, "hasVideo") != Some(false))
+        .filter_map(|f| {
+            let video_only = flag(f, "hasAudio") == Some(false) && f["resolution"]["id"].as_i64() != Some(0);
+            if video_only && !has_split_audio {
+                return None;
+            }
+            Some(WebFile {
+                height: f["resolution"]["id"].as_i64().unwrap_or(0),
+                url: text(f, "fileUrl")?.to_string(),
+                size: number(f, "size").unwrap_or(0.0) as i64,
+                fps: number(f, "fps").filter(|n| *n > 0.0),
+                hls_master: master.map(str::to_string),
+                split_audio: video_only,
+            })
+        })
         .collect();
     files.sort_by(|a, b| b.height.cmp(&a.height));
     files

@@ -19,6 +19,18 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.11.0 — videos with split audio
+
+TV: · webOS:
+
+- [ ] ★ A video from an instance on PeerTube 7.1 or newer with split audio on (its download
+      dialog lists the resolutions and an "Audio only" file): it plays, picture and sound in step.
+      The event log says "split-audio rendition laid out as one file".
+- [ ] ★ Seek forwards and back: picture and sound both resume at the new place, in step.
+- [ ] The video page's *Version* lists every resolution, and each plays with its sound.
+- [ ] It plays to the end, the playbar the video's full length; resume part-way works.
+- [ ] A video from an instance without split audio still plays as before.
+
 ## 0.10.0 — lives near real time
 
 TV: · webOS:
@@ -176,9 +188,6 @@ TV: · webOS:
       instance's host or object storage) plays.
 - [ ] On an instance that keeps both, the **web video** is still the one played
       (the file name has no `-fragmented`).
-- [ ] A video whose audio is a separate HLS rendition (PeerTube 7.1 or newer with
-      split audio on) says it cannot be played, cleanly, and the event log says
-      "no single-file … rendition" or "no file that plays on its own".
 - [ ] A live stream still says it cannot be played, cleanly.
 
 ## 0.2.0 — signing in

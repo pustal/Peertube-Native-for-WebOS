@@ -753,7 +753,7 @@ fn playable_source(details: &Value, guid: &str, max_bitrate: Option<i64>, picked
     let from = files.iter().position(|f| f == first).unwrap_or(0);
     files[from..].iter().find_map(|f| {
         let ready = match &f.hls_master {
-            Some(master) => super::hls::prepare(&f.url, master, f.height),
+            Some(master) => super::hls::prepare(&f.url, master, f.height, f.split_audio),
             None => true,
         };
         ready.then(|| convert::media_source_for(details, guid, f, captions)).flatten()

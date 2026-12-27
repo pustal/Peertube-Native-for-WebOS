@@ -2451,6 +2451,25 @@ struct AvioState {
     /// Bytes served after the real body as if the file went on ([`VirtualTail`]); `None` for
     /// every source but a PeerTube HLS file, whose fragment index lives there.
     tail: Option<VirtualTail>,
+    /// The virtual file the demuxer reads instead of the body ([`SplitRead`]); `None` for every
+    /// source but a PeerTube split-audio rendition.
+    split: Option<SplitRead>,
+}
+
+/// **A virtual file in front of the body** (Native PeerTube's split-audio renditions,
+/// `crate::peertube::hls::Layout`): the demuxer reads [`split_read_cb`] and [`split_seek_cb`],
+/// which serve each offset from where the layout says it is. Memory pieces (the combined
+/// initialisation segment, the index) are copied; the video's pieces are read from the body at
+/// their own offsets through [`read_cb`] and [`seek_cb`], unchanged, so every rule they keep (heals,
+/// the bounce, the watchdogs) holds in the real file's offsets; the audio's are fetched by range as
+/// they are reached. The video's pieces are in the body's own order, so playing through reads the
+/// body straight on: only a jump moves it.
+struct SplitRead {
+    layout: std::sync::Arc<crate::peertube::hls::Layout>,
+    /// Where the demuxer is in the virtual file.
+    voff: u64,
+    /// The audio fragment last fetched, by index: the demuxer reads one in several calls.
+    audio: Option<(usize, Vec<u8>)>,
 }
 
 /// **Bytes appended to a progressive body in memory**: the file the demuxer sees is the real body
@@ -2836,6 +2855,101 @@ fn heal_at_offset(s: &mut AvioState) -> bool {
     let at = s.off;
     crate::player::log(&format!("ff: body ended early at byte {at} of {}, reopening there", s.size));
     seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) == at
+}
+
+/// [`read_cb`] for a [`SplitRead`] virtual file: one read never crosses a piece, and the video's
+/// pieces move the body only when it is not already where they start.
+extern "C" fn split_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
+    unsafe {
+        let s = &mut *(op as *mut AvioState);
+        if crate::aq::aq_is_aborted(s.aq) {
+            s.latch_abort();
+            s.clear_bounce();
+            return AVERROR_EOF;
+        }
+        let Some((layout, voff)) = s.split.as_ref().map(|v| (v.layout.clone(), v.voff)) else {
+            return read_cb(op, dst, n);
+        };
+        if n <= 0 || dst.is_null() {
+            return 0;
+        }
+        let Some(piece) = layout.at(voff) else { return AVERROR_EOF };
+        let within = voff - piece.start;
+        let room = (piece.len - within).min(n as u64) as usize;
+        let out = std::slice::from_raw_parts_mut(dst, room);
+        use crate::peertube::hls::Source;
+        match &piece.source {
+            Source::Memory(bytes) => {
+                out.copy_from_slice(&bytes[within as usize..within as usize + room]);
+            }
+            Source::Audio(index) => {
+                let fetched = s.split.as_ref().and_then(|v| v.audio.as_ref()).is_some_and(|(i, _)| i == index);
+                if !fetched {
+                    let Some(bytes) = crate::peertube::hls::audio_piece(&layout, *index) else {
+                        crate::player::log(&format!("ff: split audio fragment {index} could not be read"));
+                        s.io_failed = true;
+                        return AVERROR_IO;
+                    };
+                    if let Some(v) = s.split.as_mut() {
+                        v.audio = Some((*index, bytes));
+                    }
+                }
+                let Some((_, bytes)) = s.split.as_ref().and_then(|v| v.audio.as_ref()) else { return AVERROR_IO };
+                out.copy_from_slice(&bytes[within as usize..within as usize + room]);
+            }
+            Source::Video(real_start) => {
+                let real = (real_start + within) as i64;
+                if s.off != real && seek_cb(op, real, SEEK_SET) != real {
+                    s.io_failed = true;
+                    return AVERROR_IO;
+                }
+                let read = read_cb(op, dst, room as c_int);
+                if read > 0 {
+                    if let Some(v) = s.split.as_mut() {
+                        v.voff += read as u64;
+                    }
+                }
+                return read;
+            }
+        }
+        if let Some(v) = s.split.as_mut() {
+            v.voff += room as u64;
+        }
+        room as c_int
+    }
+}
+
+/// [`seek_cb`] for a [`SplitRead`] virtual file: the size is the virtual file's, and a seek only
+/// moves the place in it. The body follows when a read next needs it ([`split_read_cb`]).
+extern "C" fn split_seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
+    unsafe {
+        let s = &mut *(op as *mut AvioState);
+        let Some(len) = s.split.as_ref().map(|v| v.layout.len as i64) else {
+            return seek_cb(op, offset, whence);
+        };
+        if whence == AVSEEK_SIZE {
+            return len;
+        }
+        if crate::aq::aq_is_aborted(s.aq) {
+            s.latch_abort();
+            s.clear_bounce();
+            return -1;
+        }
+        let now = s.split.as_ref().map_or(0, |v| v.voff as i64);
+        let target = match whence {
+            SEEK_SET => offset,
+            SEEK_CUR => now + offset,
+            SEEK_END => len + offset,
+            _ => return -1,
+        };
+        if target < 0 {
+            return -1;
+        }
+        if let Some(v) = s.split.as_mut() {
+            v.voff = target as u64;
+        }
+        target
+    }
 }
 
 extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
@@ -5133,6 +5247,7 @@ unsafe fn hls_input(
             bounce_pos: 0,
             heal: HealBudget::default(),
             tail: None,
+            split: None,
         }),
         avio: std::ptr::null_mut(),
         fmt: std::ptr::null_mut(),
@@ -9550,6 +9665,11 @@ pub(crate) fn demux(
                     }
                 };
 
+                let split = crate::peertube::hls::layout_for(&url);
+                let split_layout = split.is_some();
+                if let Some(layout) = &split {
+                    crate::player::log(&format!("ff: split-audio rendition read as one virtual file of {} bytes", layout.len));
+                }
                 let mut state = Box::new(AvioState {
                     src,
                     aq: aq_p,
@@ -9567,8 +9687,10 @@ pub(crate) fn demux(
                     bounce: Vec::new(),
                     bounce_pos: 0,
                     heal: HealBudget::default(),
-                    // A PeerTube HLS file's fragment index, when the adapter built one for it.
-                    tail: crate::peertube::hls::tail_for(&url).map(|bytes| VirtualTail { bytes, away: false }),
+                    // A PeerTube split-audio rendition's virtual file, or a PeerTube HLS file's
+                    // fragment index, when the adapter built one for it.
+                    split: split.map(|layout| SplitRead { layout, voff: 0, audio: None }),
+                    tail: if split_layout { None } else { crate::peertube::hls::tail_for(&url).map(|bytes| VirtualTail { bytes, away: false }) },
                 });
                 let buf = av_malloc(65536) as *mut u8;
                 if buf.is_null() {
@@ -9580,9 +9702,9 @@ pub(crate) fn demux(
                     65536,
                     0,
                     &mut *state as *mut AvioState as *mut c_void,
-                    Some(read_cb),
+                    Some(if split_layout { split_read_cb } else { read_cb }),
                     None,
-                    Some(seek_cb),
+                    Some(if split_layout { split_seek_cb } else { seek_cb }),
                 );
                 if avio.is_null() {
                     crate::player::log("ff: avio_alloc_context failed");
@@ -9606,7 +9728,7 @@ pub(crate) fn demux(
                 }
                 // A virtual tail holds an `mfra` fragment index: the mov demuxer reads one only
                 // when asked to, and then seeks by it instead of reading every fragment.
-                let has_tail = state.tail.is_some();
+                let has_tail = state.tail.is_some() || state.split.is_some();
                 let mut options: *mut AVDictionary = std::ptr::null_mut();
                 if has_tail {
                     av_dict_set(&mut options, c"use_mfra_for".as_ptr(), c"pts".as_ptr(), 0);
@@ -10768,3 +10890,7 @@ mod live_tests;
 #[cfg(test)]
 #[path = "ff_virtual_tail_tests.rs"]
 mod virtual_tail_tests;
+
+#[cfg(test)]
+#[path = "ff_split_tests.rs"]
+mod ff_split_tests;
