@@ -22,6 +22,25 @@
   "browse.detail.languages": "Idiomas",
   "browse.detail.original_audio": "Áudio original",
   "browse.detail.audio": "Áudio",
+  "browse.detail.comments": "Comentários",
+  "browse.detail.comments_count": {
+    "one": "{count} comentário",
+    "many": "{count} comentários",
+    "other": "{count} comentários"
+  },
+  "browse.detail.comments_none": "Ainda não há comentários",
+  "browse.detail.comments_off": "Os comentários estão desativados",
+  "browse.comments.eyebrow": "COMENTÁRIOS",
+  "browse.comments.replies": {
+    "one": "{count} resposta",
+    "many": "{count} respostas",
+    "other": "{count} respostas"
+  },
+  "browse.comments.newest": {
+    "one": "O comentário mais recente",
+    "many": "Os {count} mais recentes",
+    "other": "Os {count} mais recentes"
+  },
   "browse.detail.accessibility": "Acessibilidade",
   "browse.detail.closed_captions": "Legendas ocultas (CC) são legendas nos idiomas disponíveis que incluem, além do diálogo, informações sobre sons relevantes.",
   "browse.detail.sdh": "Legendas para surdos e ensurdecidos (SDH) são legendas no idioma original que incluem, além do diálogo, informações sobre sons relevantes.",

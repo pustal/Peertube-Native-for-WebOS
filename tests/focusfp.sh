@@ -273,13 +273,14 @@ record_flow 3 home-library-detail-back "" "up right right ok sleep:3 down down d
 record_flow 4 search-shelf-detail-back "search=s0" "sleep:2 down down ok sleep:2 back" 'route=search'
 # 5 Detail -> Person -> Detail -> BACK -> Person -> BACK -> Detail
 record_flow 5 detail-person-detail "detail=$RK_MOVIE detailsec=1 detailok" "sleep:2 down ok sleep:2 back sleep:1 back sleep:1 down ok sleep:2 back" 'route=person'
-# 6 chip -> Account -> Settings -> Privacy -> Legal -> document -> BACK x4
-# The synthetic token boot has no signed-in account: Favourites is absent, so the root is Playback,
-# Language, the root BACK row, Hold acceleration, Privacy, Legal and About. Step down four times to
-# Privacy, visit it and toggle its first choice, then return to it and step down once to Legal.
+# 6 chip -> Account -> Settings -> Legal -> document -> BACK x3
+# The synthetic token boot has no signed-in account: Favourites is absent, and a build that cannot
+# send reports (`telemetry::reporting_available`; Native PeerTube's own builds) has no Privacy row,
+# so the root is Playback, Language, the root BACK row, Hold acceleration, Legal and About. Step
+# down four times to Legal, open its first document, and come back out to Home.
 # The remote FIFO has no token that focuses a row by its key, so the flow counts DOWN presses: a
-# row added above Privacy on the root needs one more, or OK lands on that row instead.
-record_flow 6 settings-family "settings=root" "sleep:1 down down down down ok sleep:1 ok sleep:1 back sleep:1 down ok sleep:1 ok sleep:1 back back back" 'overlay=settings'
+# row added above Legal on the root needs one more, or OK lands on that row instead.
+record_flow 6 settings-family "settings=root" "sleep:1 down down down down ok sleep:1 ok sleep:1 back sleep:1 back sleep:1 back" 'overlay=settings'
 # 7 first-run consent -> onboard -> Home
 record_flow 7 firstrun-consent-onboard "firstrun" "sleep:1 ok sleep:1 ok sleep:1 down ok sleep:2" 'route='
 # 8 Detail -> hold on Related -> ItemMenu -> BACK. detailsec is a DOWN count, not a section id:

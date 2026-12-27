@@ -114,6 +114,18 @@ use the existing Linux host software pacing (`WSL_DISTRO_NAME=synthetic-recordin
 `SDL_VIDEODRIVER=x11`) to hold recording at 60 Hz. Unpaced captures of those longer flows exceeded
 the reader's decoded-data budget and were discarded; its limits are unchanged.
 
+**Comments migration (27 December 2026):** Native PeerTube's Comments sheet joined the screen shape
+inventory (`screens::comments_panel::SHAPE`, `AppArg::CommentsPanel`), so `Recording::parse` refused
+all three anchors (shape `(3, 6228953114585231676)` to `(3, 6868390553720027459)`). Flow 6 had
+also stopped matching this build: Native PeerTube's builds cannot send reports, so Settings has no
+Privacy row (`telemetry::reporting_available`) and four DOWNs reached Legal. The flow and its check
+(`tests/focusfp.sh`, `tests/focusfp_check.py`) now visit Settings → Legal → its document → Home.
+The three were captured afresh on the Linux release simulator (`tests/focusfp.sh --rec --only 1`
+under Xvfb, `--only 6,12` with the software pacing above), the app's own changed interface words
+added to `ALPHABET.json` under `native_peertube_interface`, and replaced with
+`tools/nativepeertube-rec rerecord`, anchors preserved. `tests/replay_fixtures.py` replays all three
+in both modes with 0 differences. Nothing was hand-edited.
+
 **State-shape migration (22 December 2026):** the screen shape inventory moved with the Favourites tab,
 the card-row spring pool and the Playlists grid's cell keys (`SCREEN_SHAPES_PIN`), so `Recording::parse`
 refused all three anchors and Linux Simulator CI failed 6 of 6 replays (shape `(3, 5200941760072369630)`

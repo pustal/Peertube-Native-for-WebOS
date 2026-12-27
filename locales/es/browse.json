@@ -22,6 +22,25 @@
   "browse.detail.languages": "Idiomas",
   "browse.detail.original_audio": "Audio original",
   "browse.detail.audio": "Audio",
+  "browse.detail.comments": "Comentarios",
+  "browse.detail.comments_count": {
+    "one": "{count} comentario",
+    "many": "{count} comentarios",
+    "other": "{count} comentarios"
+  },
+  "browse.detail.comments_none": "Aún no hay comentarios",
+  "browse.detail.comments_off": "Los comentarios están desactivados",
+  "browse.comments.eyebrow": "COMENTARIOS",
+  "browse.comments.replies": {
+    "one": "{count} respuesta",
+    "many": "{count} respuestas",
+    "other": "{count} respuestas"
+  },
+  "browse.comments.newest": {
+    "one": "El comentario más reciente",
+    "many": "Los {count} más recientes",
+    "other": "Los {count} más recientes"
+  },
   "browse.detail.accessibility": "Accesibilidad",
   "browse.detail.closed_captions": "Los subtítulos descriptivos incluyen, además del diálogo, información sobre sonidos relevantes en los idiomas disponibles.",
   "browse.detail.sdh": "Los subtítulos para personas sordas o con dificultades auditivas (SDH) incluyen el diálogo en el idioma original e información sobre sonidos relevantes.",

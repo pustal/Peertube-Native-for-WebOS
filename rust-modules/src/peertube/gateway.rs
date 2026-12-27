@@ -154,7 +154,7 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Get, ["Items", "Latest"]) => latest(ctx, req),
         (Get, ["Items", "Filters"]) | (Get, ["Items", "Filters2"]) => filters(ctx, req),
         (Get, ["UserItems", "Resume"]) => resume(ctx, req),
-        (Get, ["Items", id]) => item(ctx, id),
+        (Get, ["Items", id]) => item_page(ctx, id),
         (Get, ["Items", id, "Similar"]) => similar(ctx, req, id),
         (Get, ["Items", _, "SpecialFeatures"]) | (Get, ["Items", _, "LocalTrailers"]) => Ok(ok(json!([]))),
         (Get, ["Items", _, "Intros"]) | (Get, ["Items", _, "Collections"]) | (Get, ["Items", _, "ThemeMedia"]) => Ok(ok(empty())),
@@ -522,21 +522,69 @@ fn filters(ctx: &Ctx<'_>, req: &Request) -> Answer {
 
 /// `GET /Items/{id}`: one video, channel, season or episode, or a library view, in full.
 pub(super) fn item(ctx: &Ctx<'_>, guid: &str) -> Answer {
+    item_with(ctx, guid, false)
+}
+
+/// `GET /Items/{id}`, the one item a page shows: [`item`], and for a video (or a channel's video)
+/// its newest comments too, kept for the video page's Comments column ([`super::comments`]).
+/// Comments that cannot be read cost only the column.
+fn item_page(ctx: &Ctx<'_>, guid: &str) -> Answer {
+    item_with(ctx, guid, true)
+}
+
+fn item_with(ctx: &Ctx<'_>, guid: &str, with_comments: bool) -> Answer {
     let Some((kind, n)) = ids::parse(guid) else { return Ok(status(404)) };
     match kind {
-        Kind::Series | Kind::Season | Kind::Episode | Kind::Channel => series::item(ctx, guid),
+        Kind::Series | Kind::Season | Kind::Channel => series::item(ctx, guid),
+        Kind::Episode => {
+            let answer = series::item(ctx, guid)?;
+            if with_comments && answer.ok() {
+                read_comments(ctx, guid, None);
+            }
+            Ok(answer)
+        }
         Kind::Video => {
             let v = account::video_details(ctx, n)?;
             let Some(mut row) = ctx.video(&v, ids::RECENT_VIEW) else { return Ok(status(404)) };
             row["UserData"]["IsFavorite"] = json!(account::liked(ctx, n)?);
+            if with_comments {
+                read_comments(ctx, guid, Some(&v));
+            }
             Ok(ok(row))
         }
         Kind::Remote => {
             let v = remote::details(ctx.client, n)?;
-            Ok(remote::item(&v, &ctx.server_id).map(ok).unwrap_or_else(|| status(404)))
+            let row = remote::item(&v, &ctx.server_id);
+            if with_comments && row.is_some() {
+                read_comments(ctx, guid, Some(&v));
+            }
+            Ok(row.map(ok).unwrap_or_else(|| status(404)))
         }
         Kind::View => Ok(convert::views(&ctx.server_id, true).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
         Kind::Category | Kind::Playlist | Kind::User | Kind::Server => Ok(status(404)),
+    }
+}
+
+/// Read and keep the newest comment threads of the video item `guid` plays, from the instance it
+/// lives on. `details` (the video in full, when the caller has it) says whether it takes comments;
+/// without it, it is taken to. A failure is logged and keeps nothing. **Blocking.**
+fn read_comments(ctx: &Ctx<'_>, guid: &str, details: Option<&Value>) {
+    let Some((key, video)) = remote::key_of(guid, ctx.server) else { return };
+    let enabled = details.is_none_or(super::comments::enabled);
+    if !enabled {
+        super::comments::put(key, video, super::comments::Comments { enabled, ..Default::default() });
+        return;
+    }
+    let page = if key == remote::SERVER {
+        remote::comment_threads(ctx.client, video)
+    } else {
+        ctx.get(&format!("/videos/{video}/comment-threads"), &[
+            ("start", "0".into()), ("count", super::comments::PAGE.to_string()), ("sort", "-createdAt".into()),
+        ])
+    };
+    match page {
+        Ok(page) => super::comments::put(key, video, super::comments::parse(&page, enabled)),
+        Err(e) => nj_base::eventlog::log(&format!("peertube: the comments of video {video} could not be read ({e:?})")),
     }
 }
 

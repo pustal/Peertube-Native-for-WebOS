@@ -1150,6 +1150,10 @@ pub(crate) enum ContentPanel {
     /// About sheet (`screens::about_panel`) reading the collection store's current collection; it
     /// carries nothing, for `Bio`'s reason.
     CollectionAbout,
+    /// Native PeerTube: a video's **Comments** (`screens::comments_panel`), behind the video page's
+    /// Comments column. It carries nothing, for `About`'s reason: the sheet reads the comments
+    /// of the item that landed.
+    Comments,
 }
 
 impl ContentPanel {
@@ -1211,6 +1215,7 @@ impl ContentPanel {
             Self::About => (Style::Alert, AppArg::AboutPanel),
             Self::Bio => (Style::Alert, AppArg::PersonBio),
             Self::CollectionAbout => (Style::Alert, AppArg::CollectionAbout),
+            Self::Comments => (Style::Alert, AppArg::CommentsPanel),
         })
     }
 }
@@ -1650,6 +1655,9 @@ pub(crate) enum AppArg {
     /// `AboutPanel`'s reasons: the sheet describes `person::current()`, it opens at the top of the
     /// prose every time, and the host it is presented over is the container's own knowledge.
     PersonBio,
+    /// Native PeerTube's Comments sheet (`screens::comments_panel`) — **carries nothing**, for
+    /// `AboutPanel`'s reasons: it reads the comments of `metadata::current()`.
+    CommentsPanel,
     /// A Stash gallery's images, full screen (`screens::image_viewer`), presented over the page
     /// whose Play opened it.
     ImageViewer(crate::screens::image_viewer::ImageViewerArg),
@@ -1699,7 +1707,7 @@ pub(crate) enum AppArg {
 pub(crate) const ARG_SHAPE: &str = "AppArg{Login,Profiles,Onboard,Home,Library,Search,Player,Content:{Detail{sid:u32,rk:str},Person{sid:u32,key:str,guid:str,name:str,thumb:str},Collection{sid:u32,rk:str,sec:i64,tag:i64,name:str}},Settings:SettingsPage{Root,Playback,AudioSubtitles,Favourites,Privacy,Legal,About,Document(u8),Preview(u8),ConsentStage(u8),Language,Contribute},FirstRunConsent(u8),LibraryMenu{host:u32,target:{epoch:u32,sid:u32,section:u64},kind:u32,anchor:[u32;4]},\
      PlayerOverlay{Tracks(tab:i32),Info,Chapters,More(quality:bool)},\
      AltSources{host:u32,sid:u32,rk:str,anchor:[u32;4]},\
-     Playlists{sid:u32,item:Option<str>},LiveTv{sid:u32},Favourites{sid:u32},TracksPanel{page:i32},AboutPanel,PersonBio,ImageViewer{sid:u16,gallery:u64},PinPad{purpose:u8},TextEdit{scene:u64,target:u8},CollectionAbout,AccountMenu,\
+     Playlists{sid:u32,item:Option<str>},LiveTv{sid:u32},Favourites{sid:u32},TracksPanel{page:i32},AboutPanel,PersonBio,ImageViewer{sid:u16,gallery:u64},PinPad{purpose:u8},TextEdit{scene:u64,target:u8},CollectionAbout,CommentsPanel,AccountMenu,\
      ItemMenu{sid:u32,rk:str,kind:{Card{from_deck:bool,type:u32},Episode{mark:u32},Season{mark:u32}},\
      host:u32,focus:Option<{entry:u32,elem:u32}>,anchor:[u32;4],loaded_episode:bool,from_home:bool},\
      Versions{host:u32,sid:u32,rk:str,anchor:[u32;4]},\
@@ -1721,6 +1729,7 @@ impl LogicalState for AppArg {
             Self::PinPad(arg) => { c.u32(40); arg.write(c); }
             Self::TextEdit(arg) => { c.u32(41); arg.write(c); }
             Self::CollectionAbout => { c.u32(12); }
+            Self::CommentsPanel => { c.u32(42); }
             Self::Versions(arg) => { c.u32(13); arg.write(c); }
             Self::TrackChoice(arg) => { c.u32(14); arg.write(c); }
             // 8 and 9 rather than the 6/7 the profile and card menus carried on their own
@@ -1782,6 +1791,7 @@ impl crate::ui::screen::ScreenArg for AppArg {
             | AppArg::TracksPanel(_)
             | AppArg::AboutPanel
             | AppArg::PersonBio
+            | AppArg::CommentsPanel
             | AppArg::ImageViewer(_)
             | AppArg::PinPad(_)
             | AppArg::TextEdit(_)
@@ -1805,6 +1815,7 @@ impl crate::ui::screen::ScreenArg for AppArg {
             AppArg::PinPad(_) => 28,
             AppArg::TextEdit(_) => 29,
             AppArg::CollectionAbout => 24,
+            AppArg::CommentsPanel => 39,
             AppArg::Versions(_) => 25,
             AppArg::TrackChoice(_) => 26,
             // 19 and 20, not the 5 and 6 `Route::Account`/`Route::ItemMenu` vacated when this
@@ -1964,6 +1975,9 @@ where
             ),
             AppArg::PersonBio => Box::new(
                 crate::screens::person_bio::PersonBioScreen::new(entry),
+            ),
+            AppArg::CommentsPanel => Box::new(
+                crate::screens::comments_panel::CommentsPanelScreen::new(entry),
             ),
             AppArg::ImageViewer(arg) => Box::new(
                 crate::screens::image_viewer::ImageViewerScreen::new(entry, *arg),
@@ -2143,6 +2157,7 @@ pub(crate) fn every_surface_arg() -> Vec<AppArg> {
         AppArg::TracksPanel(crate::screens::tracks_panel::TracksPanelArg { page: 1 }),
         AppArg::AboutPanel,
         AppArg::PersonBio,
+        AppArg::CommentsPanel,
         AppArg::ImageViewer(crate::screens::image_viewer::ImageViewerArg { sid: 1, gallery: 1 }),
         AppArg::PinPad(PinPadArg { purpose: PinPurpose::Unlock }),
         AppArg::TextEdit(TextEditArg { item: crate::stash::edit::Item::scene(1), target: TextTarget::Field(crate::stash::edit::TextField::Title) }),
@@ -2164,6 +2179,7 @@ pub(crate) fn every_surface_arg() -> Vec<AppArg> {
             | AppArg::TracksPanel(_)
             | AppArg::AboutPanel
             | AppArg::PersonBio
+            | AppArg::CommentsPanel
             | AppArg::ImageViewer(_)
             | AppArg::PinPad(_)
             | AppArg::TextEdit(_)
@@ -2247,6 +2263,7 @@ pub(crate) const SCREEN_SHAPES: &[&str] = &[
     crate::screens::playlists::SHAPE,
     crate::screens::livetv::SHAPE,
     crate::screens::favourites::SHAPE,
+    crate::screens::comments_panel::SHAPE,
 ];
 
 /// The pin over [`SCREEN_SHAPES`] — bump it in the same edit that adds an entry, and say why.
@@ -2415,7 +2432,9 @@ pub(crate) const SCREEN_SHAPES: &[&str] = &[
 // and its rating page.
 // Previous pin: 0xb1df425bae98f86a.
 // The text editor also types searches (`TextTarget`), and Settings gained a scene's links pages.
-const SCREEN_SHAPES_PIN: u64 = 0xa27d89b527882b8;
+// Native PeerTube's Comments sheet: `screens::comments_panel::SHAPE` joins the inventory and
+// `AppArg` gains `CommentsPanel`. Previous pin: 0x0a27_d89b_5278_82b8.
+const SCREEN_SHAPES_PIN: u64 = 0xdc0b_1513_f668_0edf;
 
 #[cfg(test)]
 mod arg_tests {

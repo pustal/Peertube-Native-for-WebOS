@@ -2787,6 +2787,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
                 | AppArg::TracksPanel(_)
                 | AppArg::AboutPanel
                 | AppArg::PersonBio
+                | AppArg::CommentsPanel
                 | AppArg::ImageViewer(_)
                 | AppArg::PinPad(_)
                 | AppArg::TextEdit(_)

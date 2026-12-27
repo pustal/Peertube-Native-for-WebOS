@@ -22,6 +22,28 @@
   "browse.detail.languages": "Jazyky",
   "browse.detail.original_audio": "Původní zvuk",
   "browse.detail.audio": "Zvuk",
+  "browse.detail.comments": "Komentáře",
+  "browse.detail.comments_count": {
+    "one": "{count} komentář",
+    "few": "{count} komentáře",
+    "many": "{count} komentáře",
+    "other": "{count} komentářů"
+  },
+  "browse.detail.comments_none": "Zatím žádné komentáře",
+  "browse.detail.comments_off": "Komentáře jsou vypnuté",
+  "browse.comments.eyebrow": "KOMENTÁŘE",
+  "browse.comments.replies": {
+    "one": "{count} odpověď",
+    "few": "{count} odpovědi",
+    "many": "{count} odpovědi",
+    "other": "{count} odpovědí"
+  },
+  "browse.comments.newest": {
+    "one": "Nejnovější komentář",
+    "few": "Nejnovější {count}",
+    "many": "Nejnovějších {count}",
+    "other": "Nejnovějších {count}"
+  },
   "browse.detail.accessibility": "Přístupnost",
   "browse.detail.closed_captions": "Skryté titulky (CC) jsou titulky v dostupných jazycích doplněné o důležité informace mimo dialogy.",
   "browse.detail.sdh": "Titulky pro neslyšící a nedoslýchavé (SDH) jsou titulky v původním jazyce doplněné o důležité informace mimo dialogy.",

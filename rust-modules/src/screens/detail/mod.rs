@@ -209,9 +209,11 @@ pub(crate) struct DetailScreen {
     /// Each episode label block's focus lift, earned by the TEXT stop alone (the plate also shows
     /// for the still's pop — see `episodes::draw_cell`). Slots past the episode count stay at rest.
     episode_text_lift: [TextLift; EP_SCALE_MAX],
-    /// The About card's and the Languages column's focus lifts (`Located::About(0)` / `(1)`).
+    /// The About card's, the Languages column's and Native PeerTube's Comments column's focus
+    /// lifts (`Located::About(0)` / `(1)` / `(2)`).
     about_card_lift: TextLift,
     about_lang_lift: TextLift,
+    about_comments_lift: TextLift,
     related: CardRow,
     collection: CardRow,
     extras: CardRow,
@@ -437,6 +439,7 @@ impl DetailScreen {
             episode_text_lift: [TextLift::new(); EP_SCALE_MAX],
             about_card_lift: TextLift::new(),
             about_lang_lift: TextLift::new(),
+            about_comments_lift: TextLift::new(),
             related: CardRow::new(),
             collection: CardRow::new(),
             extras: CardRow::new(),
@@ -1123,7 +1126,9 @@ impl DetailScreen {
             }
             4 if d.credits_len() > 0 => cast::elem(clamp(intent.spot.col, d.credits_len())),
             5 => Some(
-                if intent.spot.col > 0 && self.tracks_available(meta) {
+                if intent.spot.col == 3 && self.comments_available(meta) {
+                    about::COMMENTS_ELEM
+                } else if intent.spot.col > 0 && self.tracks_available(meta) {
                     about::LANGUAGES_ELEM
                 } else {
                     about::CARD_ELEM
@@ -1365,9 +1370,13 @@ impl<H: ContentLike + crate::screens::registry::MetadataLike> Focusable<H> for D
                 row_move(i, self.detail(meta).map(|d| d.credits_len()).unwrap_or(0), dir)
                     .and_then(cast::elem)
             }
-            Located::About(i) => match (i, dir, self.tracks_available(meta)) {
-                (0, Dir::Down, true) => Some(about::LANGUAGES_ELEM),
-                (1, Dir::Up, _) => Some(about::CARD_ELEM),
+            // Card above; Languages and (PeerTube) Comments side by side below it.
+            Located::About(i) => match (i, dir, self.tracks_available(meta), self.comments_available(meta)) {
+                (0, Dir::Down, true, _) => Some(about::LANGUAGES_ELEM),
+                (0, Dir::Down, false, true) => Some(about::COMMENTS_ELEM),
+                (1, Dir::Right, _, true) => Some(about::COMMENTS_ELEM),
+                (2, Dir::Left, true, _) => Some(about::LANGUAGES_ELEM),
+                (1 | 2, Dir::Up, _, _) => Some(about::CARD_ELEM),
                 _ => None,
             },
         };
@@ -1500,10 +1509,10 @@ impl<H: ContentLike + crate::screens::registry::MetadataLike> Focusable<H> for D
             Located::About(i) => {
                 let d = d?;
                 let top = self.section_top_at(5, d, measure, at) - vertical;
-                let base = if i == 0 {
-                    self.about_rows.card_rect(d, top, measure)
-                } else {
-                    self.about_rows.languages_rect(top, measure)
+                let base = match i {
+                    0 => self.about_rows.card_rect(d, top, measure),
+                    2 => self.about_rows.comments_rect(top, measure),
+                    _ => self.about_rows.languages_rect(top, measure),
                 };
                 (base, base, Some(i as u32))
             }
@@ -1703,6 +1712,7 @@ impl DetailScreen {
             Located::Cast(i) => d.is_some_and(|d| i < d.credits_len().min(512)),
             Located::About(0) => d.is_some(),
             Located::About(1) => d.is_some() && self.tracks_available(meta),
+            Located::About(2) => d.is_some() && self.comments_available(meta),
             Located::About(_) => false,
         }
     }
@@ -2294,6 +2304,7 @@ impl<H: ContentLike + crate::screens::registry::MetadataLike> Screen<H> for Deta
                         self.tracks_available(meta),
                         &self.about_card_lift,
                         &self.about_lang_lift,
+                        &self.about_comments_lift,
                         f.measure,
                     ),
                     _ => {}
@@ -2890,6 +2901,9 @@ impl DetailScreen {
             if self.tracks_available(meta) {
                 elems.push((about::LANGUAGES_ELEM, Activate::Press));
             }
+            if self.comments_available(meta) {
+                elems.push((about::COMMENTS_ELEM, Activate::Press));
+            }
         }
         for (elem, activate) in elems {
             let Some(elem) = self.engine_key(elem) else { continue };
@@ -3105,6 +3119,7 @@ impl Located {
             Self::CollectionHeading => Some(collection::HEADING_ELEM),
             Self::Cast(index) => cast::elem(index),
             Self::About(0) => Some(about::CARD_ELEM),
+            Self::About(2) => Some(about::COMMENTS_ELEM),
             Self::About(_) => Some(about::LANGUAGES_ELEM),
         }
     }
@@ -3143,7 +3158,9 @@ impl Located {
             Self::CollectionHeading => 0,
             Self::About(0) => 0,
             // Legacy Spot/focusprobe vocabulary keeps the four visual About columns numbered
-            // Card=0, Information=1, Languages=2, Accessibility=3 even though only two are stops.
+            // Card=0, Information=1, Languages=2, Accessibility=3 even though only two are stops
+            // (three on a PeerTube video, whose fourth column is Comments).
+            Self::About(2) => 3,
             Self::About(_) => 2,
         }
     }
@@ -3465,6 +3482,7 @@ impl DetailScreen {
         }
         self.about_card_lift.step(focused == Some(Located::About(0)), dt);
         self.about_lang_lift.step(focused == Some(Located::About(1)), dt);
+        self.about_comments_lift.step(focused == Some(Located::About(2)), dt);
 
         if let Some(d) = d {
             let related_focus = match focused {
@@ -3938,6 +3956,15 @@ impl DetailScreen {
         self.detail(meta).is_some_and(crate::metadata::Detail::has_own_file)
     }
 
+    /// Native PeerTube: the video has comments to open, so its Comments column is a stop. Read
+    /// from what the video's page fetched (`peertube::comments::for_item`), not from the drawn
+    /// rows, so focus and drawing cannot disagree about a page whose rows have not updated yet.
+    pub(crate) fn comments_available(&self, meta: crate::metadata::MetadataView<'_>) -> bool {
+        self.detail(meta)
+            .and_then(|d| crate::peertube::comments::for_item(&d.rk))
+            .is_some_and(|c| !c.list.is_empty())
+    }
+
     fn named_show(&self, meta: crate::metadata::MetadataView<'_>) -> bool {
         self.detail(meta).is_some_and(hero::watch_names_show)
     }
@@ -4025,6 +4052,7 @@ impl DetailScreen {
             Some(Located::About(1)) => {
                 self.content(fx, ContentReq::Panel(ContentPanel::Tracks { page: 1 }))
             }
+            Some(Located::About(2)) => self.content(fx, ContentReq::Panel(ContentPanel::Comments)),
             _ => {}
         }
         fx.invalidate(Provenance::Input);

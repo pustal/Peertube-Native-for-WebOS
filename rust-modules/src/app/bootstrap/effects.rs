@@ -198,6 +198,7 @@ fn content_request(request: &crate::screens::registry::ContentReq) -> Result<Val
             ContentPanel::About => json!("about"),
             ContentPanel::Bio => json!("bio"),
             ContentPanel::CollectionAbout => json!("collection_about"),
+            ContentPanel::Comments => json!("comments"),
         }}),
         // Full playback still needs its own controlled bootstrap and resource/result contract.
         ContentReq::Play { .. } => return Err("unsupported controlled playback effect"),
@@ -399,6 +400,7 @@ mod tests {
             (ContentReq::Panel(ContentPanel::About), json!({"panel":"about"})),
             (ContentReq::Panel(ContentPanel::Bio), json!({"panel":"bio"})),
             (ContentReq::Panel(ContentPanel::CollectionAbout), json!({"panel":"collection_about"})),
+            (ContentReq::Panel(ContentPanel::Comments), json!({"panel":"comments"})),
         ];
         let mut encoded = Vec::new();
         for (request, expected) in cases {

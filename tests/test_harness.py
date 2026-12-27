@@ -148,13 +148,14 @@ class ContentFocusFlows(unittest.TestCase):
         self.assertIsNone(focusfp_check.check(1, log))
         self.assertIsNotNone(focusfp_check.check(1, log[1:]))
 
-    def test_settings_family_must_visit_privacy_as_well_as_legal(self):
+    def test_settings_family_must_visit_legal_and_come_back_home(self):
+        # Native PeerTube's builds have no Privacy row (they cannot send reports), so the flow is
+        # Settings -> Legal -> Settings -> Home.
         log = ["hb route=home overlay=settings", "hb route=home overlay=legal",
                "hb route=home overlay=settings", "hb route=home"]
-        self.assertIsNotNone(focusfp_check.check(6, log))
-        log[1:1] = ["hb route=home overlay=privacy", "hb route=home overlay=settings"]
         self.assertIsNone(focusfp_check.check(6, log))
-        self.assertIsNotNone(focusfp_check.check(6, log[:-1]))
+        self.assertIsNotNone(focusfp_check.check(6, log[:-1]), "never back Home")
+        self.assertIsNotNone(focusfp_check.check(6, [log[0], log[2], log[3]]), "Legal never opened")
 
     def test_the_old_about_only_false_pass_does_not_prove_a_related_hold(self):
         log = ["focus route=home sid=0 rk=200622",

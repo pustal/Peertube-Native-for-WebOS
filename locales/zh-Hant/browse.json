@@ -22,6 +22,19 @@
   "browse.detail.languages": "語言",
   "browse.detail.original_audio": "原音",
   "browse.detail.audio": "音訊",
+  "browse.detail.comments": "留言",
+  "browse.detail.comments_count": {
+    "other": "{count} 則留言"
+  },
+  "browse.detail.comments_none": "尚無留言",
+  "browse.detail.comments_off": "留言已關閉",
+  "browse.comments.eyebrow": "留言",
+  "browse.comments.replies": {
+    "other": "{count} 則回覆"
+  },
+  "browse.comments.newest": {
+    "other": "最新的 {count} 則"
+  },
   "browse.detail.accessibility": "無障礙",
   "browse.detail.closed_captions": "隱藏式字幕（CC）指提供多種語言的字幕，並附帶相關的非對白資訊。",
   "browse.detail.sdh": "聽障字幕（SDH）指原語言字幕，並附帶相關的非對白資訊。",

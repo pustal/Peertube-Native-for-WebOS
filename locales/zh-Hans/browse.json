@@ -22,6 +22,19 @@
   "browse.detail.languages": "语言",
   "browse.detail.original_audio": "原声",
   "browse.detail.audio": "音频",
+  "browse.detail.comments": "评论",
+  "browse.detail.comments_count": {
+    "other": "{count} 条评论"
+  },
+  "browse.detail.comments_none": "暂无评论",
+  "browse.detail.comments_off": "评论已关闭",
+  "browse.comments.eyebrow": "评论",
+  "browse.comments.replies": {
+    "other": "{count} 条回复"
+  },
+  "browse.comments.newest": {
+    "other": "最新的 {count} 条"
+  },
   "browse.detail.accessibility": "无障碍",
   "browse.detail.closed_captions": "隐藏式字幕（CC）指提供多种语言的字幕，并附带相关的非对白信息。",
   "browse.detail.sdh": "听障字幕（SDH）指原语言字幕，并附带相关的非对白信息。",

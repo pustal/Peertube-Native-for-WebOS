@@ -22,6 +22,28 @@
   "browse.detail.languages": "Языки",
   "browse.detail.original_audio": "Оригинальная озвучка",
   "browse.detail.audio": "Звук",
+  "browse.detail.comments": "Комментарии",
+  "browse.detail.comments_count": {
+    "one": "{count} комментарий",
+    "few": "{count} комментария",
+    "many": "{count} комментариев",
+    "other": "{count} комментария"
+  },
+  "browse.detail.comments_none": "Комментариев пока нет",
+  "browse.detail.comments_off": "Комментарии отключены",
+  "browse.comments.eyebrow": "КОММЕНТАРИИ",
+  "browse.comments.replies": {
+    "one": "{count} ответ",
+    "few": "{count} ответа",
+    "many": "{count} ответов",
+    "other": "{count} ответа"
+  },
+  "browse.comments.newest": {
+    "one": "Самый новый комментарий",
+    "few": "{count} самых новых",
+    "many": "{count} самых новых",
+    "other": "{count} самых новых"
+  },
   "browse.detail.accessibility": "Специальные возможности",
   "browse.detail.closed_captions": "Скрытые субтитры — это субтитры на доступных языках с добавлением соответствующей недиалоговой информации.",
   "browse.detail.sdh": "Субтитры для глухих и слабослышащих (SDH) — это субтитры на языке оригинала с добавлением соответствующей недиалоговой информации.",

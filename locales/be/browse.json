@@ -22,6 +22,28 @@
   "browse.detail.languages": "Мовы",
   "browse.detail.original_audio": "Арыгінальная аўдыядарожка",
   "browse.detail.audio": "Аўдыя",
+  "browse.detail.comments": "Каментарыі",
+  "browse.detail.comments_count": {
+    "one": "{count} каментарый",
+    "few": "{count} каментарыі",
+    "many": "{count} каментарыяў",
+    "other": "{count} каментарыя"
+  },
+  "browse.detail.comments_none": "Каментарыяў пакуль няма",
+  "browse.detail.comments_off": "Каментарыі адключаны",
+  "browse.comments.eyebrow": "КАМЕНТАРЫІ",
+  "browse.comments.replies": {
+    "one": "{count} адказ",
+    "few": "{count} адказы",
+    "many": "{count} адказаў",
+    "other": "{count} адказу"
+  },
+  "browse.comments.newest": {
+    "one": "Самы новы каментарый",
+    "few": "{count} самыя новыя",
+    "many": "{count} самых новых",
+    "other": "{count} самых новых"
+  },
   "browse.detail.accessibility": "Спецыяльныя магчымасці",
   "browse.detail.closed_captions": "Субцітры CC на даступных мовах перадаюць дыялогі і важныя гукі, якія не з’яўляюцца маўленнем.",
   "browse.detail.sdh": "Субцітры для глухіх і людзей са зніжаным слыхам (SDH) перадаюць дыялогі на мове арыгінала і важныя гукі, якія не з’яўляюцца маўленнем.",

@@ -120,6 +120,7 @@ fn bare(_guard: &nj_base::testlock::Serial, sid: ServerId, rk: &str) -> DetailSc
         episode_text_lift: [crate::ui::text_lift::TextLift::new(); EP_SCALE_MAX],
         about_card_lift: crate::ui::text_lift::TextLift::new(),
         about_lang_lift: crate::ui::text_lift::TextLift::new(),
+        about_comments_lift: crate::ui::text_lift::TextLift::new(),
         related: CardRow::new(),
         collection: CardRow::new(),
         extras: CardRow::new(),
@@ -3931,4 +3932,35 @@ fn the_sideways_glide_moves_the_related_shelf_and_the_episode_strip() {
     for i in 61..=200 { step(&mut screen, &ScreenEvent::Tick(Tick { ms: i * 16, dt_us: 16_667 }), Some(ep)); }
     assert!(screen.episode_scroll.pos < 1.0, "a key's move brings the strip back to its focus: {}", screen.episode_scroll.pos);
     clear();
+}
+
+/// **Native PeerTube's Comments column** is a stop exactly while the video has a comment to open
+/// (read with its page, `peertube::comments`), and OK on it opens the Comments sheet.
+#[test]
+fn a_peertube_videos_comments_column_opens_the_comments_sheet() {
+    let sid = ServerId::from_raw(1);
+    let rk = crate::peertube::ids::guid(crate::peertube::ids::Kind::Video, 42);
+    let guard = install(Detail { sid, rk: rk.clone(), kind: "movie".into(), title: "Sintel".into(), ..Default::default() });
+    crate::peertube::set_active_for_test(true);
+    crate::jf::store::forget_everything();
+    crate::jf::store::set_live(Some(crate::jf::store::Stored {
+        server: "https://videos.example.org:443".into(), user_id: "u-1".into(), token: "t".into(), ..Default::default()
+    }));
+    let server = crate::peertube::ids::server_number("https://videos.example.org:443");
+    let mut screen = bare(&guard, sid, &rk);
+    let before = screen.comments_available(test_store().view());
+    crate::peertube::comments::put(server, 42, crate::peertube::comments::Comments {
+        enabled: true, total: 3,
+        list: vec![crate::peertube::comments::Comment { author: "Ana".into(), text: "Lovely".into(), ..Default::default() }],
+    });
+    let after = screen.comments_available(test_store().view());
+    let (_, opened) = step(&mut screen, &ScreenEvent::Activate(about::COMMENTS_ELEM), None);
+    crate::jf::store::forget_everything();
+    crate::peertube::set_active_for_test(false);
+    assert!(!before, "nothing read yet: not a stop");
+    assert!(after, "a comment to open: a stop");
+    assert!(
+        opened.iter().any(|e| matches!(&e.fx, Fx::App(AppFx::Content(ContentReq::Panel(ContentPanel::Comments))))),
+        "OK opens the Comments sheet"
+    );
 }

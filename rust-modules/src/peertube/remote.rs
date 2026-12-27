@@ -136,6 +136,13 @@ pub(crate) fn captions(client: &Client, number: u64) -> Vec<cache::Caption> {
         .unwrap_or_default()
 }
 
+/// The newest comment threads of remote video `number`, from its own instance. **Blocking.**
+pub(crate) fn comment_threads(client: &Client, number: u64) -> Result<Value, ApiError> {
+    let place = place(number).ok_or(ApiError::Status(404))?;
+    let query = super::api::query(&[("start", "0".into()), ("count", super::comments::PAGE.to_string()), ("sort", "-createdAt".into())]);
+    get_json(client, &format!("{}/api/v1/videos/{}/comment-threads{query}", place.base, crate::catalog::urlenc_str(&place.uuid)))
+}
+
 /// One `GET` of an absolute URL and its JSON answer. **Blocking.**
 fn get_json(client: &Client, url: &str) -> Result<Value, ApiError> {
     let reply = client.peertube_send_elsewhere(url, Method::Get, &[crate::http::ACCEPT_JSON], None).ok_or(ApiError::Transport)?;
@@ -354,6 +361,8 @@ mod tests {
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/captions", 200, json!({ "total": 1, "data": [
                 { "language": { "id": "en", "label": "English" }, "captionPath": "/lazy-static/video-captions/s-en.vtt" } ] })),
             ("/lazy-static/video-captions/s-en.vtt", 200, json!("WEBVTT")),
+            ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/comment-threads", 200, json!({ "total": 1, "data": [
+                { "id": 1, "text": "<p>Lovely film</p>", "createdAt": "2026-12-01T10:00:00.000Z", "account": { "displayName": "Ana" } } ] })),
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d", 200, full),
         ]);
         *SEPIA_FOR_TEST.lock().unwrap() = Some(base.clone());
@@ -372,6 +381,9 @@ mod tests {
         let reply = super::super::gateway::answer(&c, &format!("/Items/{guid}"), Method::Get, None).expect("answered");
         let page: Value = serde_json::from_slice(&reply.body).unwrap();
         assert_eq!((page["Id"].as_str(), page["Overview"].as_str()), (Some(guid.as_str()), Some("An open movie.")));
+        // The page read its comments, from its own instance, for the video page's Comments column.
+        let comments = crate::peertube::comments::get(SERVER, n).expect("read with the page");
+        assert_eq!((comments.total, comments.list[0].author.as_str(), comments.list[0].text.as_str()), (1, "Ana", "Lovely film"));
 
         let reply = super::super::gateway::answer(&c, &format!("/Items/{guid}/PlaybackInfo"), Method::Post, Some(b"{}")).expect("answered");
         let info: Value = serde_json::from_slice(&reply.body).unwrap();
@@ -413,7 +425,8 @@ mod tests {
         report_view(&c, n, 12.7);
         let lines = log.lock().unwrap().clone();
         assert_eq!(lines.last().map(String::as_str), Some(format!("POST /api/v1/videos/{uuid}/views {{\"currentTime\":12}}").as_str()));
-        assert_eq!(lines.len(), 10, "a search, the page, three playbacks' details and captions, the caption, the view: {lines:?}");
+        assert_eq!(lines.len(), 11, "a search, the page and its comments, three playbacks' details and captions, the caption, the view: {lines:?}");
+        assert!(lines.iter().any(|l| l.contains("/comment-threads?") && l.contains("sort=-createdAt")), "{lines:?}");
         assert!(lines.iter().any(|l| l == "GET /lazy-static/video-captions/s-en.vtt"), "{lines:?}");
 
         *SEPIA_FOR_TEST.lock().unwrap() = None;

@@ -19,6 +19,25 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.7.0 — comments
+
+TV: · webOS:
+
+- [ ] ★ A video with comments: its page's footer shows **Comments** (where Accessibility was),
+      with how many there are and the newest one's author and first lines.
+- [ ] ★ Focus reaches it: DOWN from the About card (or RIGHT from Languages), and UP goes back
+      to the card. It lifts like the Languages column.
+- [ ] ★ OK on it opens the **Comments** sheet: the video's title, the count, and the newest
+      comments, each with author, date and replies. UP/DOWN page it; the rail moves; BACK closes.
+- [ ] Long comments wrap and keep their paragraphs; links and mentions read as plain text, and
+      `&`, quotes and emoji show as themselves.
+- [ ] A video with more than 30 comments: the sheet's footer says it shows the newest 30.
+- [ ] A video with none says "No comments yet" and the column is not a stop.
+- [ ] A video whose author turned comments off says "Comments are turned off".
+- [ ] A channel's video (opened from a channel, as an episode) has its comments too.
+- [ ] A video found with Sepia Search: its comments come from its own instance.
+- [ ] Opening a video page is not noticeably slower than in 0.6.0.
+
 ## 0.6.0 — live streams
 
 TV: · webOS:

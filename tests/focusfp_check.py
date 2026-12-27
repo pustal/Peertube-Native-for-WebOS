@@ -123,9 +123,11 @@ def check(flow, lines):
                 stage = record.get("overlay", record.get("route"))
                 if not stages or stages[-1] != stage:
                     stages.append(stage)
-        wanted = ["settings", "privacy", "settings", "legal", "settings", "home"]
+        # No Privacy step: Native PeerTube's builds cannot send reports, so Settings has no
+        # Privacy row (`telemetry::reporting_available`).
+        wanted = ["settings", "legal", "settings", "home"]
         if not any(stages[i:i + len(wanted)] == wanted for i in range(len(stages))):
-            return "the Settings → Privacy → Settings → Legal → Settings → Home sequence never ran"
+            return "the Settings → Legal → Settings → Home sequence never ran"
     elif flow == 8:
         # `imenu=1`, not `route=itemmenu over=detail`: since UI-restructure phase 10 the card menu
         # is a ModalStack SURFACE, so the fingerprint names the page under it as `route=detail`

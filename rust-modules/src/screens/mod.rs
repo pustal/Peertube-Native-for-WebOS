@@ -29,6 +29,7 @@ pub(crate) mod image_viewer;
 pub(crate) mod pin_lock_page;
 pub(crate) mod pin_pad;
 pub(crate) mod person_bio;
+pub(crate) mod comments_panel;
 pub(crate) mod home;
 pub(crate) mod item_menu;
 pub(crate) mod library;

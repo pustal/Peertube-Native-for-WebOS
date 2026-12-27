@@ -108,6 +108,7 @@ fn bare(sid: ServerId, rk: &str) -> DetailScreen {
         episode_text_lift: [crate::ui::text_lift::TextLift::new(); EP_SCALE_MAX],
         about_card_lift: crate::ui::text_lift::TextLift::new(),
         about_lang_lift: crate::ui::text_lift::TextLift::new(),
+        about_comments_lift: crate::ui::text_lift::TextLift::new(),
         related: CardRow::new(),
         collection: CardRow::new(),
         extras: CardRow::new(),

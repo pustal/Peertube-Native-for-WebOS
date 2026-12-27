@@ -2,6 +2,11 @@
 //!
 //! Only the synopsis card and Languages column are controls. Information and Accessibility remain
 //! readable content, not dead focus stops.
+//!
+//! **Native PeerTube** has no accessibility tracks to define, and has comments: on a PeerTube video
+//! the fourth column is **Comments** instead ([`Rows::comments`], read from what the video's page
+//! fetched, `peertube::comments`) — the count and the newest comment, and, when there is one, a
+//! control like Languages whose OK opens the Comments sheet (`screens::comments_panel`).
 
 use std::ffi::CString;
 
@@ -16,6 +21,9 @@ pub(crate) const ABOUT_ELEM_RANGE_END: u32 = 1728;
 pub(crate) const ABOUT_GROUP: GroupId = GroupId(5);
 pub(crate) const CARD_ELEM: u32 = ABOUT_ELEM_RANGE_START;
 pub(crate) const LANGUAGES_ELEM: u32 = ABOUT_ELEM_RANGE_START + 1;
+/// Native PeerTube's Comments column, in the Accessibility column's place. Located always; a stop
+/// only while there is a comment to open (`DetailScreen::comments_available`).
+pub(crate) const COMMENTS_ELEM: u32 = ABOUT_ELEM_RANGE_START + 2;
 
 const CARD_W: f32 = 640.0;
 const CARD_Y: f32 = 50.0;
@@ -27,6 +35,10 @@ const LANG_X: f32 = 760.0;
 /// The Languages column's text measure — the width the audio list wraps to, and what the focus
 /// plate is [`CARD_PAD`] wider than on each side.
 const LANG_W: f32 = 500.0;
+/// The fourth column's x — Accessibility's, and Native PeerTube's Comments'.
+const ACCESS_X: f32 = 1360.0;
+/// The Comments column's text measure: to the right margin, less the plate's padding.
+const COMMENTS_W: f32 = crate::ui::consts::SCR_W - crate::ui::consts::MARGIN_X - ACCESS_X - CARD_PAD;
 /// Air between the block's last line and the MORE mark, matching the About card's own.
 const LANG_MORE_LEAD: f32 = 30.0;
 /// Air between the synopsis' last line and the MORE pinned on it — the same air the Person bio
@@ -67,8 +79,21 @@ pub(crate) fn locate(key: u32, tracks_available: bool) -> Option<usize> {
     match key {
         CARD_ELEM => Some(0),
         LANGUAGES_ELEM if tracks_available => Some(1),
+        // Only a PeerTube video has comments; whether it has one to open is the page's answer
+        // (`DetailScreen::comments_available`), as Languages' track sheet is.
+        COMMENTS_ELEM if crate::peertube::active() => Some(2),
         _ => None,
     }
+}
+
+/// The newest comment's text in the Comments column: one builder for the height
+/// `comments_rect` reserves and the block `draw_comments` paints.
+fn comment_view<'a>(text: &'a str, measure: &'a dyn Measure) -> TextView<'a> {
+    TextView::new(text, theme::size::CAPTION, theme::TEXT_HEADING)
+        .with_measure(measure)
+        .leading(30.0)
+        .max_lines(4)
+        .fade_for_more(MORE_GAP)
 }
 
 pub(crate) struct Rows {
@@ -78,6 +103,9 @@ pub(crate) struct Rows {
     orig_audio: Option<String>,
     audio_list: String,
     access: Vec<(&'static str, &'static str)>,
+    /// Native PeerTube: the video's comments, when its page has read them (`None` otherwise, and
+    /// for every other server — the column is then Accessibility).
+    comments: Option<crate::peertube::comments::Comments>,
 }
 
 impl Rows {
@@ -89,10 +117,16 @@ impl Rows {
             orig_audio: None,
             audio_list: String::new(),
             access: Vec::new(),
+            comments: None,
         }
     }
 
     pub(crate) fn update(&mut self, d: &Detail) {
+        // The comments are read with the item's page, which may land after the page's first
+        // frames: looked for until found, whatever else is current.
+        if self.comments.is_none() || self.identity.as_ref().is_none_or(|(sid, rk)| *sid != d.sid || rk != &d.rk) {
+            self.comments = crate::peertube::comments::for_item(&d.rk);
+        }
         if !self.dirty
             && self
                 .identity
@@ -199,6 +233,21 @@ impl Rows {
         )
     }
 
+    /// The Comments column's focus plate, sized as Languages' is: its heading, the count line, the
+    /// newest comment's author and text, and the MORE row.
+    pub(crate) fn comments_rect(&self, top: f32, measure: &dyn Measure) -> Rect {
+        let mut h = 68.0 + 34.0;
+        if let Some(first) = self.comments.as_ref().and_then(|c| c.list.first()) {
+            h += 40.0 + comment_view(&first.text, measure).measure_h(COMMENTS_W);
+        }
+        Rect::new(
+            ACCESS_X - CARD_PAD,
+            top + COL_Y - CARD_PAD,
+            COMMENTS_W + 2.0 * CARD_PAD,
+            CARD_PAD + h + LANG_MORE_LEAD + theme::size::CAPTION as f32 + CARD_PAD,
+        )
+    }
+
     /// `tracks` is the PAGE's answer to "is there a file for the track sheet to describe"
     /// (`DetailScreen::tracks_available`), passed in rather than asked of the sheet: it decides
     /// whether the Languages column carries a MORE affordance, and it has to be the same bit
@@ -212,6 +261,7 @@ impl Rows {
         tracks: bool,
         card_lift: &TextLift,
         lang_lift: &TextLift,
+        comments_lift: &TextLift,
         measure: &dyn nj_machine::machine::Measure,
     ) {
         let x = crate::ui::consts::MARGIN_X;
@@ -268,7 +318,44 @@ impl Rows {
 
         self.draw_information(p, x, top + COL_Y, measure);
         self.draw_languages(p, top + COL_Y, tracks, lang_lift, measure);
-        self.draw_accessibility(p, 1360.0, top + COL_Y, measure);
+        if self.comments.is_some() {
+            self.draw_comments(p, top + COL_Y, comments_lift, measure);
+        } else {
+            self.draw_accessibility(p, ACCESS_X, top + COL_Y, measure);
+        }
+    }
+
+    /// Native PeerTube's Comments column: the heading, how many there are (or that there are none,
+    /// or that they are turned off), and the newest one's author and first lines, with MORE when
+    /// there is a sheet to open.
+    fn draw_comments(&self, p: Painter, y: f32, lift: &TextLift, measure: &dyn Measure) {
+        let Some(comments) = &self.comments else { return };
+        let plate = self.comments_rect(y - COL_Y, measure);
+        let first = comments.list.first();
+        draw_focused(p, plate, LIFT_RADIUS, lift, CENTRE, |p| {
+            text_at(p, ACCESS_X, y, theme::size::HEADLINE, theme::TEXT_PRIMARY, 1, nj_platform::i18n::msg::browse_detail_comments());
+            let count = if !comments.enabled {
+                nj_platform::i18n::msg::browse_detail_comments_off().to_string()
+            } else if comments.total == 0 {
+                nj_platform::i18n::msg::browse_detail_comments_none().to_string()
+            } else {
+                nj_platform::i18n::msg::browse_detail_comments_count(comments.total)
+            };
+            text_at(p, ACCESS_X, y + 68.0, theme::size::CAPTION, theme::TEXT_TERTIARY, 0, &count);
+            let Some(first) = first else { return };
+            let author = nj_gfx::text::elide_by(&first.author, COMMENTS_W, false, |t| measure.width_str(t, theme::size::LABEL, true));
+            text_at(p, ACCESS_X, y + 102.0, theme::size::LABEL, theme::TEXT_PRIMARY, 1, &author);
+            comment_view(&first.text, measure).draw(p, Rect::new(ACCESS_X, y + 142.0, COMMENTS_W, 0.0));
+            p.text(
+                crate::ui::text_view::more_mark().as_ptr(),
+                plate.x + plate.w - CARD_PAD,
+                languages_more_y(plate),
+                theme::size::CAPTION,
+                theme::TEXT_TERTIARY,
+                2,
+                1,
+            );
+        });
     }
 
     fn draw_information(&self, p: Painter, x: f32, y: f32, measure: &dyn Measure) {
@@ -479,6 +566,18 @@ mod tests {
         assert_eq!(locate(ABOUT_ELEM_RANGE_START + 2, true), None);
     }
 
+    /// Native PeerTube: the fourth column is Comments, located as a stop of its own (the page
+    /// decides whether it is one yet).
+    #[test]
+    fn a_peertube_video_locates_its_comments_column() {
+        let _serial = nj_base::testlock::serial();
+        crate::peertube::set_active_for_test(true);
+        let located = locate(COMMENTS_ELEM, false);
+        crate::peertube::set_active_for_test(false);
+        assert_eq!(located, Some(2));
+        assert_eq!(locate(COMMENTS_ELEM, true), None, "any other server: Accessibility, not a stop");
+    }
+
     #[test]
     fn about_focus_only_ever_lands_on_the_card_and_a_clickable_languages_column() {
         let without_tracks: Vec<_> = (ABOUT_ELEM_RANGE_START..ABOUT_ELEM_RANGE_END)
@@ -557,7 +656,8 @@ mod tests {
 
     fn census(rows: &Rows, d: &Detail, card: &TextLift, lang: &TextLift) -> Vec<(u64, Rect)> {
         let measure = crate::ui::fixture::FixtureMeasure;
-        crate::ui::draw_census::capture(|| rows.draw(Painter::recording(), d, 0.0, true, card, lang, &measure))
+        let comments = TextLift::new();
+        crate::ui::draw_census::capture(|| rows.draw(Painter::recording(), d, 0.0, true, card, lang, &comments, &measure))
     }
 
     /// A focused About card grows its own content and nothing else: the Information column, drawn

@@ -91,6 +91,52 @@
     "value": "Audio",
     "description": "browse detail audio"
   },
+  "browse.detail.comments": {
+    "value": "Comments",
+    "description": "Native PeerTube: heading of the video page's Comments column (in place of Accessibility)"
+  },
+  "browse.detail.comments_count": {
+    "value": {
+      "one": "{count} comment",
+      "other": "{count} comments"
+    },
+    "args": {
+      "count": "i64"
+    },
+    "description": "Native PeerTube: how many comments a video has, under the Comments heading and on the Comments sheet"
+  },
+  "browse.detail.comments_none": {
+    "value": "No comments yet",
+    "description": "Native PeerTube: the Comments column when a video has none"
+  },
+  "browse.detail.comments_off": {
+    "value": "Comments are turned off",
+    "description": "Native PeerTube: the Comments column when the video's author has turned comments off"
+  },
+  "browse.comments.eyebrow": {
+    "value": "COMMENTS",
+    "description": "Native PeerTube: the small capitals over the Comments sheet's title (the video's title)"
+  },
+  "browse.comments.replies": {
+    "value": {
+      "one": "{count} reply",
+      "other": "{count} replies"
+    },
+    "args": {
+      "count": "i64"
+    },
+    "description": "Native PeerTube: how many replies a comment has, after its author and date on the Comments sheet (replies are not shown)"
+  },
+  "browse.comments.newest": {
+    "value": {
+      "one": "The newest comment",
+      "other": "The newest {count}"
+    },
+    "args": {
+      "count": "i64"
+    },
+    "description": "Native PeerTube: the Comments sheet's footer when it shows only the newest of a video's comments (the rest are on the instance)"
+  },
   "browse.detail.accessibility": {
     "value": "Accessibility",
     "description": "browse detail accessibility"
