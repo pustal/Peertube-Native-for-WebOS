@@ -31,6 +31,11 @@
 //! avatar and *Not name?*; someone without one signs straight in; someone already on this
 //! television is switched to instead (`LoopReq::PickJellyfinUser`). A server that lists nobody
 //! goes straight to the username and password.
+//!
+//! **Two-factor authentication** (Native PeerTube): a right password on an account that also
+//! asks for a one-time code (`AuthError::NeedsCode`) moves on to *Enter your code*, one field for
+//! the code from the account's authenticator app, on the same server card. The username and
+//! password are kept for it and sent again with the code; BACK returns to the password.
 
 use std::ffi::{CStr, CString};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
@@ -58,7 +63,7 @@ use nj_platform::i18n::msg;
 
 use super::registry::{word, AppFx, AppLike, JfAuthCmd, JfAuthReply, LoopReq};
 
-pub(crate) const SHAPE: &str = "JfLoginScreen{entry:u32,instance:u32,step:server|credentials|quick_connect|pick|consent,server_len:u32,user_len:u32,pass_len:u32,editing:Option<u32>,busy:Option<connecting|signing_in|starting|adopting>,waiting:bool,error:bool,origin:bool,adding:bool,people:u32,picked:bool,consent:Option<internet:bool>}";
+pub(crate) const SHAPE: &str = "JfLoginScreen{entry:u32,instance:u32,step:server|credentials|quick_connect|pick|consent|code,server_len:u32,user_len:u32,pass_len:u32,editing:Option<u32>,busy:Option<connecting|signing_in|starting|adopting>,waiting:bool,error:bool,origin:bool,adding:bool,people:u32,picked:bool,consent:Option<internet:bool>,code_len:u32}";
 
 const SERVER: u32 = 1;
 const CONNECT: u32 = 2;
@@ -73,6 +78,8 @@ const OTHER: u32 = 10;
 /// *Connect without encryption?*: allow it, or go back to the address.
 const ALLOW: u32 = 11;
 const NOT_NOW: u32 = 12;
+/// *Enter your code*: the one-time code of an account with two-factor authentication on.
+const OTP: u32 = 13;
 /// One line of what allowing means: its mark and its sentence.
 const BULLET_H: f32 = 92.0;
 const BULLET_MARK: f32 = 30.0;
@@ -139,6 +146,8 @@ enum Stage {
     Pick,
     /// *Connect without encryption?*
     Consent,
+    /// *Enter your code*: the account has two-factor authentication on.
+    Code,
 }
 
 /// What the consent step is asking about.
@@ -212,6 +221,8 @@ pub(crate) struct JfLoginScreen {
     server: TextBuffer,
     user: TextBuffer,
     pass: TextBuffer,
+    /// *Enter your code*'s one-time code.
+    code: TextBuffer,
     editing: Option<u32>,
     busy: Option<Busy>,
     rx: Option<Receiver<JfAuthReply>>,
@@ -310,6 +321,7 @@ impl JfLoginScreen {
             server: TextBuffer::new(server, caret),
             user: TextBuffer::new(String::new(), 0),
             pass: TextBuffer::new(String::new(), 0),
+            code: TextBuffer::new(String::new(), 0),
             editing: None,
             busy: None,
             rx: None,
@@ -343,6 +355,7 @@ impl JfLoginScreen {
             // The person picked from the server's list has their name already: only the password.
             Stage::Credentials if self.picked.is_some() => &[PASS],
             Stage::Credentials => &[USER, PASS],
+            Stage::Code => &[OTP],
             Stage::QuickConnect | Stage::Pick | Stage::Consent => &[],
         }
     }
@@ -355,6 +368,7 @@ impl JfLoginScreen {
             Stage::QuickConnect => &[USE_PASSWORD, CHANGE],
             Stage::Pick => &[OTHER, QUICK],
             Stage::Consent => &[ALLOW, NOT_NOW],
+            Stage::Code => &[SIGN_IN],
         }
     }
 
@@ -411,6 +425,7 @@ impl JfLoginScreen {
                 v
             }
             Stage::Consent => vec![ALLOW, NOT_NOW],
+            Stage::Code => vec![OTP, SIGN_IN],
         }
     }
 
@@ -460,6 +475,7 @@ impl JfLoginScreen {
             Stage::Credentials => USER,
             Stage::QuickConnect => USE_PASSWORD,
             Stage::Consent => ALLOW,
+            Stage::Code => OTP,
             // The first person not already on this TV: they are who is being added.
             Stage::Pick => self
                 .shown()
@@ -473,6 +489,7 @@ impl JfLoginScreen {
         match elem {
             USER => &self.user,
             PASS => &self.pass,
+            OTP => &self.code,
             _ => &self.server,
         }
     }
@@ -481,6 +498,7 @@ impl JfLoginScreen {
         match elem {
             USER => &mut self.user,
             PASS => &mut self.pass,
+            OTP => &mut self.code,
             _ => &mut self.server,
         }
     }
@@ -541,6 +559,8 @@ impl JfLoginScreen {
         self.qc = None;
         self.next_poll_ms = None;
         self.error = None;
+        // A code is for the one sign-in it was typed for.
+        self.code = TextBuffer::new(String::new(), 0);
         if stage == Stage::Server {
             self.origin = None;
             self.consent = None;
@@ -589,7 +609,14 @@ impl JfLoginScreen {
             return;
         }
         let password = self.pass.text().to_owned();
-        self.request(Busy::SigningIn, fx, |reply| JfAuthCmd::Password { origin, username, password, reply });
+        // *Enter your code* sends the code with the same username and password.
+        let code = if self.stage == Stage::Code { self.code.text().trim().to_owned() } else { String::new() };
+        if self.stage == Stage::Code && code.is_empty() {
+            self.reseat(OTP, fx);
+            self.open(OTP, fx);
+            return;
+        }
+        self.request(Busy::SigningIn, fx, |reply| JfAuthCmd::Password { origin, username, password, code, reply });
     }
 
     fn start_quick_connect<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
@@ -609,6 +636,7 @@ impl JfLoginScreen {
     fn adopt<H: AppLike>(&mut self, signed_in: SignedIn, fx: &mut Effects<'_, H>) {
         let Some(origin) = self.origin.clone() else { return };
         self.pass = TextBuffer::new(String::new(), 0);
+        self.code = TextBuffer::new(String::new(), 0);
         self.qc = None;
         self.next_poll_ms = None;
         self.busy = Some(Busy::Adopting);
@@ -644,6 +672,16 @@ impl JfLoginScreen {
                 };
                 self.go(Stage::Credentials, fx);
                 self.origin = Some(origin);
+            }
+            // The password was right and the account asks for its one-time code too.
+            JfAuthReply::SignedIn(Err(AuthError::NeedsCode)) => {
+                self.go(Stage::Code, fx);
+                self.open(OTP, fx);
+            }
+            // A wrong code: say so, and leave the field empty for the one the app shows now.
+            JfAuthReply::SignedIn(Err(AuthError::BadCode)) => {
+                self.code = TextBuffer::new(String::new(), 0);
+                self.fail(AuthError::BadCode);
             }
             JfAuthReply::SignedIn(Ok(signed_in)) | JfAuthReply::Polled(Ok(Some(signed_in))) => {
                 self.adopt(signed_in, fx);
@@ -748,7 +786,7 @@ impl JfLoginScreen {
             return;
         }
         match elem {
-            SERVER | USER | PASS => self.open(elem, fx),
+            SERVER | USER | PASS | OTP => self.open(elem, fx),
             CONNECT => self.connect(fx),
             RECENT => {
                 if let Some(recent) = &self.recent {
@@ -837,6 +875,10 @@ impl JfLoginScreen {
     }
 
     fn back<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
+        // From the code back to the password, kept, whichever way the sign-in came.
+        if self.stage == Stage::Code {
+            return self.go(Stage::Credentials, fx);
+        }
         if self.adding {
             return self.back_adding(fx);
         }
@@ -856,6 +898,7 @@ impl JfLoginScreen {
             }
             Stage::Pick => fx.push(Fx::App(AppFx::Loop(LoopReq::BackAtRoot))),
             Stage::Consent => self.go(Stage::Server, fx),
+            Stage::Code => self.go(Stage::Credentials, fx),
         }
     }
 
@@ -982,6 +1025,18 @@ impl JfLoginScreen {
                 }
                 y += PAIR_H;
             }
+            Stage::Code => {
+                form.card = Some(Rect::new(x, y, w, CARD_H));
+                y += CARD_H + theme::space::MD;
+                form.or_rule = Some(Rect::new(x, y, w, 1.0));
+                y += 1.0 + theme::space::MD;
+                field(&mut form, &mut y, OTP);
+                y += theme::space::XS;
+                form.status.y = y;
+                y += STATUS_H;
+                form.buttons.push((SIGN_IN, Rect::new(x, y, w, WIDE_H)));
+                y += WIDE_H;
+            }
             Stage::Consent => {
                 form.card = Some(Rect::new(x, y, w, CARD_H));
                 y += CARD_H + theme::space::MD;
@@ -1063,6 +1118,7 @@ impl JfLoginScreen {
             && match self.stage {
                 Stage::Server => field == SERVER,
                 Stage::Credentials => field == PASS,
+                Stage::Code => field == OTP,
                 Stage::QuickConnect | Stage::Pick | Stage::Consent => false,
             }
     }
@@ -1404,7 +1460,7 @@ impl JfLoginScreen {
             Stage::QuickConnect => msg::jellyfin_login_step_quick_connect(),
             _ if self.adding => msg::jellyfin_login_step_add_user(),
             Stage::Server | Stage::Consent => msg::jellyfin_login_step_server(),
-            Stage::Credentials | Stage::Pick => msg::jellyfin_login_step_sign_in(),
+            Stage::Credentials | Stage::Pick | Stage::Code => msg::jellyfin_login_step_sign_in(),
         };
         let title = match (self.stage, &self.picked) {
             (Stage::Consent, _) => msg::settings_plaintext_question().to_owned(),
@@ -1416,6 +1472,7 @@ impl JfLoginScreen {
             }
             (Stage::Credentials, None) => msg::jellyfin_login_title().to_owned(),
             (Stage::QuickConnect, _) => msg::jellyfin_login_title_quick_connect().to_owned(),
+            (Stage::Code, _) => msg::jellyfin_login_title_code().to_owned(),
         };
         let copy = match (self.stage, &self.picked) {
             (Stage::Consent, _) if self.consent.as_ref().is_some_and(|c| c.internet) => {
@@ -1425,6 +1482,7 @@ impl JfLoginScreen {
             (Stage::Pick, _) => msg::jellyfin_login_pick_user_intro(&self.server_name),
             (Stage::Credentials, Some(person)) => msg::jellyfin_login_sign_in_as_intro(&person.name),
             (Stage::Server, _) => msg::jellyfin_login_server_intro().to_owned(),
+            (Stage::Code, _) => msg::jellyfin_login_code_intro(self.user.text().trim()),
             _ => msg::jellyfin_login_credentials_intro().to_owned(),
         };
         let tracked = !self.adding && self.stage != Stage::QuickConnect;
@@ -1494,7 +1552,7 @@ impl JfLoginScreen {
         let rows: [(&CStr, bool, bool); 2] = [
             (msg::jellyfin_login_server_row_c(), matches!(self.stage, Stage::Server | Stage::Consent),
                 !matches!(self.stage, Stage::Server | Stage::Consent)),
-            (msg::jellyfin_login_sign_in_c(), self.stage == Stage::Credentials, false),
+            (msg::jellyfin_login_sign_in_c(), matches!(self.stage, Stage::Credentials | Stage::Code), false),
         ];
         for (i, &(label, current, done)) in rows.iter().enumerate() {
             let row = Rect::new(x, y + i as f32 * STEP_ROW_H, w, STEP_ROW_H);
@@ -1590,6 +1648,7 @@ fn field_label(field: u32) -> &'static CStr {
         SERVER => msg::jellyfin_login_server_label_c(),
         USER => msg::jellyfin_login_username_c(),
         PASS => msg::jellyfin_login_password_c(),
+        OTP => msg::jellyfin_login_otp_label_c(),
         _ => msg::jellyfin_login_code_label_c(),
     }
 }
@@ -1604,6 +1663,9 @@ fn message(error: &AuthError) -> String {
         AuthError::Refused(status) => msg::jellyfin_login_error_refused(*status as i64),
         AuthError::Malformed => msg::jellyfin_login_error_malformed().to_owned(),
         AuthError::NeedsConsent => msg::jellyfin_login_error_needs_consent().to_owned(),
+        // Not shown as an error: it opens *Enter your code*, whose title says it.
+        AuthError::NeedsCode => msg::jellyfin_login_title_code().to_owned(),
+        AuthError::BadCode => msg::jellyfin_login_error_code().to_owned(),
     }
 }
 
@@ -1881,6 +1943,7 @@ impl LogicalState for JfLoginScreen {
             Stage::QuickConnect => 2,
             Stage::Pick => 3,
             Stage::Consent => 4,
+            Stage::Code => 5,
         });
         c.u32(self.server.text().len() as u32)
             .u32(self.user.text().len() as u32)
@@ -1896,6 +1959,7 @@ impl LogicalState for JfLoginScreen {
         c.option(self.consent.as_ref().map(|c| c.internet), |c, internet| {
             c.bool(internet);
         });
+        c.u32(self.code.text().len() as u32);
     }
     fn probe(&self, out: &mut String) {
         out.push_str(&format!(
@@ -2016,6 +2080,46 @@ mod tests {
         assert!(s.is_row());
     }
 
+    /// **Two-factor authentication**: a right password on an account that also asks for a code
+    /// moves on to *Enter your code*, the username and password kept; the code goes with them;
+    /// a wrong one says so and empties the field; BACK returns to the password.
+    #[test]
+    fn a_two_factor_account_is_asked_for_its_code() {
+        let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        s.recent = None;
+        s.origin = Origin::parse("https://videos.example");
+        s.stage = Stage::Credentials;
+        s.user = TextBuffer::new("ana".into(), 3);
+        s.pass = TextBuffer::new("secret".into(), 6);
+        let deliver = |s: &mut JfLoginScreen, reply: JfAuthReply| {
+            let (tx, rx) = mpsc::channel();
+            s.rx = Some(rx);
+            tx.send(reply).unwrap();
+            effects(s, |s, fx| s.drain(fx))
+        };
+        deliver(&mut s, JfAuthReply::SignedIn(Err(AuthError::NeedsCode)));
+        assert_eq!(s.stage, Stage::Code);
+        assert_eq!((s.order(), s.first(), s.editing), (vec![OTP, SIGN_IN], OTP, Some(OTP)), "the field opens");
+        assert!(s.error.is_none(), "asking for the code is not an error");
+        assert_eq!((s.user.text(), s.pass.text()), ("ana", "secret"), "kept for the code");
+        // Sign in with nothing typed: the field is asked for, nothing is sent.
+        let (_, auth) = effects(&mut s, |s, fx| s.sign_in(fx));
+        assert!(auth.is_empty());
+        s.code = TextBuffer::new("123 456".into(), 7);
+        let (_, auth) = effects(&mut s, |s, fx| s.sign_in(fx));
+        assert_eq!(auth, ["password:ana+code:7"]);
+        deliver(&mut s, JfAuthReply::SignedIn(Err(AuthError::BadCode)));
+        assert_eq!(s.stage, Stage::Code);
+        assert!(s.error.is_some() && s.faulted(OTP) && s.code.text().is_empty());
+        effects(&mut s, |s, fx| s.back(fx));
+        assert_eq!(s.stage, Stage::Credentials);
+        assert_eq!(s.pass.text(), "secret");
+        assert!(s.origin.is_some());
+        // An ordinary sign-in sends no code.
+        let (_, auth) = effects(&mut s, |s, fx| s.sign_in(fx));
+        assert_eq!(auth, ["password:ana"]);
+    }
+
     /// The smallest host the screen's effects can be stepped on.
     struct TestHost;
     impl nj_machine::machine::Host for TestHost {
@@ -2040,6 +2144,10 @@ mod tests {
         for e in out {
             match e.fx {
                 Fx::App(AppFx::Loop(req)) => loops.push(req),
+                // A code is recorded only by its length: a one-time code is a credential too.
+                Fx::App(AppFx::JfAuth(JfAuthCmd::Password { username, code, .. })) if !code.is_empty() => {
+                    auth.push(format!("password:{username}+code:{}", code.len()));
+                }
                 Fx::App(AppFx::JfAuth(JfAuthCmd::Password { username, .. })) => auth.push(format!("password:{username}")),
                 Fx::App(AppFx::JfAuth(JfAuthCmd::PublicUsers { .. })) => auth.push("people".into()),
                 Fx::App(AppFx::JfAuth(JfAuthCmd::QuickConnectStart { .. })) => auth.push("quick-connect".into()),
@@ -2213,6 +2321,8 @@ mod tests {
             AuthError::Refused(503),
             AuthError::Malformed,
             AuthError::NeedsConsent,
+            AuthError::NeedsCode,
+            AuthError::BadCode,
         ] {
             assert!(!message(&e).is_empty());
         }

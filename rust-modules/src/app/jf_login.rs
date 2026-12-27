@@ -47,8 +47,8 @@ pub(super) fn execute(bridge: &mut super::bridge::Bridge, command: JfAuthCmd) {
             log(&format!("jf: unencrypted connections allowed for the server at {}", origin.log_form()));
             JfAuthReply::Allowed(crate::jf::plaintext::admit(&origin, &server_id))
         }),
-        JfAuthCmd::Password { origin, username, password, reply } => answer("jf sign-in", reply, move || {
-            JfAuthReply::SignedIn(crate::jf::auth::sign_in_with_password(&origin, &client_id, &username, &password))
+        JfAuthCmd::Password { origin, username, password, code, reply } => answer("jf sign-in", reply, move || {
+            JfAuthReply::SignedIn(crate::jf::auth::sign_in_with_code(&origin, &client_id, &username, &password, &code))
         }),
         JfAuthCmd::QuickConnectStart { origin, reply } => answer("jf quick connect", reply, move || {
             JfAuthReply::QuickConnect(crate::jf::auth::quick_connect_start(&origin, &client_id))

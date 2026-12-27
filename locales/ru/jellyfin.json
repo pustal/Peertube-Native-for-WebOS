@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "По этому адресу ничего не ответило. Проверьте адрес и что сервер запущен.",
   "jellyfin.login.error_not_jellyfin": "По этому адресу что-то ответило, но это не сервер PeerTube.",
   "jellyfin.login.error_not_set_up": "На этом сервере не завершена первоначальная настройка. Сначала завершите её в веб-браузере.",
-  "jellyfin.login.error_credentials": "Не получилось. Проверьте имя пользователя и пароль (учётная запись с двухфакторной аутентификацией пока не может войти здесь) или оставьте оба поля пустыми.",
+  "jellyfin.login.error_credentials": "Не получилось. Проверьте имя пользователя и пароль или оставьте оба поля пустыми.",
   "jellyfin.login.error_quick_connect_off": "Quick Connect отключён на этом сервере. Войдите по паролю.",
   "jellyfin.login.error_refused": "Сервер отклонил запрос (ошибка {status}).",
   "jellyfin.login.error_malformed": "Сервер прислал ответ, который это приложение не понимает.",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.empty": "В избранном пока пусто",
   "jellyfin.favourites.empty_detail": "Здесь появятся исполнители, студии и теги, добавленные в избранное.",
   "jellyfin.favourites.add": "В избранное",
-  "jellyfin.favourites.remove": "Убрать из избранного"
+  "jellyfin.favourites.remove": "Убрать из избранного",
+  "jellyfin.login.title_code": "Введите код",
+  "jellyfin.login.code_intro": "Для учётной записи {name} включена двухфакторная аутентификация. Откройте приложение-аутентификатор и введите шестизначный код, который оно показывает для этого инстанса.",
+  "jellyfin.login.otp_label": "Одноразовый код",
+  "jellyfin.login.error_code": "Код не подошёл. Коды меняются каждые 30 секунд: введите тот, что приложение показывает сейчас."
 }

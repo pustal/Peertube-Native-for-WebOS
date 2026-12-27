@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Na této adrese nic neodpovídá. Zkontrolujte ji a ověřte, že server běží.",
   "jellyfin.login.error_not_jellyfin": "Na této adrese něco odpovědělo, ale není to server PeerTube.",
   "jellyfin.login.error_not_set_up": "Tento server nemá dokončené nastavení. Nejdřív je dokončete ve webovém prohlížeči.",
-  "jellyfin.login.error_credentials": "Nepovedlo se. Zkontrolujte uživatelské jméno a heslo (účet s dvoufázovým ověřením se tu zatím přihlásit nemůže), nebo obě pole nechte prázdná.",
+  "jellyfin.login.error_credentials": "Nepovedlo se. Zkontrolujte uživatelské jméno a heslo, nebo obě pole nechte prázdná.",
   "jellyfin.login.error_quick_connect_off": "Quick Connect je na tomto serveru vypnutý. Přihlaste se heslem.",
   "jellyfin.login.error_refused": "Server požadavek odmítl (chyba {status}).",
   "jellyfin.login.error_malformed": "Server poslal odpověď, které tato aplikace nerozumí.",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.empty": "Zatím nic oblíbeného",
   "jellyfin.favourites.empty_detail": "Zde se zobrazí účinkující, studia a štítky, které přidáte do oblíbených.",
   "jellyfin.favourites.add": "Přidat do oblíbených",
-  "jellyfin.favourites.remove": "Odebrat z oblíbených"
+  "jellyfin.favourites.remove": "Odebrat z oblíbených",
+  "jellyfin.login.title_code": "Zadejte kód",
+  "jellyfin.login.code_intro": "Účet {name} má zapnuté dvoufázové ověření. Otevřete ověřovací aplikaci a zadejte šestimístný kód, který pro tuto instanci ukazuje.",
+  "jellyfin.login.otp_label": "Jednorázový kód",
+  "jellyfin.login.error_code": "Tento kód nefungoval. Kódy se mění každých 30 sekund: zadejte ten, který aplikace ukazuje teď."
 }

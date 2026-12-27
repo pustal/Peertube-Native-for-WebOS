@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.8.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.9.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ Native PeerTube is **early**. Version 0.8.0 browses PeerTube instances with or w
 | 6 | Live streams: played from their HLS playlist, and a *Live* library | **0.6.0** |
 | 7 | Comments, read on the video page (its Comments column, and a sheet of the newest) | **0.7.0** |
 | 8 | Adding a video to your playlists from the TV, and editing them (rename, reorder, remove) | **0.8.0** |
+| 9 | Signing in with two-factor authentication: the authenticator app's code, after the password | **0.9.0** |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
@@ -33,7 +34,7 @@ PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) 
 
 ## Features
 
-- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. (An account with two-factor authentication cannot sign in yet.)
+- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. An account with two-factor authentication on is then asked for the code its authenticator app shows (over an `https://` address).
 - **Two tabs of libraries**, switched with the pills under the top bar:
   - **Videos**: **Subscriptions** (signed in: the newest videos of the channels you follow), **Recent** (every video the instance knows, newest first), **Trending**, and **Local** (only the instance's own videos).
   - **Channels**: the channels the instance knows, and (signed in) **Playlists**: your own, Watch later included, each with Play and Shuffle.

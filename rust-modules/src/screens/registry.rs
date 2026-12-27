@@ -195,6 +195,8 @@ pub(crate) enum JfAuthCmd {
         origin: crate::catalog::Origin,
         username: String,
         password: String,
+        /// The one-time code of an account with two-factor authentication on, `""` without one.
+        code: String,
         reply: std::sync::mpsc::Sender<JfAuthReply>,
     },
     QuickConnectStart { origin: crate::catalog::Origin, reply: std::sync::mpsc::Sender<JfAuthReply> },
@@ -2434,7 +2436,7 @@ pub(crate) const SCREEN_SHAPES: &[&str] = &[
 // The text editor also types searches (`TextTarget`), and Settings gained a scene's links pages.
 // Native PeerTube's Comments sheet: `screens::comments_panel::SHAPE` joins the inventory and
 // `AppArg` gains `CommentsPanel`. Previous pin: 0x0a27_d89b_5278_82b8.
-const SCREEN_SHAPES_PIN: u64 = 0xdc0b_1513_f668_0edf;
+const SCREEN_SHAPES_PIN: u64 = 0x666f_2d8b_858b_6abd;
 
 #[cfg(test)]
 mod arg_tests {

@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "該位址沒有回應。請檢查位址，並確認伺服器正在執行。",
   "jellyfin.login.error_not_jellyfin": "該位址有回應，但不是 PeerTube 伺服器。",
   "jellyfin.login.error_not_set_up": "此伺服器尚未完成設定。請先在網頁瀏覽器中完成設定。",
-  "jellyfin.login.error_credentials": "登入失敗。請檢查使用者名稱和密碼（啟用兩步驟驗證的帳號暫時無法在此登入），或將兩者留空以訪客身分瀏覽。",
+  "jellyfin.login.error_credentials": "登入失敗。請檢查使用者名稱和密碼，或將兩者留空以訪客身分瀏覽。",
   "jellyfin.login.error_quick_connect_off": "此伺服器已關閉快速連線。請改用密碼登入。",
   "jellyfin.login.error_refused": "伺服器拒絕了請求（錯誤{status}）。",
   "jellyfin.login.error_malformed": "伺服器傳回了本應用程式無法辨識的回應。",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.failed": "PeerTube 無法載入你的收藏。",
   "jellyfin.favourites.loading": "正在載入收藏…",
   "jellyfin.favourites.remove": "取消收藏",
-  "jellyfin.favourites.title": "收藏"
+  "jellyfin.favourites.title": "收藏",
+  "jellyfin.login.title_code": "輸入驗證碼",
+  "jellyfin.login.code_intro": "{name} 的帳號已啟用兩步驟驗證。請開啟驗證器應用程式，輸入它為此實例顯示的六位數驗證碼。",
+  "jellyfin.login.otp_label": "一次性驗證碼",
+  "jellyfin.login.error_code": "驗證碼無效。驗證碼每 30 秒更換一次：請輸入應用程式目前顯示的驗證碼。"
 }

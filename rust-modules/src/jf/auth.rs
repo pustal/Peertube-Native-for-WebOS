@@ -28,6 +28,35 @@ pub enum AuthError {
     /// The server speaks only plain http and the person has not allowed sending a credential over
     /// it (`super::plaintext`). Nothing was sent.
     NeedsConsent,
+    /// The password was right, and the account has two-factor authentication on: its one-time
+    /// code is needed too. Only Native PeerTube's adapter answers this ([`TWO_FACTOR`]).
+    NeedsCode,
+    /// The one-time code sent was wrong, or already out of date.
+    BadCode,
+}
+
+/// The field of a refused sign-in's body (`401`) that says the account needs a one-time code
+/// ([`TWO_FACTOR_REQUIRED`]) or that the one sent was wrong ([`TWO_FACTOR_INVALID`]). Jellyfin
+/// never sends it; Native PeerTube's adapter does (`peertube::gateway`). The code itself travels
+/// as `OneTimeCode` beside `Username` and `Pw`, which a Jellyfin server ignores.
+pub const TWO_FACTOR: &str = "NativeTwoFactor";
+pub const TWO_FACTOR_REQUIRED: &str = "required";
+pub const TWO_FACTOR_INVALID: &str = "invalid";
+
+/// [`two_factor_error`], for Native PeerTube's adapter tests.
+#[cfg(test)]
+pub(crate) fn two_factor_error_for_test(body: &[u8]) -> Option<AuthError> {
+    two_factor_error(body)
+}
+
+/// The two-factor state a refused sign-in's body names, if any.
+fn two_factor_error(body: &[u8]) -> Option<AuthError> {
+    let answer: serde_json::Value = serde_json::from_slice(body).ok()?;
+    match answer.get(TWO_FACTOR)?.as_str()? {
+        TWO_FACTOR_REQUIRED => Some(AuthError::NeedsCode),
+        TWO_FACTOR_INVALID => Some(AuthError::BadCode),
+        _ => None,
+    }
 }
 
 /// Refuse, before anything is sent, a credential-bearing request this build would refuse at the
@@ -122,19 +151,30 @@ fn status_error(status: i32) -> AuthError {
 
 /// `POST /Users/AuthenticateByName` — username and password in the body.
 pub fn sign_in_with_password(origin: &Origin, client_id: &str, username: &str, password: &str) -> Result<SignedIn, AuthError> {
+    sign_in_with_code(origin, client_id, username, password, "")
+}
+
+/// [`sign_in_with_password`], with the one-time `code` of an account with two-factor
+/// authentication on ([`AuthError::NeedsCode`]); `""` sends none.
+pub fn sign_in_with_code(origin: &Origin, client_id: &str, username: &str, password: &str, code: &str) -> Result<SignedIn, AuthError> {
     credential_may_go(origin)?;
     let info = probe(origin, client_id)?;
     let device_user = username.trim().to_lowercase();
     let c = crate::catalog::unregistered_client(origin.clone(), "", client_id);
     let j = Jf::for_sign_in(&c, &device_user);
-    let body = serde_json::to_vec(&json!({ "Username": username.trim(), "Pw": password })).map_err(|_| AuthError::Malformed)?;
+    let mut fields = json!({ "Username": username.trim(), "Pw": password });
+    if !code.trim().is_empty() {
+        fields["OneTimeCode"] = json!(code.trim());
+    }
+    let body = serde_json::to_vec(&fields).map_err(|_| AuthError::Malformed)?;
     let auth = j.auth_header();
     let r = c
         .jf_send("/Users/AuthenticateByName", Method::Post,
             &[crate::http::ACCEPT_JSON, auth.as_str(), "Content-Type: application/json"], Some(&body))
         .ok_or(AuthError::Unreachable)?;
     if !r.ok() {
-        return Err(status_error(r.status));
+        let two_factor = (r.status == 401).then(|| two_factor_error(&r.body)).flatten();
+        return Err(two_factor.unwrap_or_else(|| status_error(r.status)));
     }
     let a: AuthenticationResult = crate::http::compression::parse(&r.body).map_err(|_| AuthError::Malformed)?;
     finish(&info, a, &device_user)

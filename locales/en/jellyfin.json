@@ -156,7 +156,7 @@
     "description": "PeerTube sign-in error: the server's first-run setup is incomplete"
   },
   "jellyfin.login.error_credentials": {
-    "value": "That did not work. Check the username and password (an account with two-factor authentication cannot sign in here yet), or leave both empty to browse as a visitor.",
+    "value": "That did not work. Check the username and password, or leave both empty to browse as a visitor.",
     "description": "PeerTube sign-in error: wrong username or password"
   },
   "jellyfin.login.error_quick_connect_off": {
@@ -488,5 +488,24 @@
   "jellyfin.favourites.remove": {
     "value": "Remove from Favourites",
     "description": "Person page: the action that unmarks a person who is a PeerTube favourite"
+  },
+  "jellyfin.login.title_code": {
+    "value": "Enter your code",
+    "description": "PeerTube sign-in: title of the step that asks a two-factor account for its one-time code"
+  },
+  "jellyfin.login.code_intro": {
+    "value": "{name}'s account has two-factor authentication on. Open your authenticator app and type the six-digit code it shows for this instance.",
+    "description": "PeerTube sign-in: explanation beside the one-time code field; {name} is the username",
+    "args": {
+      "name": "str"
+    }
+  },
+  "jellyfin.login.otp_label": {
+    "value": "One-time code",
+    "description": "PeerTube sign-in: label over the one-time code field (two-factor authentication)"
+  },
+  "jellyfin.login.error_code": {
+    "value": "That code did not work. Codes change every 30 seconds: type the one your app shows now.",
+    "description": "PeerTube sign-in error: the one-time code was wrong or out of date"
   }
 }

@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Nada respondeu nesse endereço. Confira o endereço e se o servidor está em execução.",
   "jellyfin.login.error_not_jellyfin": "Algo respondeu nesse endereço, mas não é um servidor PeerTube.",
   "jellyfin.login.error_not_set_up": "Este servidor não terminou a configuração. Termine-a primeiro em um navegador.",
-  "jellyfin.login.error_credentials": "Não funcionou. Confira usuário e senha (uma conta com verificação em duas etapas ainda não pode entrar aqui), ou deixe ambos vazios.",
+  "jellyfin.login.error_credentials": "Não funcionou. Confira usuário e senha, ou deixe ambos vazios.",
   "jellyfin.login.error_quick_connect_off": "O Quick Connect está desativado neste servidor. Entre com sua senha.",
   "jellyfin.login.error_refused": "O servidor recusou a solicitação (erro {status}).",
   "jellyfin.login.error_malformed": "O servidor enviou uma resposta que este app não entende.",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.empty": "Nenhum favorito ainda",
   "jellyfin.favourites.empty_detail": "Os artistas, estúdios e tags que você adicionar aos Favoritos aparecem aqui.",
   "jellyfin.favourites.add": "Adicionar aos Favoritos",
-  "jellyfin.favourites.remove": "Remover dos Favoritos"
+  "jellyfin.favourites.remove": "Remover dos Favoritos",
+  "jellyfin.login.title_code": "Digite seu código",
+  "jellyfin.login.code_intro": "A conta de {name} tem a verificação em duas etapas ativada. Abra seu app autenticador e digite o código de seis dígitos que ele mostra para esta instância.",
+  "jellyfin.login.otp_label": "Código de uso único",
+  "jellyfin.login.error_code": "Esse código não funcionou. Os códigos mudam a cada 30 segundos: digite o que seu app mostra agora."
 }

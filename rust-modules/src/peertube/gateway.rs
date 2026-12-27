@@ -197,6 +197,18 @@ pub(super) fn status(code: i32) -> Reply {
     Reply { status: code, body: Vec::new(), peer_pin: None }
 }
 
+/// `401` for an account with two-factor authentication on: `state` says whether its one-time code
+/// is still to be typed or was wrong (`jf::auth::TWO_FACTOR`).
+fn two_factor_refusal(state: &str) -> Reply {
+    Reply { status: 401, body: json!({ crate::jf::auth::TWO_FACTOR: state }).to_string().into_bytes(), peer_pin: None }
+}
+
+/// [`two_factor_refusal`], for the sign-in tests.
+#[cfg(test)]
+pub(super) fn two_factor_refusal_for_test(state: &str) -> Reply {
+    two_factor_refusal(state)
+}
+
 pub(super) fn empty() -> Value {
     convert::query_result(Vec::new(), 0, 0)
 }
@@ -260,17 +272,22 @@ fn user(me: Option<&Value>, server_id: &str) -> Value {
 /// * **both empty**: a visitor ([`super::ANONYMOUS`] is the stored credential, and nothing is ever
 ///   sent for it).
 ///
-/// A refused sign-in (and an account with two-factor authentication on, which this app cannot
-/// ask for yet) answers `401`; the event log says which.
+/// A refused sign-in answers `401`. An account with two-factor authentication on also answers
+/// `401`, with `jf::auth::TWO_FACTOR` in its body ([`two_factor_refusal`]) saying whether its one-time code (the body's
+/// `OneTimeCode`, which Jellyfin has no use for) is still to be typed or was wrong; the sign-in
+/// screen asks for it (`jf::auth::AuthError::NeedsCode`).
 fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
     let username = req.body["Username"].as_str().unwrap_or("").trim();
     let password = req.body["Pw"].as_str().unwrap_or("");
     if username.is_empty() && password.is_empty() {
         return Ok(ok(json!({ "User": user(None, &ctx.server_id), "AccessToken": super::ANONYMOUS, "ServerId": ctx.server_id })));
     }
-    let token = match auth::sign_in(ctx.client, username, password) {
+    let code = req.body["OneTimeCode"].as_str().and_then(auth::clean_code);
+    let token = match auth::sign_in(ctx.client, username, password, code.as_deref()) {
         Ok(t) => t,
-        Err(auth::SignInError::Refused | auth::SignInError::TwoFactor) => return Ok(status(401)),
+        Err(auth::SignInError::Refused) => return Ok(status(401)),
+        Err(auth::SignInError::NeedsCode) => return Ok(two_factor_refusal(crate::jf::auth::TWO_FACTOR_REQUIRED)),
+        Err(auth::SignInError::BadCode) => return Ok(two_factor_refusal(crate::jf::auth::TWO_FACTOR_INVALID)),
         Err(auth::SignInError::Api(e)) => return Err(e),
     };
     // The account, read with the new token (the client still holds the old credential until the

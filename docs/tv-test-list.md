@@ -19,6 +19,19 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.9.0 — two-factor sign-in
+
+TV: · webOS:
+
+- [ ] ★ An account with two-factor authentication on (https instance): after the username and
+      password, **Enter your code** opens with its field and the keyboard up.
+- [ ] Typing the code your app shows (with or without its space) signs in.
+- [ ] A wrong or stale code says so, empties the field, and the current one then works.
+- [ ] BACK from the code returns to the password, still filled in; a wrong password there still
+      says to check the username and password.
+- [ ] An account without two-factor signs in as before, with no code step.
+- [ ] After a day, the account is still signed in: renewing its sign-in needs no code.
+
 ## 0.8.0 — adding to playlists
 
 TV: · webOS:

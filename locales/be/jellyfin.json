@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Па гэтым адрасе ніхто не адказаў. Праверце адрас і ці працуе сервер.",
   "jellyfin.login.error_not_jellyfin": "Па гэтым адрасе нешта адказала, але гэта не сервер PeerTube.",
   "jellyfin.login.error_not_set_up": "Гэты сервер яшчэ не наладжаны. Спачатку завяршыце наладу ў браўзеры.",
-  "jellyfin.login.error_credentials": "Не атрымалася. Праверце імя карыстальніка і пароль (уліковы запіс з двухфактарнай аўтэнтыфікацыяй пакуль не можа ўвайсці тут) або пакіньце абодва палі пустымі.",
+  "jellyfin.login.error_credentials": "Не атрымалася. Праверце імя карыстальніка і пароль або пакіньце абодва палі пустымі.",
   "jellyfin.login.error_quick_connect_off": "На гэтым серверы Quick Connect выключаны. Увайдзіце з паролем.",
   "jellyfin.login.error_refused": "Сервер адхіліў запыт (памылка {status}).",
   "jellyfin.login.error_malformed": "Сервер даслаў адказ, які гэта праграма не разумее.",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.empty": "Абранага пакуль няма",
   "jellyfin.favourites.empty_detail": "Тут з’явяцца выканаўцы, студыі і тэгі, дададзеныя ў абранае.",
   "jellyfin.favourites.add": "У абранае",
-  "jellyfin.favourites.remove": "Прыбраць з абранага"
+  "jellyfin.favourites.remove": "Прыбраць з абранага",
+  "jellyfin.login.title_code": "Увядзіце код",
+  "jellyfin.login.code_intro": "Для ўліковага запісу {name} уключана двухфактарная аўтэнтыфікацыя. Адкрыйце праграму-аўтэнтыфікатар і ўвядзіце шасцізначны код, які яна паказвае для гэтага інстанса.",
+  "jellyfin.login.otp_label": "Аднаразовы код",
+  "jellyfin.login.error_code": "Код не падышоў. Коды мяняюцца кожныя 30 секунд: увядзіце той, што праграма паказвае цяпер."
 }

@@ -42,9 +42,9 @@ description: |
 
   Native PeerTube draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, the same way as [Native Stash](https://github.com/pustal/native-stash-webos), and is the native sibling of [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS).
 
-  **What it does (0.8.0)**
+  **What it does (0.9.0)**
 
-  * Browse any PeerTube instance without an account, or sign in to yours: its recent, trending and local videos, its channels, its categories, and search
+  * Browse any PeerTube instance without an account, or sign in to yours (two-factor authentication included): its recent, trending and local videos, its channels, its categories, and search
   * Signed in: your subscriptions' newest videos, your playlists (add videos to them and edit them from the TV), likes, and your watch history kept on your account
   * Captions as subtitles, and a choice of resolution on the video page
   * Live streams, in a Live library
@@ -59,7 +59,6 @@ description: |
 
   * **Early.** Nothing has run on a television yet.
   * HLS videos whose audio is kept separately (PeerTube 7.1's split audio) do not play.
-  * **Accounts with two-factor authentication cannot sign in yet.**
   * **Playback on your set is not yet known.** Native Jelly's player is verified on an LG C1 (webOS 6); Native PeerTube is only known to start on every firmware from webOS 4. Please [report what happened](https://github.com/pustal/Peertube-Native-for-WebOS/issues), whether it worked or not.
 
   Native PeerTube sends nothing anywhere but the PeerTube instances you browse, the hosts their videos are stored on, and (only if you turn on Search all of PeerTube) Sepia Search: it has no crash reporting or analytics service.

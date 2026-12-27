@@ -90,8 +90,11 @@ pub(crate) fn now() -> u64 {
 pub(crate) enum SignInError {
     /// The instance refused the username and password.
     Refused,
-    /// The account has two-factor authentication on, which this app does not ask for yet.
-    TwoFactor,
+    /// The account has two-factor authentication on: the password was right, and a one-time code
+    /// from the account's authenticator app is needed with it.
+    NeedsCode,
+    /// The one-time code sent was wrong (or already out of date).
+    BadCode,
     /// The instance could not be reached, or answered something else.
     Api(ApiError),
 }
@@ -121,32 +124,82 @@ pub(crate) fn form(fields: &[(&str, &str)]) -> String {
     fields.iter().map(|(k, v)| format!("{k}={}", crate::catalog::urlenc_str(v))).collect::<Vec<_>>().join("&")
 }
 
-/// One call to the token endpoint, with `grant` (the grant's own fields).
-fn token_call(client: &Client, grant: &[(&str, &str)]) -> Result<(i32, Value, bool), ApiError> {
+/// The header a one-time code travels in (PeerTube's `OTP.HEADER_NAME`).
+const OTP_HEADER: &str = "x-peertube-otp";
+
+/// What a refused token call says about two-factor authentication.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TwoFactor {
+    /// Nothing: a refusal for another reason, or no refusal.
+    None,
+    /// `missing_two_factor`: the account needs a code and none was sent.
+    Missing,
+    /// `invalid_two_factor`: the code sent was wrong.
+    Invalid,
+}
+
+/// Read a token answer's error for [`TwoFactor`]. PeerTube names it in the error's `code` (and,
+/// in some versions, `type` or `name`), so the whole answer is searched.
+pub(crate) fn two_factor_of(answer: &Value) -> TwoFactor {
+    let text = answer.to_string();
+    if text.contains("missing_two_factor") {
+        TwoFactor::Missing
+    } else if text.contains("invalid_two_factor") {
+        TwoFactor::Invalid
+    } else {
+        TwoFactor::None
+    }
+}
+
+/// One call to the token endpoint, with `grant` (the grant's own fields) and, for an account
+/// with two-factor authentication, its one-time `code`.
+fn token_call(client: &Client, grant: &[(&str, &str)], code: Option<&str>) -> Result<(i32, Value), ApiError> {
     let (id, secret) = oauth_client(client)?;
     let mut fields = vec![("client_id", id.as_str()), ("client_secret", secret.as_str())];
     fields.extend_from_slice(grant);
     let body = form(&fields);
-    let headers = [crate::http::ACCEPT_JSON, "Content-Type: application/x-www-form-urlencoded"];
+    let otp = code.map(|c| format!("{OTP_HEADER}: {c}"));
+    let mut headers = vec![crate::http::ACCEPT_JSON, "Content-Type: application/x-www-form-urlencoded"];
+    headers.extend(otp.as_deref());
     let reply = client.peertube_send("/api/v1/users/token", Method::Post, &headers, Some(body.as_bytes()))
         .ok_or(ApiError::Transport)?;
     let answer: Value = crate::http::compression::parse(&reply.body).unwrap_or(Value::Null);
-    // PeerTube answers a two-factor account's password grant with 401 and a body naming the
-    // missing one-time code (`missing_two_factor`), recent versions also with an
-    // `x-peertube-otp: required` header the reply does not keep.
-    let two_factor = answer.to_string().contains("two_factor");
-    Ok((reply.status, answer, two_factor))
+    Ok((reply.status, answer))
 }
 
-/// Sign `username` in with `password`. **Blocking.** The password is sent once and not kept.
-pub(crate) fn sign_in(client: &Client, username: &str, password: &str) -> Result<Token, SignInError> {
-    let (status, answer, two_factor) = token_call(client, &[("grant_type", "password"), ("username", username), ("password", password)])?;
+/// A one-time code as typed, or `None` when there is none to send: spaces (authenticator apps
+/// show `123 456`) are dropped, and it must then be digits.
+pub(crate) fn clean_code(typed: &str) -> Option<String> {
+    let code: String = typed.chars().filter(|c| !c.is_whitespace()).collect();
+    (!code.is_empty() && code.chars().all(|c| c.is_ascii_digit())).then_some(code)
+}
+
+/// Sign `username` in with `password`, and for an account with two-factor authentication on, the
+/// one-time `code` from its authenticator app. **Blocking.** The password and code are sent once
+/// and not kept.
+pub(crate) fn sign_in(client: &Client, username: &str, password: &str, code: Option<&str>) -> Result<Token, SignInError> {
+    let grant = [("grant_type", "password"), ("username", username), ("password", password)];
+    let (status, answer) = token_call(client, &grant, code)?;
+    decide(status, &answer)
+}
+
+/// What a password grant's answer means: the account's tokens, or why not. A two-factor refusal
+/// is told apart only when the answer's body arrives, which an https instance's does; over plain
+/// http the transport keeps no body of a refusal, and it reads as a wrong password.
+fn decide(status: i32, answer: &Value) -> Result<Token, SignInError> {
     if (200..300).contains(&status) {
-        return Token::from_answer(&answer, now()).ok_or(SignInError::Api(ApiError::Malformed));
+        return Token::from_answer(answer, now()).ok_or(SignInError::Api(ApiError::Malformed));
     }
-    if two_factor {
-        nj_base::eventlog::log("peertube: the account has two-factor authentication on, which this version cannot sign in with");
-        return Err(SignInError::TwoFactor);
+    match two_factor_of(answer) {
+        TwoFactor::Missing => {
+            nj_base::eventlog::log("peertube: the account has two-factor authentication on; asking for its code");
+            return Err(SignInError::NeedsCode);
+        }
+        TwoFactor::Invalid => {
+            nj_base::eventlog::log("peertube: the instance refused the one-time code");
+            return Err(SignInError::BadCode);
+        }
+        TwoFactor::None => {}
     }
     nj_base::eventlog::log(&format!("peertube: the instance refused the username and password (status {status})"));
     if matches!(status, 400 | 401 | 403) { Err(SignInError::Refused) } else { Err(SignInError::Api(ApiError::Status(status))) }
@@ -154,7 +207,7 @@ pub(crate) fn sign_in(client: &Client, username: &str, password: &str) -> Result
 
 /// Trade `token`'s refresh token for a new pair. **Blocking.**
 fn refresh(client: &Client, token: &Token) -> Result<Token, ApiError> {
-    let (status, answer, _) = token_call(client, &[("grant_type", "refresh_token"), ("refresh_token", token.refresh.as_str())])?;
+    let (status, answer) = token_call(client, &[("grant_type", "refresh_token"), ("refresh_token", token.refresh.as_str())], None)?;
     match status {
         200..=299 => Token::from_answer(&answer, now()).ok_or(ApiError::Malformed),
         // The refresh token ran out (two weeks unused) or was revoked: signing in again is the way.
@@ -259,5 +312,115 @@ mod tests {
     #[test]
     fn the_form_encodes_every_value() {
         assert_eq!(form(&[("grant_type", "password"), ("password", "p&ss w=rd")]), "grant_type=password&password=p%26ss%20w%3Drd");
+    }
+
+    /// PeerTube names the two-factor refusal in its error: no code, or a wrong one.
+    #[test]
+    fn a_two_factor_refusal_says_which() {
+        let missing = serde_json::json!({ "code": "missing_two_factor", "error": "Missing two factor header", "status": 401 });
+        let invalid = serde_json::json!({ "type": "invalid_two_factor", "detail": "Invalid two factor header" });
+        assert_eq!(two_factor_of(&missing), TwoFactor::Missing);
+        assert_eq!(two_factor_of(&invalid), TwoFactor::Invalid);
+        assert_eq!(two_factor_of(&serde_json::json!({ "code": "invalid_grant" })), TwoFactor::None);
+    }
+
+    /// Each two-factor refusal of the token endpoint (as an https instance's answer carries it)
+    /// becomes the sign-in error that reaches the gateway, and the gateway's refusal reads back on
+    /// the Jellyfin side as the error the sign-in screen acts on.
+    #[test]
+    fn the_screen_hears_which_two_factor_refusal_it_was() {
+        use crate::jf::auth::{two_factor_error_for_test, AuthError};
+        let refusal = |code: &str| decide(401, &json!({ "code": code, "status": 401 }));
+        assert_eq!(refusal("missing_two_factor").unwrap_err(), SignInError::NeedsCode);
+        assert_eq!(refusal("invalid_two_factor").unwrap_err(), SignInError::BadCode);
+        assert_eq!(refusal("invalid_grant").unwrap_err(), SignInError::Refused);
+        let needs = super::super::gateway::two_factor_refusal_for_test(crate::jf::auth::TWO_FACTOR_REQUIRED);
+        let bad = super::super::gateway::two_factor_refusal_for_test(crate::jf::auth::TWO_FACTOR_INVALID);
+        assert_eq!((needs.status, two_factor_error_for_test(&needs.body)), (401, Some(AuthError::NeedsCode)));
+        assert_eq!((bad.status, two_factor_error_for_test(&bad.body)), (401, Some(AuthError::BadCode)));
+        assert_eq!(two_factor_error_for_test(b""), None, "a plain refusal is the wrong password");
+    }
+
+    /// An authenticator app shows `123 456`: the spaces go, and only digits are sent.
+    #[test]
+    fn a_typed_code_is_its_digits() {
+        assert_eq!(clean_code(" 123 456 ").as_deref(), Some("123456"));
+        assert_eq!(clean_code(""), None);
+        assert_eq!(clean_code("12a456"), None, "not a code: nothing is sent");
+    }
+
+    /// The sign-in screen's request (`POST /Users/AuthenticateByName`), answered through the
+    /// gateway by a local server standing in for an instance with a two-factor account: the code
+    /// travels in `x-peertube-otp` (spaces dropped) and the right one signs in; without one, or
+    /// with a wrong one, the sign-in is refused. The stand-in is plain http, whose transport keeps
+    /// no body of a refusal, so which refusal it was is pinned by
+    /// [`the_screen_hears_which_two_factor_refusal_it_was`] instead.
+    #[test]
+    fn a_two_factor_account_signs_in_with_its_code() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let otps = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen = otps.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut c) = conn else { return };
+                let mut req = Vec::new();
+                let mut b = [0u8; 4096];
+                let head_end = loop {
+                    let Ok(n) = c.read(&mut b) else { break None };
+                    if n == 0 { break None; }
+                    req.extend_from_slice(&b[..n]);
+                    if let Some(i) = req.windows(4).position(|w| w == b"\r\n\r\n") { break Some(i + 4); }
+                };
+                let Some(head_end) = head_end else { continue };
+                let head = String::from_utf8_lossy(&req[..head_end]).to_string();
+                let length: usize = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0))).unwrap_or(0);
+                while req.len() < head_end + length {
+                    let Ok(n) = c.read(&mut b) else { break };
+                    if n == 0 { break; }
+                    req.extend_from_slice(&b[..n]);
+                }
+                let path = head.split(' ').nth(1).unwrap_or("").to_string();
+                let otp = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("x-peertube-otp:").map(|v| v.trim().to_string()));
+                let (status, answer) = if path.starts_with("/api/v1/oauth-clients/local") {
+                    ("200 OK", serde_json::json!({ "client_id": "cid", "client_secret": "cs" }))
+                } else if path.starts_with("/api/v1/users/token") {
+                    seen.lock().unwrap().push(otp.clone().unwrap_or_default());
+                    match otp.as_deref() {
+                        None => ("401 Unauthorized", serde_json::json!({ "code": "missing_two_factor", "status": 401 })),
+                        Some("123456") => ("200 OK", serde_json::json!({ "access_token": "a", "refresh_token": "r", "expires_in": 86400 })),
+                        Some(_) => ("401 Unauthorized", serde_json::json!({ "code": "invalid_two_factor", "status": 401 })),
+                    }
+                } else if path.starts_with("/api/v1/users/me") {
+                    ("200 OK", serde_json::json!({ "id": 5, "username": "ana", "account": { "name": "ana", "displayName": "Ana" } }))
+                } else {
+                    ("404 Not Found", serde_json::json!({}))
+                };
+                let text = answer.to_string();
+                let _ = c.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).as_bytes());
+            }
+        });
+        let _serial = nj_base::testlock::serial();
+        super::super::set_active_for_test(true);
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let client = crate::catalog::Client::for_test(origin, "");
+        let sign_in = |code: Option<&str>| {
+            let mut body = serde_json::json!({ "Username": "ana", "Pw": "secret" });
+            if let Some(code) = code {
+                body["OneTimeCode"] = serde_json::json!(code);
+            }
+            let body = body.to_string();
+            super::super::gateway::answer(&client, "/Users/AuthenticateByName", Method::Post, Some(body.as_bytes())).expect("answered")
+        };
+        let missing = sign_in(None);
+        let wrong = sign_in(Some("111111"));
+        let right = sign_in(Some("123 456"));
+        super::super::set_active_for_test(false);
+        assert_eq!((missing.status, wrong.status), (401, 401));
+        assert_eq!(right.status, 200, "{}", String::from_utf8_lossy(&right.body));
+        let answer: Value = serde_json::from_slice(&right.body).unwrap();
+        assert!(Token::parse(answer["AccessToken"].as_str().unwrap()).is_some(), "the account's tokens: {answer}");
+        assert_eq!(*otps.lock().unwrap(), ["", "111111", "123456"], "the code goes in its header, spaces dropped");
     }
 }

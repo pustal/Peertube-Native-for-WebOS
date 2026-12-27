@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "该地址没有响应。请检查地址，并确认服务器正在运行。",
   "jellyfin.login.error_not_jellyfin": "该地址有响应，但不是 PeerTube 服务器。",
   "jellyfin.login.error_not_set_up": "此服务器尚未完成设置。请先在网页浏览器中完成设置。",
-  "jellyfin.login.error_credentials": "登录失败。请检查用户名和密码（开启了两步验证的账户暂时无法在此登录），或将两者留空以访客身份浏览。",
+  "jellyfin.login.error_credentials": "登录失败。请检查用户名和密码，或将两者留空以访客身份浏览。",
   "jellyfin.login.error_quick_connect_off": "此服务器已关闭快速连接。请改用密码登录。",
   "jellyfin.login.error_refused": "服务器拒绝了请求（错误 {status}）。",
   "jellyfin.login.error_malformed": "服务器返回了本应用无法识别的响应。",
@@ -113,5 +113,9 @@
   "jellyfin.favourites.failed": "PeerTube 无法加载你的收藏。",
   "jellyfin.favourites.loading": "正在加载收藏…",
   "jellyfin.favourites.remove": "取消收藏",
-  "jellyfin.favourites.title": "收藏"
+  "jellyfin.favourites.title": "收藏",
+  "jellyfin.login.title_code": "输入验证码",
+  "jellyfin.login.code_intro": "{name} 的账户开启了两步验证。请打开身份验证器应用，输入它为此实例显示的六位验证码。",
+  "jellyfin.login.otp_label": "一次性验证码",
+  "jellyfin.login.error_code": "验证码无效。验证码每 30 秒更换一次：请输入应用当前显示的验证码。"
 }
