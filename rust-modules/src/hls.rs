@@ -1562,4 +1562,26 @@ mod tests {
             "whole-second flooring repeats the segment which already played",
         );
     }
+
+    /// This reader is strict about the tags it accepts. A Native PeerTube live stream's playlists
+    /// (`peertube::gateway::live_source`), as PeerTube's live encoder writes them (ffmpeg's `hls` muxer with MPEG-TS segments,
+    /// `delete_segments+independent_segments+program_date_time`, and a master written by
+    /// `master_pl_name`), pass it: the master's first rendition, and a sliding window of segments
+    /// with no ENDLIST.
+    #[test]
+    fn a_peertube_live_playlist_passes_the_players_hls_reader() {
+        let origin = Origin::parse("https://live.example:443").unwrap();
+        let master_at = Resource::new(origin.clone(), "/static/streaming-playlists/hls/live/u/master.m3u8").unwrap();
+        let master = parse_master(&master_at,
+            "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=5640800,RESOLUTION=1920x1080,CODECS=\"avc1.640028,mp4a.40.2\"\n0.m3u8\n\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=1540800,RESOLUTION=1280x720,CODECS=\"avc1.64001f,mp4a.40.2\"\n1.m3u8\n\n").expect("master");
+        assert_eq!(master.variant.resource.path, "/static/streaming-playlists/hls/live/u/0.m3u8");
+        let media = parse_media(&master.variant.resource,
+            "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:120\n#EXT-X-INDEPENDENT-SEGMENTS\n\
+             #EXT-X-PROGRAM-DATE-TIME:2026-12-27T00:10:00.000+0000\n#EXTINF:4.000000,\n0-000120.ts\n\
+             #EXT-X-PROGRAM-DATE-TIME:2026-12-27T00:10:04.000+0000\n#EXTINF:4.000000,\n0-000121.ts\n").expect("media");
+        assert_eq!(media.media_sequence, 120);
+        assert_eq!(media.segments.len(), 2);
+        assert_eq!(media.segments[1].resource.path, "/static/streaming-playlists/hls/live/u/0-000121.ts");
+    }
 }

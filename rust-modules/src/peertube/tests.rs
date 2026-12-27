@@ -153,10 +153,10 @@ fn the_libraries_are_three_movie_libraries_and_the_channels() {
     let all = convert::views("s", false);
     let views: QueryResult<BaseItemDto> = serde_json::from_value(convert::query_result(all, 4, 0)).unwrap();
     let kinds: Vec<_> = views.items.iter().map(|v| (v.name.as_str(), v.collection_type.as_deref().unwrap_or(""))).collect();
-    assert_eq!(kinds, [("Recent", "movies"), ("Trending", "movies"), ("Local", "movies"), ("Channels", "tvshows")]);
+    assert_eq!(kinds, [("Recent", "movies"), ("Trending", "movies"), ("Local", "movies"), ("Live", "movies"), ("Channels", "tvshows")]);
     assert!(views.items.iter().all(|v| crate::jf::convert::section(v).is_some()), "the app accepts every view as a library");
     let signed_in: Vec<String> = convert::views("s", true).iter().filter_map(|v| v["Name"].as_str().map(str::to_string)).collect();
-    assert_eq!(signed_in, ["Subscriptions", "Recent", "Trending", "Local", "Channels", "Playlists"], "an account adds its own two");
+    assert_eq!(signed_in, ["Subscriptions", "Recent", "Trending", "Local", "Live", "Channels", "Playlists"], "an account adds its own two");
 }
 
 #[test]
@@ -308,3 +308,44 @@ fn a_file_source_id_is_never_an_item_id_and_belongs_to_its_video() {
     assert_eq!(ids::file_height(&remote, &ids::file_source_id(&remote, 0).unwrap()), Some(0));
 }
 
+/// A live video while it streams: no files, a running state, and its HLS master playlist.
+fn live_fixture() -> Value {
+    let mut v = video_fixture();
+    v["isLive"] = json!(true);
+    v["files"] = json!([]);
+    v["duration"] = json!(0);
+    v["state"] = json!({ "id": 1, "label": "Published" });
+    v["streamingPlaylists"] = json!([{ "id": 9, "type": 1, "playlistUrl": "https://live.example/static/streaming-playlists/hls/live/u/master.m3u8", "files": [] }]);
+    v
+}
+
+#[test]
+fn a_streaming_live_is_offered_as_an_endless_hls_conversion() {
+    let _serial = nj_base::testlock::serial();
+    let guid = ids::guid(Kind::Video, 4242);
+    let (source, master) = super::gateway::live_source(&live_fixture(), &guid).expect("streaming");
+    assert_eq!(master, "https://live.example/static/streaming-playlists/hls/live/u/master.m3u8");
+    assert_eq!((source["IsInfiniteStream"].as_bool(), source["SupportsDirectPlay"].as_bool()), (Some(true), Some(false)));
+    let url = source["TranscodingUrl"].as_str().unwrap();
+    assert!(url.starts_with("/Videos/") && url.split('?').next().unwrap().ends_with("stream.m3u8"), "the app's own shape, read as HLS: {url}");
+    // The stream path reads back to the playlist, without the query the app adds.
+    cache::put_stream(903, 4242, master.clone());
+    assert_eq!(media::stream_url(903, &format!("{url}&api_key=pt1~secret")).as_deref(), Some(master.as_str()));
+    // Listed while it streams, it has that source, so the video page offers Play.
+    let item = convert::video(&live_fixture(), 1, "srv", ids::RECENT_VIEW).unwrap();
+    assert_eq!(item["MediaSources"][0]["IsInfiniteStream"].as_bool(), Some(true));
+}
+
+#[test]
+fn a_live_that_waits_or_has_ended_has_nothing_to_play() {
+    let guid = ids::guid(Kind::Video, 4242);
+    for state in [4, 5] {
+        let mut v = live_fixture();
+        v["state"] = json!({ "id": state });
+        assert!(super::gateway::live_source(&v, &guid).is_none(), "state {state}");
+        assert!(convert::video(&v, 1, "srv", ids::RECENT_VIEW).unwrap().get("MediaSources").is_none());
+    }
+    let mut v = live_fixture();
+    v["streamingPlaylists"] = json!([]);
+    assert!(super::gateway::live_source(&v, &guid).is_none(), "no playlist yet");
+}

@@ -280,7 +280,8 @@ fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
 /// The `/videos` sort and scope of a movie library, and the sort the app's menu asked for.
 ///
 /// Each library has its own order (*Recent* newest first, *Trending* PeerTube's trending score,
-/// *Local* newest first but only the instance's own videos); a sort picked in the app's menu
+/// *Local* newest first but only the instance's own videos, *Live* newest first but only live
+/// streams); a sort picked in the app's menu
 /// replaces it, mapped to the nearest one PeerTube has.
 pub(super) fn sort_of(req: &Request, view: u64) -> (String, bool) {
     let local = view == ids::LOCAL_VIEW;
@@ -373,6 +374,7 @@ fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
     if local {
         params.push(("isLocal", "true".into()));
     }
+    params.extend(live_filter(view));
     params.extend(category_filter(req));
     let page = ctx.get("/videos", &params)?;
     let (rows, total) = convert_rows(&page, |v| ctx.video(v, view));
@@ -441,8 +443,15 @@ fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
     if view == ids::LOCAL_VIEW {
         params.push(("isLocal", "true".into()));
     }
+    params.extend(live_filter(view));
     let page = ctx.get("/videos", &params)?;
     Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)))
+}
+
+/// The `/videos` filter of library `view`'s kind of video: the *Live* library lists only live
+/// streams (PeerTube lists those streaming now; one that waits or has ended is not published).
+fn live_filter(view: u64) -> Option<(&'static str, String)> {
+    (view == ids::LIVE_VIEW).then(|| ("isLive", "true".to_string()))
 }
 
 /// `GET /UserItems/Resume`: the videos stopped part-way, the most recent first — those watched in
@@ -563,17 +572,31 @@ fn similar(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
 /// URL is remembered for the stream path ([`super::media::stream_url`]) rather than derived.
 ///
 /// A video on another instance ([`super::remote`]) is read from, and played from, that instance.
+/// A live stream is played from its HLS playlist ([`live_source`]).
+///
+/// Every URL the answer names is a path of this app's own shape (`/Videos/{id}/stream…`), read
+/// back to the real file by [`super::media::stream_url`]: the app adds its credential to a
+/// stream path's query before it is rewritten, and a real URL there would carry it to the file's
+/// host.
 fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     let Some((key, video)) = remote::key_of(guid, ctx.server) else { return Ok(status(404)) };
     let details = if key == remote::SERVER { remote::details(ctx.client, video)? } else { account::video_details(ctx, video)? };
+    if details["isLive"].as_bool() == Some(true) {
+        let Some((source, master)) = live_source(&details, guid) else {
+            let state = details["state"]["id"].as_i64().unwrap_or(0);
+            nj_base::eventlog::log(&format!("peertube: live video {video} is not streaming (state {state})"));
+            return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
+        };
+        cache::put_stream(key, video, master);
+        return Ok(ok(json!({ "MediaSources": [source], "PlaySessionId": play_session_id() })));
+    }
     let captions = if key == remote::SERVER { remote::captions(ctx.client, video) } else { captions(ctx, video) };
     let max_bitrate = req.body["MaxStreamingBitrate"].as_i64().filter(|b| *b > 0);
     // A *Version* the viewer picked on the video page names its resolution; else the quality
     // limit picks.
     let picked = req.body["MediaSourceId"].as_str().or_else(|| req.param("MediaSourceId")).and_then(|s| ids::file_height(guid, s));
     let Some(mut source) = playable_source(&details, guid, max_bitrate, picked, &captions) else {
-        let why = if details["isLive"].as_bool() == Some(true) { "a live stream, which this version does not play" } else { "no file that plays on its own" };
-        nj_base::eventlog::log(&format!("peertube: video {video} has {why}"));
+        nj_base::eventlog::log(&format!("peertube: video {video} has no file that plays on its own"));
         return Ok(ok(json!({ "MediaSources": [], "ErrorCode": "NoCompatibleStream" })));
     };
     let url = source["Path"].as_str().unwrap_or_default().to_string();
@@ -589,11 +612,43 @@ fn playback_info(ctx: &Ctx<'_>, req: &Request, guid: &str) -> Answer {
     if !direct {
         let container = source["Container"].as_str().unwrap_or("mp4").to_string();
         source["SupportsTranscoding"] = json!(true);
-        source["TranscodingUrl"] = json!(url);
+        source["TranscodingUrl"] = json!(format!("/Videos/{}/stream.{container}?static=true", crate::jf::ids::normalize(guid)));
         source["TranscodingSubProtocol"] = json!("http");
         source["TranscodingContainer"] = json!(container);
     }
     Ok(ok(json!({ "MediaSources": [source], "PlaySessionId": play_session_id() })))
+}
+
+/// PeerTube's `VideoState`: published, which for a live video means it is streaming now.
+const STATE_PUBLISHED: i64 = 1;
+
+/// The media source of live video `details` (item id `guid`) while it streams, and its HLS master
+/// playlist's URL. A live stream is MPEG-TS segments in a sliding playlist, which the player's own
+/// HLS reader plays (`crate::hls`), so it is offered as Jellyfin offers a live conversion: no
+/// direct play, a `TranscodingUrl` ending in `.m3u8`, and an endless stream (no length, no
+/// seeking). `None` before it starts and after it ends (no playlist to read).
+pub(crate) fn live_source(details: &Value, guid: &str) -> Option<(Value, String)> {
+    if details["state"]["id"].as_i64() != Some(STATE_PUBLISHED) {
+        return None;
+    }
+    let master = details["streamingPlaylists"].as_array().into_iter().flatten()
+        .filter(|p| p["type"].as_i64() == Some(1))
+        .find_map(|p| p["playlistUrl"].as_str().filter(|u| media::is_absolute(u)))?
+        .to_string();
+    let id = crate::jf::ids::normalize(guid);
+    let source = json!({
+        "Id": id, "Name": convert::text(details, "name").unwrap_or(""), "Protocol": "Http", "Container": "ts",
+        "IsInfiniteStream": true, "IsRemote": true,
+        "SupportsDirectPlay": false, "SupportsDirectStream": false, "SupportsTranscoding": true,
+        // PeerTube's live encoder writes H.264 and AAC; the lanes are read from these.
+        "TranscodingUrl": format!("/Videos/{id}/stream.m3u8?VideoCodec=h264&AudioCodec=aac"),
+        "TranscodingSubProtocol": "hls", "TranscodingContainer": "ts",
+        "MediaStreams": [
+            { "Type": "Video", "Index": 0, "Codec": "h264", "IsDefault": true },
+            { "Type": "Audio", "Index": 1, "Codec": "aac", "IsDefault": true },
+        ],
+    });
+    Some((source, master))
 }
 
 /// The captions of video `video` on the instance (`/videos/{id}/captions`). A video without

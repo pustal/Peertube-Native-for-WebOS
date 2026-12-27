@@ -81,6 +81,7 @@ pub(crate) fn views(server_id: &str, account: bool) -> Vec<Value> {
         view(ids::RECENT_VIEW, "Recent", "movies"),
         view(ids::TRENDING_VIEW, "Trending", "movies"),
         view(ids::LOCAL_VIEW, "Local", "movies"),
+        view(ids::LIVE_VIEW, "Live", "movies"),
         view(ids::CHANNELS_VIEW, "Channels", "tvshows"),
     ]);
     if account {
@@ -221,7 +222,12 @@ pub(crate) fn video_as(v: &Value, key: VideoKey, server_id: &str, view: u64) -> 
             obj.insert("Studios".into(), json!([{ "Name": cname, "Id": studio }]));
         }
     }
-    let sources = media_sources(v, &id);
+    let mut sources = media_sources(v, &id);
+    // A live stream has no files; while it streams, its playlist is its one source (the video
+    // page offers Play from it).
+    if sources.is_empty() && v["isLive"].as_bool() == Some(true) {
+        sources.extend(super::gateway::live_source(v, &id).map(|(source, _)| source));
+    }
     if let Some(source) = sources.first() {
         if let Some(h) = source["MediaStreams"][0]["Height"].as_i64() {
             obj.insert("Height".into(), json!(h));

@@ -42,11 +42,12 @@ description: |
 
   Native PeerTube draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, the same way as [Native PeerTube](https://github.com/pustal/Peertube-Native-for-WebOS), and is the native sibling of [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS).
 
-  **What it does (0.5.0)**
+  **What it does (0.6.0)**
 
   * Browse any PeerTube instance without an account, or sign in to yours: its recent, trending and local videos, its channels, its categories, and search
   * Signed in: your subscriptions' newest videos, your playlists, likes, and your watch history kept on your account
   * Captions as subtitles, and a choice of resolution on the video page
+  * Live streams, in a Live library
   * Several instances side by side, each with its own sign-in, switched on the Who's watching screen
   * Optionally, search all of PeerTube with Sepia Search; videos found on other instances play from their own instance
   * Video pages with the description, date, category, tags and the channel; channel pages with Play all and Shuffle, their videos playing one after another
@@ -56,7 +57,7 @@ description: |
   **Scope — please read before installing**
 
   * **Early.** Nothing has run on a television yet.
-  * **Live streams do not play yet**, nor do HLS videos whose audio is kept separately (PeerTube 7.1's split audio).
+  * HLS videos whose audio is kept separately (PeerTube 7.1's split audio) do not play, and comments are not shown yet.
   * **Accounts with two-factor authentication cannot sign in yet.**
   * **Playback on your set is not yet known.** Native Jelly's player is verified on an LG C1 (webOS 6); Native PeerTube is only known to start on every firmware from webOS 4. Please [report what happened](https://github.com/pustal/Peertube-Native-for-WebOS/issues), whether it worked or not.
 

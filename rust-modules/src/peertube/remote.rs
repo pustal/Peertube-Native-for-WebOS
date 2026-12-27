@@ -400,10 +400,20 @@ mod tests {
         assert_eq!(info["MediaSources"][0]["Path"].as_str(), Some("https://videos.example.net/static/web-videos/s-360.mp4"));
         assert_eq!(info["MediaSources"][0]["Id"].as_str(), Some(low.as_str()));
 
+        // With direct play refused, the "conversion" is the same file, named by a path of the
+        // app's own shape: the credential the app adds to a stream path's query must not reach
+        // the file's host. It reads back to the file.
+        let body = json!({ "EnableDirectPlay": false }).to_string();
+        let reply = super::super::gateway::answer(&c, &format!("/Items/{guid}/PlaybackInfo"), Method::Post, Some(body.as_bytes())).expect("answered");
+        let info: Value = serde_json::from_slice(&reply.body).unwrap();
+        let conversion = info["MediaSources"][0]["TranscodingUrl"].as_str().unwrap().to_string();
+        assert!(conversion.starts_with("/Videos/") && !conversion.contains("://"), "{conversion}");
+        assert_eq!(super::super::media::stream_url(42, &format!("{conversion}&api_key=pt1~secret")).as_deref(), Some(file));
+
         report_view(&c, n, 12.7);
         let lines = log.lock().unwrap().clone();
         assert_eq!(lines.last().map(String::as_str), Some(format!("POST /api/v1/videos/{uuid}/views {{\"currentTime\":12}}").as_str()));
-        assert_eq!(lines.len(), 8, "a search, the page, two playbacks' details and captions, the caption, the view: {lines:?}");
+        assert_eq!(lines.len(), 10, "a search, the page, three playbacks' details and captions, the caption, the view: {lines:?}");
         assert!(lines.iter().any(|l| l == "GET /lazy-static/video-captions/s-en.vtt"), "{lines:?}");
 
         *SEPIA_FOR_TEST.lock().unwrap() = None;

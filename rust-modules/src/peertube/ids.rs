@@ -102,6 +102,8 @@ pub(crate) const CHANNELS_VIEW: u64 = 4;
 pub(crate) const SUBSCRIPTIONS_VIEW: u64 = 5;
 /// The *Playlists* library (signed in): the account's own playlists, as series.
 pub(crate) const PLAYLISTS_VIEW: u64 = 6;
+/// The *Live* library: the live streams streaming now, newest first.
+pub(crate) const LIVE_VIEW: u64 = 7;
 
 /// How many videos one season of a series holds. A long channel is cut into seasons of this many,
 /// so no screen ever loads more than this at once.

@@ -19,6 +19,28 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.6.0 — live streams
+
+TV: · webOS:
+
+You need an instance with a live stream running (the instance's web interface lists them under
+*Lives*; a large instance usually has one). Note the time you test: lives come and go.
+
+- [ ] ★ Home and the library list show **Live**; it lists the lives streaming now.
+- [ ] ★ Opening one and pressing Play **plays it**: picture and sound, and it keeps going past
+      the first minute (the playlist is refreshed). The event log shows `hls: segmented demux
+      start` and no `UnsupportedTag`.
+- [ ] How far behind the instance's own web player it is (a minute at most is expected).
+- [ ] The progress bar shows no length, and seeking does not jump (a live has no seeking).
+- [ ] Stopping and playing it again starts near the live point again.
+- [ ] A live that has ended while you watch: the player ends cleanly, no crash.
+- [ ] A permanent live that is not streaming (or a live not started yet) says it cannot be played,
+      and the event log says `is not streaming (state 4)` (or 5 for ended).
+- [ ] A live on an instance that keeps its lives on object storage plays too.
+- [ ] Regression: with *Enable direct play* off in Settings (or a file the TV cannot decode
+      directly), an ordinary video still plays (it is now named by a path of the app's own shape;
+      the event log shows no `api_key` going to the file's host).
+
 ## 0.5.0 — captions, resolutions
 
 TV: · webOS:
