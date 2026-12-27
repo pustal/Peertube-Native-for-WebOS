@@ -19,6 +19,16 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.14.0 — comment replies
+
+TV: · webOS:
+
+- [ ] ★ A video whose comments have replies: in the Comments sheet, the replies sit under their
+      comment, indented, in order, each with its author and date.
+- [ ] A long thread pages with UP/DOWN like the rest; the rail follows; BACK closes.
+- [ ] The video page opens about as quickly as before (the replies come with it).
+- [ ] A video found with Sepia Search shows its replies too.
+
 ## 0.13.0 — liked videos in Favourites
 
 TV: · webOS:

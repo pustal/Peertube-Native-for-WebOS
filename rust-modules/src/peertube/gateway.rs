@@ -637,10 +637,34 @@ fn read_comments(ctx: &Ctx<'_>, guid: &str, details: Option<&Value>) {
             ("start", "0".into()), ("count", super::comments::PAGE.to_string()), ("sort", "-createdAt".into()),
         ])
     };
-    match page {
-        Ok(page) => super::comments::put(key, video, super::comments::parse(&page, enabled)),
-        Err(e) => nj_base::eventlog::log(&format!("peertube: the comments of video {video} could not be read ({e:?})")),
+    let mut comments = match page {
+        Ok(page) => super::comments::parse(&page, enabled),
+        Err(e) => {
+            nj_base::eventlog::log(&format!("peertube: the comments of video {video} could not be read ({e:?})"));
+            return;
+        }
+    };
+    // The replies of the newest threads that have any, all at once: one round trip more.
+    let threads = super::comments::to_open(&comments);
+    let read: Vec<(u64, Vec<super::comments::Comment>)> = std::thread::scope(|s| {
+        let asks: Vec<_> = threads.iter().map(|&thread| {
+            let client = ctx.client;
+            s.spawn(move || {
+                let tree = if key == remote::SERVER {
+                    remote::comment_thread(client, video, thread)
+                } else {
+                    api::get(client, &format!("/videos/{video}/comment-threads/{thread}"), &[])
+                };
+                tree.ok().map(|t| (thread, super::comments::thread_answers(&t)))
+            })
+        }).collect();
+        asks.into_iter().filter_map(|a| a.join().ok().flatten()).collect()
+    });
+    if read.len() < threads.len() {
+        nj_base::eventlog::log(&format!("peertube: {} of {} comment threads' replies could not be read", threads.len() - read.len(), threads.len()));
     }
+    super::comments::attach(&mut comments, read);
+    super::comments::put(key, video, comments);
 }
 
 /// `GET /Items/{id}/Similar`: the newest other videos of the same channel.

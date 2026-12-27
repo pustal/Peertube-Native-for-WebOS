@@ -143,6 +143,13 @@ pub(crate) fn comment_threads(client: &Client, number: u64) -> Result<Value, Api
     get_json(client, &format!("{}/api/v1/videos/{}/comment-threads{query}", place.base, crate::catalog::urlenc_str(&place.uuid)))
 }
 
+/// Thread `thread` of remote video `number`, its replies with it, from its own instance.
+/// **Blocking.**
+pub(crate) fn comment_thread(client: &Client, number: u64, thread: u64) -> Result<Value, ApiError> {
+    let place = place(number).ok_or(ApiError::Status(404))?;
+    get_json(client, &format!("{}/api/v1/videos/{}/comment-threads/{thread}", place.base, crate::catalog::urlenc_str(&place.uuid)))
+}
+
 /// One `GET` of an absolute URL and its JSON answer. **Blocking.**
 fn get_json(client: &Client, url: &str) -> Result<Value, ApiError> {
     let reply = client.peertube_send_elsewhere(url, Method::Get, &[crate::http::ACCEPT_JSON], None).ok_or(ApiError::Transport)?;
@@ -361,8 +368,12 @@ mod tests {
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/captions", 200, json!({ "total": 1, "data": [
                 { "language": { "id": "en", "label": "English" }, "captionPath": "/lazy-static/video-captions/s-en.vtt" } ] })),
             ("/lazy-static/video-captions/s-en.vtt", 200, json!("WEBVTT")),
+            // A thread's replies first: the thread list's path is a prefix of it.
+            ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/comment-threads/1", 200, json!({
+                "comment": { "id": 1, "text": "<p>Lovely film</p>" },
+                "children": [{ "comment": { "id": 2, "text": "<p>Agreed!</p>", "createdAt": "2026-12-02T10:00:00.000Z", "account": { "name": "bo" } }, "children": [] }] })),
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d/comment-threads", 200, json!({ "total": 1, "data": [
-                { "id": 1, "text": "<p>Lovely film</p>", "createdAt": "2026-12-01T10:00:00.000Z", "account": { "displayName": "Ana" } } ] })),
+                { "id": 1, "text": "<p>Lovely film</p>", "createdAt": "2026-12-01T10:00:00.000Z", "account": { "displayName": "Ana" }, "totalReplies": 1 } ] })),
             ("/api/v1/videos/9c9de5e8-0a1e-484a-b099-e80766180a6d", 200, full),
         ]);
         *SEPIA_FOR_TEST.lock().unwrap() = Some(base.clone());
@@ -384,6 +395,9 @@ mod tests {
         // The page read its comments, from its own instance, for the video page's Comments column.
         let comments = crate::peertube::comments::get(SERVER, n).expect("read with the page");
         assert_eq!((comments.total, comments.list[0].author.as_str(), comments.list[0].text.as_str()), (1, "Ana", "Lovely film"));
+        // Its reply, read from its own instance too, under it.
+        let answers: Vec<(&str, &str)> = comments.list[0].answers.iter().map(|a| (a.author.as_str(), a.text.as_str())).collect();
+        assert_eq!(answers, [("bo", "Agreed!")]);
 
         let reply = super::super::gateway::answer(&c, &format!("/Items/{guid}/PlaybackInfo"), Method::Post, Some(b"{}")).expect("answered");
         let info: Value = serde_json::from_slice(&reply.body).unwrap();
@@ -425,7 +439,8 @@ mod tests {
         report_view(&c, n, 12.7);
         let lines = log.lock().unwrap().clone();
         assert_eq!(lines.last().map(String::as_str), Some(format!("POST /api/v1/videos/{uuid}/views {{\"currentTime\":12}}").as_str()));
-        assert_eq!(lines.len(), 11, "a search, the page and its comments, three playbacks' details and captions, the caption, the view: {lines:?}");
+        assert_eq!(lines.len(), 12, "a search, the page, its comments and a thread's replies, three playbacks' details and captions, the caption, the view: {lines:?}");
+        assert!(lines.iter().any(|l| l.contains("/comment-threads/1 ") || l.ends_with("/comment-threads/1")), "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("/comment-threads?") && l.contains("sort=-createdAt")), "{lines:?}");
         assert!(lines.iter().any(|l| l == "GET /lazy-static/video-captions/s-en.vtt"), "{lines:?}");
 

@@ -4,8 +4,10 @@
 //! The newest [`PAGE`] comment threads are read when the video page asks for the video
 //! (`GET /api/v1/videos/{id}/comment-threads`, from the video's own instance for one found with
 //! Sepia Search), on the request thread that asked, and kept here per video. The screens read
-//! them back without touching the network ([`for_item`]). They are read-only: a television is a
-//! poor place to write, and replies are counted, not opened.
+//! them back without touching the network ([`for_item`]). With them, the replies of the newest
+//! [`REPLIED`] threads that have any are read too (`…/comment-threads/{id}`, at once, one request
+//! each), up to [`ANSWERS`] a thread, and shown under their comment. They are read-only: a
+//! television is a poor place to write.
 //!
 //! PeerTube sends a comment's text as HTML (a paragraph per paragraph, links, mentions); it is
 //! shown as plain text ([`plain_text`]).
@@ -19,20 +21,31 @@ use std::sync::Mutex;
 /// on the instance.
 pub(crate) const PAGE: i64 = 30;
 
+/// How many threads have their replies read: the newest that have any.
+pub(crate) const REPLIED: usize = 10;
+
+/// How many replies of one thread are kept, in the thread's order.
+pub(crate) const ANSWERS: usize = 20;
+
 /// How many videos' comments are kept before the oldest are forgotten.
 const KEPT: usize = 64;
 
 /// One comment, as the screens show it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Comment {
+    /// PeerTube's number for it: a thread's, for reading its replies.
+    pub(crate) id: u64,
     /// Who wrote it: their display name, else their handle.
     pub(crate) author: String,
     /// When, as PeerTube sent it (ISO 8601).
     pub(crate) created: String,
     /// What it says, as plain text, paragraphs separated by a blank line.
     pub(crate) text: String,
-    /// How many replies it has (not shown, only counted).
+    /// How many replies it has in all.
     pub(crate) replies: i64,
+    /// Those read ([`thread_answers`]), in the thread's order, a reply to a reply after the one it
+    /// answers; empty for a reply, and for a thread whose replies were not read.
+    pub(crate) answers: Vec<Comment>,
 }
 
 /// A video's comments, as far as they were read.
@@ -80,24 +93,64 @@ pub(crate) fn for_item(rk: &str) -> Option<Comments> {
 /// A page of comment threads (`{"total", "data": [...]}`) as [`Comments`]; `enabled` is the
 /// video's own policy ([`enabled`]).
 pub(crate) fn parse(page: &Value, enabled: bool) -> Comments {
-    let list = page["data"].as_array().into_iter().flatten()
-        .filter(|c| c["isDeleted"].as_bool() != Some(true) && c["deletedAt"].is_null())
-        .filter_map(|c| {
-            let said = plain_text(text(c, "text")?);
-            if said.is_empty() {
-                return None;
-            }
-            let account = &c["account"];
-            let author = text(account, "displayName").filter(|n| !n.trim().is_empty()).or_else(|| text(account, "name")).unwrap_or("").to_string();
-            Some(Comment {
-                author,
-                created: text(c, "createdAt").unwrap_or("").to_string(),
-                text: said,
-                replies: number(c, "totalReplies").unwrap_or(0.0) as i64,
-            })
-        })
-        .collect();
+    let list = page["data"].as_array().into_iter().flatten().filter_map(comment_of).collect();
     Comments { enabled, total: number(page, "total").unwrap_or(0.0) as i64, list }
+}
+
+/// One comment object as a [`Comment`]; `None` for a deleted or empty one.
+fn comment_of(c: &Value) -> Option<Comment> {
+    if c["isDeleted"].as_bool() == Some(true) || !c["deletedAt"].is_null() {
+        return None;
+    }
+    let said = plain_text(text(c, "text")?);
+    if said.is_empty() {
+        return None;
+    }
+    let account = &c["account"];
+    let author = text(account, "displayName").filter(|n| !n.trim().is_empty()).or_else(|| text(account, "name")).unwrap_or("").to_string();
+    Some(Comment {
+        id: c["id"].as_u64().unwrap_or(0),
+        author,
+        created: text(c, "createdAt").unwrap_or("").to_string(),
+        text: said,
+        replies: number(c, "totalReplies").unwrap_or(0.0) as i64,
+        answers: Vec::new(),
+    })
+}
+
+/// A thread's replies (`GET …/comment-threads/{id}`: `{comment, children: [{comment, children}]}`)
+/// in reading order: each reply, then the replies to it. A deleted reply is left out, its own
+/// replies kept; at most [`ANSWERS`].
+pub(crate) fn thread_answers(tree: &Value) -> Vec<Comment> {
+    fn walk(children: &Value, out: &mut Vec<Comment>) {
+        for child in children.as_array().into_iter().flatten() {
+            if out.len() >= ANSWERS {
+                return;
+            }
+            if let Some(mut reply) = comment_of(&child["comment"]) {
+                reply.replies = 0;
+                out.push(reply);
+            }
+            walk(&child["children"], out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(&tree["children"], &mut out);
+    out
+}
+
+/// The threads of `comments` whose replies are to be read: the newest [`REPLIED`] with any.
+pub(crate) fn to_open(comments: &Comments) -> Vec<u64> {
+    comments.list.iter().filter(|c| c.replies > 0 && c.id > 0).map(|c| c.id).take(REPLIED).collect()
+}
+
+/// Put the replies read (`(thread, its replies)`) under their threads.
+pub(crate) fn attach(comments: &mut Comments, read: Vec<(u64, Vec<Comment>)>) {
+    for (thread, answers) in read {
+        if let Some(c) = comments.list.iter_mut().find(|c| c.id == thread) {
+            c.answers = answers;
+        }
+    }
 }
 
 /// Whether video `details` takes comments: `commentsPolicy` (PeerTube 6.2 and later: 1 enabled,
@@ -235,5 +288,36 @@ mod tests {
         put(901, 7, Comments { enabled: true, total: 1, list: vec![Comment { author: "a".into(), ..Default::default() }] });
         assert_eq!(get(901, 7).map(|c| c.total), Some(1));
         assert_eq!(get(902, 7), None, "another instance's video of that number");
+    }
+
+    /// A thread's replies come in reading order: each reply, then the replies to it; a deleted
+    /// one is left out with its own replies kept, and no reply counts replies of its own.
+    #[test]
+    fn a_threads_replies_read_in_order() {
+        let c = |id: u64, name: &str, text: &str| json!({ "id": id, "text": text, "createdAt": "2026-12-20T10:00:00Z", "account": { "name": name }, "totalReplies": 1 });
+        let tree = json!({ "comment": c(1, "ana", "<p>Top</p>"), "children": [
+            { "comment": c(2, "bo", "<p>First reply</p>"), "children": [
+                { "comment": c(3, "cy", "<p>Reply to the reply</p>"), "children": [] } ] },
+            { "comment": { "id": 4, "isDeleted": true, "text": "", "deletedAt": "2026-12-21T00:00:00Z" }, "children": [
+                { "comment": c(5, "di", "<p>Under a deleted one</p>"), "children": [] } ] },
+        ] });
+        let answers = thread_answers(&tree);
+        assert_eq!(answers.iter().map(|a| (a.id, a.text.as_str())).collect::<Vec<_>>(),
+            [(2, "First reply"), (3, "Reply to the reply"), (5, "Under a deleted one")]);
+        assert!(answers.iter().all(|a| a.replies == 0 && a.answers.is_empty()));
+        let many = json!({ "children": (0..40).map(|i| json!({ "comment": c(10 + i, "x", "<p>r</p>"), "children": [] })).collect::<Vec<_>>() });
+        assert_eq!(thread_answers(&many).len(), ANSWERS);
+    }
+
+    /// Only the newest threads with replies are opened, and what is read goes under its thread.
+    #[test]
+    fn the_newest_threads_with_replies_are_opened() {
+        let thread = |id: u64, replies: i64| Comment { id, replies, author: "a".into(), text: "t".into(), ..Default::default() };
+        let mut comments = Comments { enabled: true, total: 30, list: (1..=30).map(|i| thread(i, if i % 2 == 0 { 3 } else { 0 })).collect() };
+        let open = to_open(&comments);
+        assert_eq!(open, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], "the first {REPLIED} with any, newest first");
+        attach(&mut comments, vec![(4, vec![thread(99, 0)]), (77, vec![thread(98, 0)])]);
+        assert_eq!(comments.list[3].answers.len(), 1);
+        assert!(comments.list.iter().filter(|c| c.id != 4).all(|c| c.answers.is_empty()), "a thread not listed is ignored");
     }
 }

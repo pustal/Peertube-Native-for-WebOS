@@ -10,8 +10,9 @@
 //!
 //! What it shows is what the video's page read (`peertube::comments::for_item`): the newest
 //! [`crate::peertube::comments::PAGE`] threads, each as its author, its date and how many replies
-//! it has, then its text. Replies are counted, not opened, and nothing can be written: it is a
-//! reading sheet, entered by OK on the column and left by BACK, and UP/DOWN page it.
+//! it has, then its text, then the replies read with it (the newest threads' own, up to
+//! [`crate::peertube::comments::ANSWERS`] each), indented under it. Nothing can be written: it is
+//! a reading sheet, entered by OK on the column and left by BACK, and UP/DOWN page it.
 use crate::peertube::comments::{Comment, Comments};
 use crate::ui::paging::{paging, scroll_at};
 use crate::ui::consts::{SCR_H, SCR_W, SDLK_DOWN, SDLK_UP};
@@ -43,6 +44,10 @@ const FEATHER: f32 = theme::alert::FEATHER;
 const RAIL_GAP: f32 = theme::space::MD;
 const HINT_KEY: &std::ffi::CStr = c"BACK";
 const META_SEP_PAD: f32 = 10.0;
+/// How far in a reply sits under the comment it answers.
+const ANSWER_INDENT: f32 = 48.0;
+/// The air above a reply.
+const ANSWER_GAP: f32 = theme::space::MD;
 const RISE: f32 = crate::ui::popover::Popover::RISE;
 
 /// The fields [`CommentsPanelScreen`] canonicalises, for the recorder's shape pin: the page is in
@@ -304,8 +309,18 @@ fn foot_h() -> f32 {
     widgets::KeyHint::height()
 }
 
-/// One comment's flowed height at the text width: its byline, then its paragraphs.
+/// One comment's flowed height at width `w`: its byline, its paragraphs, then its replies read
+/// (each [`ANSWER_INDENT`] in, [`ANSWER_GAP`] apart).
 fn comment_h(c: &Comment, w: f32) -> f32 {
+    let mut h = own_h(c, w);
+    for a in &c.answers {
+        h += ANSWER_GAP + own_h(a, answer_w(w));
+    }
+    h
+}
+
+/// A comment's own height, its replies left out.
+fn own_h(c: &Comment, w: f32) -> f32 {
     let mut h = byline_view(&byline(c)).measure_h(w) + BYLINE_GAP;
     for (i, para) in paragraphs(&c.text).iter().enumerate() {
         if i > 0 {
@@ -314,6 +329,11 @@ fn comment_h(c: &Comment, w: f32) -> f32 {
         h += para_view(para).measure_h(w);
     }
     h
+}
+
+/// A reply's wrap width, under a comment of width `w`.
+fn answer_w(w: f32) -> f32 {
+    (w - ANSWER_INDENT).max(1.0)
 }
 
 /// The whole list's flowed height.
@@ -372,26 +392,46 @@ fn draw_list(p: Painter, comments: &Comments, view: Rect, scroll: f32, max_scrol
     let bot = (scroll < max_scroll - 0.5).then_some((view.y + view.h - FEATHER, view.y + view.h));
     p.clip(view);
     let mut y = view.y - scroll;
+    let fades = (top, bot);
     for c in &comments.list {
         let h = comment_h(c, w);
         if crate::ui::on_axis(y - view.y, h, view.h, 0.0) {
-            let line = byline(c);
-            let by = byline_view(&line).edge_fade(top, bot);
             let mut yy = y;
-            by.draw(p, Rect::new(view.x, yy, w, 0.0));
-            yy += by.measure_h(w) + BYLINE_GAP;
-            for (i, para) in paragraphs(&c.text).iter().enumerate() {
-                if i > 0 {
-                    yy += PARA_GAP;
+            draw_own(p, c, view.x, yy, w, fades);
+            yy += own_h(c, w);
+            for a in &c.answers {
+                yy += ANSWER_GAP;
+                let aw = answer_w(w);
+                let ah = own_h(a, aw);
+                if crate::ui::on_axis(yy - view.y, ah, view.h, 0.0) {
+                    draw_own(p, a, view.x + ANSWER_INDENT, yy, aw, fades);
                 }
-                let v = para_view(para).edge_fade(top, bot);
-                v.draw(p, Rect::new(view.x, yy, w, 0.0));
-                yy += v.measure_h(w);
+                yy += ah;
             }
         }
         y += h + COMMENT_GAP;
     }
     p.clip_clear();
+}
+
+/// The glyph bands where text dissolves at the viewport's top and bottom edges.
+type Fades = (Option<(f32, f32)>, Option<(f32, f32)>);
+
+/// One comment's byline and paragraphs at (`x`, `y`), `w` wide (not its replies).
+fn draw_own(p: Painter, c: &Comment, x: f32, y: f32, w: f32, (top, bot): Fades) {
+    let line = byline(c);
+    let by = byline_view(&line).edge_fade(top, bot);
+    let mut yy = y;
+    by.draw(p, Rect::new(x, yy, w, 0.0));
+    yy += by.measure_h(w) + BYLINE_GAP;
+    for (i, para) in paragraphs(&c.text).iter().enumerate() {
+        if i > 0 {
+            yy += PARA_GAP;
+        }
+        let v = para_view(para).edge_fade(top, bot);
+        v.draw(p, Rect::new(x, yy, w, 0.0));
+        yy += v.measure_h(w);
+    }
 }
 
 /// The footer: that only the newest are shown (when so) on the left, how to leave on the right.
@@ -412,7 +452,7 @@ mod tests {
     use super::*;
 
     fn comment(author: &str, created: &str, replies: i64) -> Comment {
-        Comment { author: author.into(), created: created.into(), text: "Hello".into(), replies }
+        Comment { author: author.into(), created: created.into(), text: "Hello".into(), replies, ..Default::default() }
     }
 
     #[test]
@@ -441,5 +481,20 @@ mod tests {
         assert_eq!(panel.page, 2);
         assert!(panel.step_page(SDLK_UP));
         assert_eq!(panel.page, 1);
+    }
+
+    /// A thread's replies read sit under it, narrower: the comment grows by each reply and its air.
+    #[test]
+    fn a_threads_replies_are_laid_out_under_it_indented() {
+        let mut thread = comment("Ana", "2026-12-20T10:00:00Z", 2);
+        let alone = comment_h(&thread, 1000.0);
+        thread.answers = vec![comment("Bo", "2026-12-21T10:00:00Z", 0), comment("Cy", "2026-12-22T10:00:00Z", 0)];
+        let with = comment_h(&thread, 1000.0);
+        let replies: f32 = thread.answers.iter().map(|a| ANSWER_GAP + own_h(a, answer_w(1000.0))).sum();
+        assert!((with - alone - replies).abs() < 0.01);
+        assert_eq!(answer_w(1000.0), 1000.0 - ANSWER_INDENT);
+        let counted = nj_platform::i18n::msg::browse_comments_replies(2);
+        assert!(byline(&thread).contains(&counted));
+        assert!(!byline(&thread.answers[0]).contains(&nj_platform::i18n::msg::browse_comments_replies(0)), "a reply's byline counts nothing");
     }
 }
