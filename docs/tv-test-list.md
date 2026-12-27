@@ -19,6 +19,17 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.13.0 — liked videos in Favourites
+
+TV: · webOS:
+
+- [ ] ★ Signed in, star (like) two videos, then open Favourites: both are in its Movies row, the
+      most recently liked first, beside the subscribed channels.
+- [ ] Unstar one (on its page or from Favourites): it leaves the row, and is no longer liked on the
+      instance.
+- [ ] A like made in the instance's web interface shows up too.
+- [ ] As a visitor, Favourites is empty and says so.
+
 ## 0.12.0 — pinned channels after a restart
 
 TV: · webOS:

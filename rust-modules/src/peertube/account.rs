@@ -121,6 +121,16 @@ pub(super) fn liked(ctx: &Ctx<'_>, video: u64) -> Result<bool, ApiError> {
     Ok(ctx.get(&format!("/users/me/videos/{video}/rating"), &[])?["rating"].as_str() == Some("like"))
 }
 
+/// A page of the videos the account likes, the most recently liked first
+/// (`/accounts/{name}/ratings?rating=like`, which only the account itself may read): `{total,
+/// data: [{rating, video, createdAt}]}`. A visitor has none: `None`.
+pub(super) fn liked_videos(ctx: &Ctx<'_>, start: i64, count: i64) -> Result<Option<Value>, ApiError> {
+    let Some(account) = name(ctx)? else { return Ok(None) };
+    let path = format!("/accounts/{}/ratings", crate::catalog::urlenc_str(&account));
+    let params = [("rating", "like".to_string()), ("sort", "-createdAt".into()), ("start", start.to_string()), ("count", count.to_string())];
+    Ok(Some(ctx.get(&path, &params)?))
+}
+
 /// Like (or stop liking) video `video`.
 pub(super) fn rate(ctx: &Ctx<'_>, video: u64, like: bool) -> Result<(), ApiError> {
     super::api::put(ctx.client, &format!("/videos/{video}/rate"), &json!({ "rating": if like { "like" } else { "none" } }))?;
@@ -147,5 +157,75 @@ pub(super) fn forget_history(ctx: &Ctx<'_>, video: u64) {
     }
     if let Err(e) = super::api::delete(ctx.client, &format!("/users/me/history/videos/{video}")) {
         nj_base::eventlog::log(&format!("peertube: could not remove video {video} from the watch history ({e:?})"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// *Favourites*' movies are the liked videos, the most recently liked first, each a favourite;
+    /// a video deleted since is left out, episodes are none, and a visitor has none.
+    #[test]
+    fn favourite_movies_are_the_liked_videos() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut c) = conn else { return };
+                let mut req = Vec::new();
+                let mut b = [0u8; 2048];
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut b) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => req.extend_from_slice(&b[..n]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&req).to_string();
+                let path = head.split(' ').nth(1).unwrap_or("").to_string();
+                seen.lock().unwrap().push(path.clone());
+                let answer = if path.starts_with("/api/v1/users/me") {
+                    json!({ "id": 5, "username": "ana", "account": { "name": "ana" } })
+                } else if path.starts_with("/api/v1/accounts/ana/ratings") {
+                    json!({ "total": 3, "data": [
+                        { "rating": "like", "createdAt": "2026-12-20T10:00:00Z", "video": { "id": 41, "uuid": "u41", "name": "Newest like", "duration": 60 } },
+                        { "rating": "like", "createdAt": "2026-12-01T10:00:00Z", "video": null },
+                        { "rating": "like", "createdAt": "2026-11-01T10:00:00Z", "video": { "id": 7, "uuid": "u7", "name": "Older like", "duration": 90 } },
+                    ] })
+                } else {
+                    json!({ "total": 0, "data": [] })
+                };
+                let text = answer.to_string();
+                let _ = c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).as_bytes());
+            }
+        });
+        let _serial = nj_base::testlock::serial();
+        super::super::set_active_for_test(true);
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let token = super::super::auth::Token { access: "a".into(), refresh: "r".into(), expires_at: u64::MAX / 2 }.encode();
+        let account = crate::catalog::Client::for_test(origin.clone(), &token);
+        let visitor = crate::catalog::Client::for_test(origin, "");
+        let ask = |client: &crate::catalog::Client, kind: &str| {
+            let path = format!("/Items?userId=u&Recursive=true&Filters=IsFavorite&IncludeItemTypes={kind}&SortBy=SortName&SortOrder=Ascending&Limit=50");
+            let reply = super::super::gateway::answer(client, &path, crate::http::Method::Get, None).expect("answered");
+            serde_json::from_slice::<Value>(&reply.body).unwrap()
+        };
+        let movies = ask(&account, "Movie");
+        let episodes = ask(&account, "Episode");
+        let as_visitor = ask(&visitor, "Movie");
+        super::super::set_active_for_test(false);
+        let names: Vec<&str> = movies["Items"].as_array().unwrap().iter().filter_map(|i| i["Name"].as_str()).collect();
+        assert_eq!(names, ["Newest like", "Older like"], "most recently liked first, the deleted one left out");
+        assert!(movies["Items"].as_array().unwrap().iter().all(|i| i["UserData"]["IsFavorite"] == json!(true)));
+        assert_eq!(movies["TotalRecordCount"], json!(3), "the instance's count");
+        assert_eq!(episodes["Items"], json!([]), "not listed twice");
+        assert_eq!(as_visitor["Items"], json!([]));
+        let ratings: Vec<String> = asked.lock().unwrap().iter().filter(|p| p.contains("/ratings")).cloned().collect();
+        assert_eq!(ratings.len(), 1, "only the signed-in movies ask: {ratings:?}");
+        assert!(ratings[0].contains("rating=like") && ratings[0].contains("sort=-createdAt"), "{ratings:?}");
     }
 }

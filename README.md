@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.12.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.13.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Native PeerTube is **early**. Version 0.12.0 browses PeerTube instances with or 
 | 10 | Lives played near real time: started at the live edge, not the oldest segment listed | **0.10.0** |
 | 11 | Videos with **split audio** (PeerTube 7.1): picture and sound files played as one | **0.11.0** |
 | 12 | Channels kept across restarts, so a pinned channel opens at once | **0.12.0** |
+| 13 | Liked videos listed in Favourites | **0.13.0** |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
@@ -56,7 +57,7 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 - **Resolution**: on the video page, *Version* lists **Automatic** (the largest resolution the quality limit allows) and each resolution the video has.
 - **Progress**: a video stopped part-way is listed under Continue watching and resumes. Signed in, it is kept in your account's watch history on the instance (so it survives the app closing, and shows on your other devices), and marking a video unwatched removes it from the history; as a visitor it is kept until the app closes. The instance counts your view, as with PeerTube's own player.
 - **Playlists** (signed in): *Add to playlist* on a video's page puts it in one of your playlists, or a new private one; the editor renames a playlist, moves its videos and takes them out. Your playlists are the *Playlists* library. A video found with Sepia Search cannot be added.
-- **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and Favourites lists the channels you follow; a video's favourite star likes it.
+- **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and a video's likes it; Favourites lists the channels you follow and the videos you like, the most recently liked first.
 - **GitHub and Ko-fi** (Settings → About): each opens a page with its address and a QR code to scan with your phone.
 - **PIN lock** (Settings → PIN lock) and **Magic Remote** pointing, from Native Stash and Native Jelly.
 
@@ -82,7 +83,7 @@ Native Jelly's screens, stores and player speak Jellyfin: `/Items` queries, `Pla
 | channel, playlist | a series: its videos are the episodes |
 | category | the genre filter |
 | subscription | a channel's favourite, and the Subscriptions library |
-| like | a video's favourite |
+| like | a video's favourite, and Favourites' movies |
 | playlist | a series in the Playlists library |
 | watch history | the resume point (kept until the app closes for a visitor) |
 | instance | the server |

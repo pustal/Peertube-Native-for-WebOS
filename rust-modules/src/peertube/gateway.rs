@@ -31,6 +31,8 @@
 //! | `POST /Sessions/Playing…`                 | resume point and view reports ([`super::sessions`])     |
 //! | `POST`/`DELETE /UserPlayedItems/{id}`     | the watched mark; unwatched also leaves the history     |
 //! | `POST`/`DELETE /UserFavoriteItems/{id}`   | a like (a video) or a subscription (a channel)          |
+//! | `GET /Items?Filters=IsFavorite`            | the liked videos (`/accounts/{name}/ratings`) or the    |
+//! |                                            | subscribed channels                                     |
 //!
 //! Requests for things PeerTube has nothing of (Live TV, Quick Connect, intros, media segments,
 //! special features), or a visitor has nothing of (favourites, playlists), get the empty answer a
@@ -382,14 +384,7 @@ fn items(ctx: &Ctx<'_>, req: &Request) -> Answer {
         return playlists::list(ctx, req);
     }
     if req.list("filters").iter().any(|f| f == "IsFavorite") {
-        // Favourite channels are the subscribed ones; liked videos have no list in the API.
-        if has("Series") && account::signed_in(ctx) {
-            let (start, limit) = paging(req);
-            let page = account::subscriptions(ctx, start, limit)?;
-            let (rows, total) = convert_rows(&page, |c| series::channel_series(ctx, c, None, true));
-            return Ok(ok(convert::query_result(rows, total, start)));
-        }
-        return Ok(ok(empty()));
+        return favourites(ctx, req, has("Series"), types.is_empty() || has("Movie") || has("Video"));
     }
     if let Some(q) = req.param("searchterm") {
         return search(ctx, req, q, has("Series") && !has("Movie"));
@@ -525,6 +520,35 @@ fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
     }
     let n = rows.len() as i64;
     Ok(ok(convert::query_result(rows, n, 0)))
+}
+
+/// `GET /Items?Filters=IsFavorite`: the account's favourites, as *Favourites* asks for them by
+/// kind. Favourite channels (`series`) are the subscribed ones; favourite videos (`videos`, which
+/// the app shows as movies) the liked ones, the most recently liked first, whatever order was asked
+/// for: the ratings list has no other that the app could use. Episodes are none: a liked video is
+/// already a favourite movie, and is not listed twice. A visitor has neither. A request for both
+/// kinds gets the channels.
+fn favourites(ctx: &Ctx<'_>, req: &Request, series: bool, videos: bool) -> Answer {
+    if !account::signed_in(ctx) {
+        return Ok(ok(empty()));
+    }
+    let (start, limit) = paging(req);
+    if series {
+        let page = account::subscriptions(ctx, start, limit)?;
+        let (rows, total) = convert_rows(&page, |c| series::channel_series(ctx, c, None, true));
+        return Ok(ok(convert::query_result(rows, total, start)));
+    }
+    if !videos {
+        return Ok(ok(empty()));
+    }
+    let Some(page) = account::liked_videos(ctx, start, limit)? else { return Ok(ok(empty())) };
+    let (rows, total) = convert_rows(&page, |rating| {
+        // A video deleted (or hidden) since it was liked has no video to show.
+        let mut row = ctx.video(rating.get("video").filter(|v| v.is_object())?, ids::RECENT_VIEW)?;
+        row["UserData"]["IsFavorite"] = json!(true);
+        Some(row)
+    });
+    Ok(ok(convert::query_result(rows, total, start)))
 }
 
 /// The *Subscriptions* library: the newest videos of the channels the account follows (empty for
