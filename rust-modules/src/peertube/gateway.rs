@@ -61,13 +61,16 @@ pub(crate) fn answer(client: &Client, path: &str, method: Method, body: Option<&
     }
     let server = media::server_of(client);
     let ctx = Ctx { client, server, server_id: ids::guid(Kind::Server, server) };
-    match route(&ctx, &req) {
+    let answer = match route(&ctx, &req) {
         Ok(reply) => Some(reply),
         Err(ApiError::Transport) => None,
         Err(ApiError::Unauthorized) => Some(status(401)),
         Err(ApiError::Status(code)) => Some(status(code)),
         Err(ApiError::Malformed) => Some(status(500)),
-    }
+    };
+    // A channel this request taught is written down, for a pin's sake after a restart.
+    cache::keep_channels();
+    answer
 }
 
 /// One parsed request.

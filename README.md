@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.11.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.12.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ Native PeerTube is **early**. Version 0.11.0 browses PeerTube instances with or 
 | 9 | Signing in with two-factor authentication: the authenticator app's code, after the password | **0.9.0** |
 | 10 | Lives played near real time: started at the live edge, not the oldest segment listed | **0.10.0** |
 | 11 | Videos with **split audio** (PeerTube 7.1): picture and sound files played as one | **0.11.0** |
+| 12 | Channels kept across restarts, so a pinned channel opens at once | **0.12.0** |
 | — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.

@@ -692,6 +692,27 @@ pub fn jellyfin_candidates() -> Vec<PathBuf> {
     v
 }
 
+/// Where Native PeerTube keeps the channels it has learned (`peertube::cache`: each channel's
+/// number, handle and pictures, per instance), best first, with the same tiers and naming as the
+/// sign-in file. A channel is addressed by its handle, which its number does not say, so a channel
+/// pinned before a restart opens from this.
+pub fn peertube_channels_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-channels.json"));
+    }
+    let id = app_id();
+    v.extend([
+        PathBuf::from(format!("/media/developer/{id}-peertube-channels.json")),
+        PathBuf::from(format!("/media/internal/.{id}-peertube-channels.json")),
+        in_app_dir("peertube-channels.json"),
+    ]);
+    if !ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-channels.json"));
+    }
+    v
+}
+
 /// Candidate locations of the retired **last place** bookmark (`coldstart`).
 ///
 /// Builds before 2026-09-01 wrote into these persistent locations. The current build only removes

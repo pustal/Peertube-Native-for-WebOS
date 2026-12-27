@@ -89,7 +89,7 @@ pub(super) fn subscribed(ctx: &Ctx<'_>, c: &Value) -> Result<bool, ApiError> {
     Ok(subscribed_set(ctx, &json!([c]))?.contains(&n))
 }
 
-/// Subscribe to (or unsubscribe from) channel `n`, which must have been seen in this run.
+/// Subscribe to (or unsubscribe from) channel `n`, whose handle must be known (`cache::channel`).
 pub(super) fn subscribe(ctx: &Ctx<'_>, n: u64, on: bool) -> Result<bool, ApiError> {
     let Some(handle) = cache::channel(ctx.server, n).map(|c| c.handle) else { return Ok(false) };
     if on {

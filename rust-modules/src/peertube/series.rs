@@ -71,12 +71,13 @@ impl Place {
     }
 }
 
-/// Where `source` lives on the instance, or `None` for a channel not seen in this run.
+/// Where `source` lives on the instance, or `None` for a channel never seen (in this run, or one
+/// whose channels were kept: `cache::channel`).
 fn place(ctx: &Ctx<'_>, source: Source) -> Option<Place> {
     match source {
         Source::Channel(n) => {
             let Some(c) = cache::channel(ctx.server, n) else {
-                nj_base::eventlog::log(&format!("peertube: channel {n} has not been listed in this run, so its handle is unknown"));
+                nj_base::eventlog::log(&format!("peertube: channel {n} has never been listed here, so its handle is unknown"));
                 return None;
             };
             Some(Place { base: format!("/video-channels/{}", crate::catalog::urlenc_str(&c.handle)), playlist: false })

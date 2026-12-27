@@ -19,6 +19,15 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.12.0 — pinned channels after a restart
+
+TV: · webOS:
+
+- [ ] ★ Pin a channel to Home, close the app fully, open it again: the pinned channel shows its
+      picture and opens straight away, before any listing has shown it.
+- [ ] Settings → Delete all local data, then open the app again: a pin made after that still works,
+      and nothing from before is left (the event log says "0 channels known from earlier runs").
+
 ## 0.11.0 — videos with split audio
 
 TV: · webOS:
