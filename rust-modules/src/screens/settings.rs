@@ -467,41 +467,6 @@ fn mount_page(
         SettingsPage::Favourites => Box::new(super::onboard::OnboardScreen::settings(entry, cx.views)),
         SettingsPage::Picker(kind) => Box::new(super::preferences::PickerPage::new(entry, kind)),
         SettingsPage::RootBack => Box::new(super::root_back::RootBackPage::new(entry)),
-        SettingsPage::StashTasks => Box::new(super::stash_tasks::StashTasksPage::new(entry)),
-        SettingsPage::StashServer => Box::new(super::stash_server::ServerPage::new(entry)),
-        SettingsPage::ServerFolder(i) => Box::new(super::stash_server::FolderPage::new(entry, i)),
-        SettingsPage::BrowseFolder => Box::new(super::stash_server::BrowsePage::new(entry)),
-        SettingsPage::ServerChoice(which) => Box::new(super::stash_server::ChoicePage::new(entry, which)),
-        SettingsPage::StashPlugins => Box::new(super::stash_plugins::PluginsPage::new(entry)),
-        SettingsPage::Plugin(i) => Box::new(super::stash_plugins::PluginPage::new(entry, i)),
-        SettingsPage::Packages(kind) => Box::new(super::stash_packages::PackagesPage::new(entry, kind)),
-        SettingsPage::InstalledPackage(kind, i) => Box::new(super::stash_packages::InstalledPage::new(entry, kind, i)),
-        SettingsPage::PackageSource(kind, i) => Box::new(super::stash_packages::SourcePage::new(entry, kind, i)),
-        SettingsPage::StashBoxes => Box::new(super::stash_boxes::BoxesPage::new(entry)),
-        SettingsPage::StashBox(i) => Box::new(super::stash_boxes::BoxPage::new(entry, i)),
-        SettingsPage::AddStashBox => Box::new(super::stash_boxes::AddBoxPage::new(entry)),
-        SettingsPage::StashSecurity => Box::new(super::stash_security::SecurityPage::new(entry)),
-        SettingsPage::StashCredentials => Box::new(super::stash_security::CredentialsPage::new(entry)),
-        SettingsPage::TaskOptions => Box::new(super::stash_task_options::TaskOptionsPage::new(entry)),
-        SettingsPage::TaskSwitches(which) => Box::new(super::stash_task_options::SwitchesPage::new(entry, which)),
-        SettingsPage::IdentifySources => Box::new(super::stash_task_options::IdentifySourcesPage::new(entry)),
-        SettingsPage::IdentifySource(i) => Box::new(super::stash_task_options::IdentifySourcePage::new(entry, i)),
-        SettingsPage::AddIdentifySource => Box::new(super::stash_task_options::AddIdentifySourcePage::new(entry)),
-        SettingsPage::MoreServerSettings => Box::new(super::stash_more::MorePage::new(entry)),
-        SettingsPage::ConfigGroup(group) => Box::new(super::stash_more::GroupPage::new(entry, group)),
-        SettingsPage::ServerLog => Box::new(super::stash_more::LogPage::new(entry)),
-        SettingsPage::Database => Box::new(super::stash_more::DatabasePage::new(entry)),
-        SettingsPage::ConfigChoice(group, i) => Box::new(super::stash_more::ChoicePage::new(entry, group, i)),
-        SettingsPage::PinLock => Box::new(super::pin_lock_page::PinLockPage::new(entry)),
-        SettingsPage::EditItem(id) => Box::new(super::stash_edit::EditItemPage::new(entry, id)),
-        SettingsPage::EditRating(id) => Box::new(super::stash_edit::EditRatingPage::new(entry, id)),
-        SettingsPage::EditLinks(id, link) => Box::new(super::stash_edit::EditLinksPage::new(entry, id, link)),
-        SettingsPage::PickLink(id, find) => Box::new(super::stash_edit::PickLinkPage::new(entry, id, find)),
-        SettingsPage::EditMarkers(id) => Box::new(super::stash_edit::EditMarkersPage::new(entry, id)),
-        SettingsPage::EditMarker(id, marker) => Box::new(super::stash_edit::EditMarkerPage::new(entry, id, marker)),
-        SettingsPage::EditGender(id) => Box::new(super::stash_edit::EditGenderPage::new(entry, id)),
-        SettingsPage::Scrape(id) => Box::new(super::stash_edit::ScrapePage::new(entry, id)),
-        SettingsPage::ScrapeReview(id) => Box::new(super::stash_edit::ScrapeReviewPage::new(entry, id)),
     }
 }
 
@@ -1006,22 +971,6 @@ enum RootId {
     CompressLibrary,
     RootBack,
     HoldAcceleration,
-    /// Stash's library tasks (`screens::stash_tasks`).
-    StashTasks,
-    /// The Stash server's own settings (`screens::stash_server`).
-    StashServer,
-    /// The Stash server's plugins (`screens::stash_plugins`).
-    StashPlugins,
-    /// Scraper packages (`screens::stash_packages`).
-    StashScrapers,
-    /// Stash-box servers (`screens::stash_boxes`).
-    StashBoxes,
-    /// The server's username, password and API key (`screens::stash_security`).
-    StashSecurity,
-    /// The rest of the server's settings (`screens::stash_more`).
-    StashMore,
-    /// The PIN lock (`screens::pin_lock_page`).
-    PinLock,
     /// One server's switch. Its key is [`PLAINTEXT_KEY_BASE`] plus its position in the section
     /// ([`root_form`] assigns it); its identity is the machine, so a rebuild keeps the row.
     Plaintext(ServerMachineId),
@@ -1057,14 +1006,7 @@ impl FormId for RootId {
             RootId::Support => 23,
             RootId::RootBack => 10,
             RootId::HoldAcceleration => 12,
-            RootId::StashTasks => 15,
-            RootId::StashServer => 17,
-            RootId::StashPlugins => 18,
-            RootId::StashScrapers => 19,
-            RootId::StashBoxes => 20,
-            RootId::StashSecurity => 21,
-            RootId::StashMore => 24,
-            RootId::PinLock => 16,
+            // 15 to 21 and 24 were Native Stash's rows.
             // the base; `root_form` adds the position (`item_keyed`)
             RootId::Plaintext(_) => PLAINTEXT_KEY_BASE,
         })
@@ -1201,10 +1143,6 @@ struct RootInputs {
     /// Unencrypted-connection switches, in row order — empty when signed out or when nobody has
     /// answered the plaintext question.
     plaintext: Vec<PlaintextRowInput>,
-    /// The server is a Stash server (`stash::active`): its *Stash server* section is shown.
-    stash: bool,
-    /// A PIN is set (`stash::pin_lock::is_set`): the PIN lock row reads *On*.
-    pin_lock: bool,
     /// The server is a PeerTube instance (`peertube::active`): the *Search all of PeerTube*
     /// switch is shown.
     peertube: bool,
@@ -1331,76 +1269,6 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             Row::new(nj_platform::i18n::msg::settings_sepia_search_title())
                 .detail(nj_platform::i18n::msg::settings_sepia_search_detail())
                 .toggle(inputs.sepia_search),
-        )
-        // Native PeerTube's PIN lock: the row opens its page, which opens the keypad.
-        .item_if(
-            signed_in && inputs.stash,
-            RootId::PinLock,
-            RowKind::Nav(SettingsPage::PinLock),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_pin_lock_title())
-                .detail(nj_platform::i18n::msg::settings_pin_lock_detail())
-                .value(if inputs.pin_lock { nj_platform::i18n::msg::settings_pin_lock_on() } else { nj_platform::i18n::msg::settings_pin_lock_off() })
-                .chevron(true),
-        );
-    // The Stash server's own tools, for a signed-in Stash server.
-    let stash = FormSection::new(nj_platform::i18n::msg::settings_stash_section())
-        .visible(signed_in && inputs.stash)
-        .item(
-            RootId::StashTasks,
-            RowKind::Nav(SettingsPage::StashTasks),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_tasks_title())
-                .detail(nj_platform::i18n::msg::settings_stash_tasks_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashServer,
-            RowKind::Nav(SettingsPage::StashServer),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_server_title())
-                .detail(nj_platform::i18n::msg::settings_stash_server_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashPlugins,
-            RowKind::Nav(SettingsPage::StashPlugins),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_plugins_title())
-                .detail(nj_platform::i18n::msg::settings_stash_plugins_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashScrapers,
-            RowKind::Nav(SettingsPage::Packages(crate::stash::packages::Kind::Scraper)),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_packages_scrapers())
-                .detail(nj_platform::i18n::msg::settings_stash_packages_scrapers_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashBoxes,
-            RowKind::Nav(SettingsPage::StashBoxes),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_boxes_title())
-                .detail(nj_platform::i18n::msg::settings_stash_boxes_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashSecurity,
-            RowKind::Nav(SettingsPage::StashSecurity),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_security_title())
-                .detail(nj_platform::i18n::msg::settings_stash_security_detail())
-                .chevron(true),
-        )
-        .item(
-            RootId::StashMore,
-            RowKind::Nav(SettingsPage::MoreServerSettings),
-            Action::Door,
-            Row::new(nj_platform::i18n::msg::settings_stash_more_title())
-                .detail(nj_platform::i18n::msg::settings_stash_more_detail())
-                .chevron(true),
         );
     let has_plaintext = signed_in && !inputs.plaintext.is_empty();
     let mut plaintext = FormSection::new(nj_platform::i18n::msg::settings_plaintext_section()).visible(has_plaintext);
@@ -1468,7 +1336,6 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
         .section(libraries)
         .section(playback)
         .section(system)
-        .section(stash)
         .section(plaintext)
         .section(privacy)
         .section(about)
@@ -1529,8 +1396,6 @@ impl RootPage {
         let form = root_form(&RootInputs {
             signed_in, multi_user, library_count: directory.pinned_count() as i64,
             auto_sign_in, trailer_autoplay, cinema_mode, show_clock, sepia_search, hold_acceleration, compress_library, language: self.state.language, plaintext,
-            stash: crate::stash::active(),
-            pin_lock: crate::stash::pin_lock::is_set(),
             peertube: crate::peertube::active(),
         });
         let keep = self.form.selected_id().cloned();

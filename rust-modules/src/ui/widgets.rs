@@ -7762,7 +7762,7 @@ pub(crate) fn rating_group_w(
     if caption.contains('\0') {
         return 0.0;
     }
-    // An empty caption (a Stash rating's: its star says what it is) takes no room at all.
+    // An empty caption takes no room at all.
     let mut w = if caption.is_empty() { 0.0 } else { measure.width_str(caption, theme::size::MICRO, true) + RATING_CAPTION_GAP };
     for (i, cell) in cells.iter().enumerate() {
         if i > 0 {

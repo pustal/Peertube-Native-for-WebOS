@@ -10,8 +10,8 @@
 //! (artwork, streams) through a few more (`jf_file_get`, `fetch_built_outcome`, the playback
 //! module's `stream_url`).
 //!
-//! This module sits behind those doors, as Native PeerTube's Stash adapter did (`crate::stash`, which
-//! this app still carries but leaves switched off). [`gateway::answer`] takes each Jellyfin
+//! This module sits behind those doors, as Native Stash's Stash adapter does in that app.
+//! [`gateway::answer`] takes each Jellyfin
 //! request the app makes, answers it from PeerTube's REST API, and hands back the JSON a Jellyfin
 //! server would have sent; [`media`] turns artwork and stream paths into the instance's own. The
 //! code above it is unchanged and keeps its tests; PeerTube is only spoken here.

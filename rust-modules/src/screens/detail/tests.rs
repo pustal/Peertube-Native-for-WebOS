@@ -1048,8 +1048,7 @@ fn hero_focus_follows_its_control_when_the_set_grows_under_it() {
 
 #[test]
 fn hero_focus_survives_a_control_appearing_in_the_middle_of_the_row() {
-    let before = hero::HeroSet { edit: false,
-        restart: true,
+    let before = hero::HeroSet { restart: true,
         shuffle: false,
         trailer: false,
         version: false,
@@ -1215,8 +1214,7 @@ fn a_landed_view_state_refresh_puts_the_browsed_season_back_and_never_steers_ano
 #[test]
 fn a_pointer_lands_on_the_capsule_the_unfurl_drew() {
     let y = 812.0;
-    let set = hero::HeroSet { edit: false,
-        restart: true,
+    let set = hero::HeroSet { restart: true,
         shuffle: false,
         trailer: false,
         version: false,

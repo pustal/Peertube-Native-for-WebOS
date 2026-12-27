@@ -1146,12 +1146,6 @@ impl Jf<'_> {
             }
             return StreamUrl { origin: origin.root(), path: origin.api(origin.relative(&file)) };
         }
-        // Stash: the file's own stream (or the transcode the gateway chose), keyed with `apikey`.
-        let path = if crate::stash::active() {
-            crate::stash::media::with_key(&crate::stash::media::rewrite(&path), &self.token())
-        } else {
-            path
-        };
         StreamUrl { origin: origin.root(), path: origin.api(origin.relative(&path)) }
     }
 

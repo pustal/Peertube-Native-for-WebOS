@@ -1,7 +1,8 @@
 //! **What a typed server address could mean**, as the origins to try in order.
 //!
-//! For Stash the server's own port is 9999 ([`server_ports`]); the rest of this note describes the
-//! Jellyfin defaults this module began with, which still apply when the Stash backend is off.
+//! For PeerTube the instance's own ports are a web server's ([`server_ports`]); the rest of this
+//! note describes the Jellyfin defaults this module began with, which still apply when the PeerTube
+//! backend is off.
 //!
 //! `Origin::parse` fills a missing port with PMS's 32400, which is never where Jellyfin listens, and
 //! a person at a television types `192.168.1.20` or `jellyfin.example.com` far more often than a
@@ -52,13 +53,10 @@ pub fn candidates(input: &str) -> Vec<Origin> {
 }
 
 /// The server's own ports when the address names none: `(plaintext, TLS)`. A PeerTube instance is
-/// a web server (80 and 443); Stash listens on 9999 for both (it serves TLS on the same port once
-/// given a certificate); Jellyfin on 8096 and 8920.
+/// a web server (80 and 443); Jellyfin listens on 8096 and 8920.
 fn server_ports() -> (i32, i32) {
     if crate::peertube::active() {
         crate::peertube::PORTS
-    } else if crate::stash::active() {
-        (9999, 9999)
     } else {
         (8096, 8920)
     }

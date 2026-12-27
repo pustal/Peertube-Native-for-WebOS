@@ -150,7 +150,7 @@ impl Rows {
         if dur > 0 {
             self.info.push((nj_platform::i18n::msg::browse_detail_runtime(), crate::ui::fmt::dur_long(dur)));
         }
-        // A Stash scene has no content rating: the row is only shown for an item that has one.
+        // A PeerTube video has no content rating: the row is only shown for an item that has one.
         if !d.rating.is_empty() {
             self.info.push((nj_platform::i18n::msg::browse_detail_rated(), d.rating.clone()));
         }

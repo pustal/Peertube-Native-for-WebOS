@@ -101,10 +101,10 @@ pub extern "C" fn nj_launch_params(params: *const std::os::raw::c_char) {
         return;
     }
     // SAFETY: `main.c` passes a NUL-terminated `argv` entry that outlives this call.
-    stash(&unsafe { std::ffi::CStr::from_ptr(params) }.to_string_lossy());
+    keep_launch(&unsafe { std::ffi::CStr::from_ptr(params) }.to_string_lossy());
 }
 
-fn stash(params: &str) {
+fn keep_launch(params: &str) {
     if let Some(link) = parse(params) {
         nj_base::eventlog::log("deep link: launched with a link");
         if let Ok(mut g) = LAUNCH.lock() {
@@ -148,7 +148,7 @@ pub extern "C" fn nj_lifecycle(payload: *const std::os::raw::c_char) -> std::os:
     match lifecycle(&s) {
         Lifecycle::Relaunch => {
             nj_base::eventlog::log("lifecycle: relaunch");
-            stash(&s);
+            keep_launch(&s);
             RELAUNCHED.store(true, Ordering::Release);
             1
         }

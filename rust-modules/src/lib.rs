@@ -28,7 +28,6 @@ mod hls; // strict parser/auth/timeline for the measured PMS and Jellyfin HLS sh
 mod http; // the ONE door out of the control plane: dispatch a catalog REST request on its origin's scheme (stream.rs for http, net.rs/libcurl for https)
 mod jf; // Jellyfin behind the catalog::Client facade: seat registry, DTOs, DTO→catalog conversion, ops
 mod peertube; // PeerTube behind the same facade: answers the Jellyfin requests from PeerTube's REST API
-mod stash; // Native PeerTube's Stash adapter, carried over but switched off (`stash::active` is false)
 mod lab; // Cloud Lab bridge: pinned diagnostic uploads + optional outbound command long-poll
 mod metadata; // item detail data layer (detail page): full metadata + seasons/episodes + cast + related
 mod person; // person/actor page data layer: the header handed in by the cast row + /library/people/{id}/media

@@ -2634,7 +2634,7 @@ fn hero_content(hero: &PmsMovie, p: Painter, dx: f32, measure: &dyn Measure) {
         text.push_str(&hero.title);
         text
     } else {
-        // Kind, year and content rating. A Stash scene has no content rating, so a missing one is
+        // Kind, year and content rating. A PeerTube video has no content rating, so a missing one is
         // left out rather than shown as "NR" on every scene.
         let kind = if hero.kind == 1 { nj_platform::i18n::msg::browse_kind_show() } else { nj_platform::i18n::msg::browse_kind_movie() };
         let mut text = format!("{} \u{b7} {}", kind, hero.year);

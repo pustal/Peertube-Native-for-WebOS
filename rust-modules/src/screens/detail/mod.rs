@@ -2603,9 +2603,6 @@ impl DetailScreen {
         } else {
             parts.push(if d.is_show {
                 nj_platform::i18n::msg::browse_kind_tv_show()
-            } else if crate::stash::galleries::is_gallery_key(&d.rk) {
-                // A Stash gallery is answered as a movie item (`stash::galleries`), but is no scene.
-                nj_platform::i18n::msg::browse_kind_gallery()
             } else {
                 nj_platform::i18n::msg::browse_kind_movie()
             });
@@ -2789,7 +2786,6 @@ impl DetailScreen {
                         hero::HeroCtl::MarkUnwatched => crate::ui::icons::Icon::Minus,
                         hero::HeroCtl::Favourite if self.favourite.known() == Some(true) => crate::ui::icons::Icon::Star,
                         hero::HeroCtl::Favourite => crate::ui::icons::Icon::StarOutline,
-                        hero::HeroCtl::Edit => crate::ui::icons::Icon::Pencil,
                         _ => unreachable!(),
                     };
                     let mut button = CircleButton::new(c"".as_ptr())
@@ -3038,7 +3034,6 @@ fn rating_scale(art: crate::metadata::RatingArt) -> crate::ui::fmt::RatingScale 
         | A::PopcornUpright
         | A::PopcornSpilled
         | A::Tmdb => RatingScale::Percent,
-        A::Stars => RatingScale::Stars,
     }
 }
 
@@ -3058,9 +3053,6 @@ mod rating_scale_tests {
         assert_eq!(score(RatingArt::Tmdb, 7.8), "78%");
         assert_eq!(score(RatingArt::Imdb, 7.4), "7.4");
         assert_eq!(score(RatingArt::TomatoFresh, 10.0), "100%");
-        assert_eq!(score(RatingArt::Stars, 7.0), "3.5", "a Stash 70 is three and a half stars");
-        assert_eq!(score(RatingArt::Stars, 8.0), "4");
-        assert_eq!(score(RatingArt::Stars, 8.4), "4", "to the nearest half star");
     }
 }
 
@@ -3082,14 +3074,12 @@ fn rating_mark(art: crate::metadata::RatingArt) -> &'static [crate::ui::widgets:
     ];
     static CROWD_UP: &[MarkLayer] = &[(Icon::Crowd, theme::RATING_AUDIENCE)];
     static CROWD_DOWN: &[MarkLayer] = &[(Icon::Crowd, theme::RATING_MUTED)];
-    static STAR: &[MarkLayer] = &[(Icon::Star, theme::RATING_CERTIFIED)];
     match art {
         A::TomatoFresh => FRESH,
         A::TomatoCertified => CERTIFIED,
         A::TomatoRotten => ROTTEN,
         A::PopcornUpright => CROWD_UP,
         A::PopcornSpilled => CROWD_DOWN,
-        A::Stars => STAR,
         A::Imdb | A::Tmdb => &[],
     }
 }
@@ -3883,14 +3873,12 @@ impl DetailScreen {
                     hero::offers_shuffle(d),
                     hero::hero_mark(d),
                     d.versions.len() > 1,
-                    // A Stash gallery has no tracks to choose (`stash::galleries`).
-                    d.has_track_choice() && !crate::stash::galleries::is_gallery_key(&d.rk),
+                    d.has_track_choice(),
                     // A Jellyfin file identifies its own server format. Movies without a file
-                    // can also go in a playlist, using the page's registered server. A Stash
-                    // server has no playlists, nor does a PeerTube visitor; a PeerTube account's
-                    // video can go in one of its playlists (`peertube::playlists`).
-                    !crate::stash::active()
-                        && d.kind == "movie"
+                    // can also go in a playlist, using the page's registered server. A PeerTube
+                    // visitor has no playlists; a PeerTube account's video can go in one of its
+                    // own (`peertube::playlists`).
+                    d.kind == "movie"
                         && if crate::peertube::active() {
                             crate::catalog::client_for(d.sid).is_some_and(|c| crate::peertube::playlists::can_add(&c, &d.rk))
                         } else {
@@ -3918,8 +3906,6 @@ impl DetailScreen {
             favourite: self.favourite_room
                 && self.favourite.known().is_some()
                 && self.detail(meta).is_some_and(|d| matches!(d.kind.as_str(), "movie" | "show" | "episode")),
-            // A Stash scene, gallery or group can be edited from its page (`screens::stash_edit`).
-            edit: crate::stash::active() && crate::stash::edit::editable_of_key(&self.rk).is_some(),
         }
     }
 
@@ -4079,12 +4065,6 @@ impl DetailScreen {
                     if let Some(write) = self.favourite.toggle(self.sid, &self.rk) {
                         fx.push(Fx::App(write));
                     }
-                }
-            }
-            hero::HeroCtl::Edit => {
-                if let Some(item) = crate::stash::edit::editable_of_key(&self.rk) {
-                    fx.push(Fx::App(crate::screens::registry::AppFx::Loop(
-                        crate::screens::registry::LoopReq::EditItem(item))));
                 }
             }
             hero::HeroCtl::GoToShow => {

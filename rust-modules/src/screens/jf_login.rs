@@ -390,10 +390,10 @@ impl JfLoginScreen {
 
     /// Every focusable element, in the order focus walks it: down the panel, or along Quick
     /// Connect's row.
-    /// Whether the credentials step offers Jellyfin's Quick Connect. Stash has nothing like it (it
-    /// signs in with an API key), so with the Stash backend answering the button is not shown.
+    /// Whether the credentials step offers Jellyfin's Quick Connect. PeerTube has nothing like it,
+    /// so with the PeerTube backend answering the button is not shown.
     fn offers_quick_connect() -> bool {
-        !crate::stash::active() && !crate::peertube::active()
+        !crate::peertube::active()
     }
 
     fn order(&self) -> Vec<u32> {
@@ -601,9 +601,8 @@ impl JfLoginScreen {
     fn sign_in<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
         let Some(origin) = self.origin.clone() else { return };
         let username = self.user.text().trim().to_owned();
-        // Stash signs in with an API key in the password field and no username; a PeerTube visitor
-        // signs in with neither.
-        if username.is_empty() && !crate::stash::active() && !crate::peertube::active() {
+        // A PeerTube visitor signs in with neither a username nor a password.
+        if username.is_empty() && !crate::peertube::active() {
             self.reseat(USER, fx);
             self.open(USER, fx);
             return;

@@ -2498,69 +2498,6 @@ pub(crate) fn open_account_menu(d: &mut Dispatcher<AppHost>) {
     d.request(MachineId::Nav, NavOp::Present(AppArg::AccountMenu));
 }
 
-/// Present the image viewer over the current page, for a gallery whose Play the playback door
-/// kept back (`stash::galleries::intercept`). One viewer at a time: a second Play while one is up
-/// is ignored.
-pub(crate) fn open_image_viewer(d: &mut Dispatcher<AppHost>, arg: crate::screens::image_viewer::ImageViewerArg) {
-    if surface_up(d, |a| matches!(a, AppArg::ImageViewer(_))) {
-        return;
-    }
-    d.nav.next_style = Style::Opaque { snapshot: true };
-    d.request(MachineId::Nav, NavOp::Present(AppArg::ImageViewer(arg)));
-}
-
-/// Present the PIN keypad (`screens::pin_pad`), opaque over whatever is up (idempotent while a
-/// keypad is up: the lock screen and a Settings step never stack).
-pub(crate) fn open_pin_pad(d: &mut Dispatcher<AppHost>, arg: crate::screens::registry::PinPadArg) {
-    if pin_pad_up(d) {
-        return;
-    }
-    d.nav.next_style = Style::Opaque { snapshot: true };
-    d.request(MachineId::Nav, NavOp::Present(AppArg::PinPad(arg)));
-}
-
-/// Present the lock screen: the PIN keypad for [`PinPurpose::Unlock`], over everything, Settings'
-/// own keypad included (that one may be half-way through a change and must not stand in for the
-/// lock). Idempotent while the lock screen is up.
-///
-/// [`PinPurpose::Unlock`]: crate::screens::registry::PinPurpose::Unlock
-pub(crate) fn open_lock_screen(d: &mut Dispatcher<AppHost>) {
-    use crate::screens::registry::{PinPadArg, PinPurpose};
-    let unlock = PinPadArg { purpose: PinPurpose::Unlock };
-    if surface_up(d, |a| *a == AppArg::PinPad(unlock)) {
-        return;
-    }
-    d.nav.next_style = Style::Opaque { snapshot: true };
-    d.request(MachineId::Nav, NavOp::Present(AppArg::PinPad(unlock)));
-}
-
-/// Present the text editor (`screens::text_edit`) over Settings (idempotent while one is up).
-pub(crate) fn open_text_edit(d: &mut Dispatcher<AppHost>, arg: crate::screens::registry::TextEditArg) {
-    if surface_up(d, |a| matches!(a, AppArg::TextEdit(_))) {
-        return;
-    }
-    d.nav.next_style = Style::Opaque { snapshot: true };
-    d.request(MachineId::Nav, NavOp::Present(AppArg::TextEdit(arg)));
-}
-
-/// **A Stash item was deleted from its editor**: close Settings, and step back off the item's
-/// page when it is the one on top (the page a deleted item leaves would answer nothing). A page
-/// further down the stack is left for its own refetch to find gone.
-pub(crate) fn leave_deleted_item(d: &mut Dispatcher<AppHost>, item: crate::stash::edit::Item) {
-    dismiss_surfaces(d);
-    let on_top = d.nav.top_page().is_some_and(|e| matches!(&e.arg,
-        AppArg::Content(crate::screens::registry::ContentArg::Detail { rk, .. })
-            if crate::stash::edit::editable_of_key(rk) == Some(item)));
-    if on_top {
-        nav_pop(d);
-    }
-}
-
-/// Is the PIN keypad up (any phase but hidden)?
-pub(crate) fn pin_pad_up(d: &Dispatcher<AppHost>) -> bool {
-    surface_up(d, |a| matches!(a, AppArg::PinPad(_)))
-}
-
 /// Is the profile menu up (any phase)?
 pub(crate) fn account_menu_up(d: &Dispatcher<AppHost>) -> bool {
     surface_up(d, |a| matches!(a, AppArg::AccountMenu))
@@ -2677,7 +2614,6 @@ pub(crate) fn follow_auth_landing(pages: &mut Dispatcher<AppHost>, bridge: &mut 
         crate::route::restore_dts_passthrough(saved.dts_passthrough());
         crate::route::restore_truehd_passthrough(saved.truehd_passthrough());
         crate::route::restore_episode_navigation(saved.episode_navigation());
-        crate::stash::pin_lock::restore(saved.app_lock().is_some());
         crate::player::restore_subtitle_tone(saved.subtitle_tone());
         crate::player::restore_audio_enhancements(saved.audio_enhancements());
         let endpoints = super::boot::install_pms_owned(bridge, &c.origin,
@@ -3219,8 +3155,7 @@ pub(crate) fn text_field_owns_input(d: &Dispatcher<AppHost>) -> bool {
                 .is_some_and(|screen| screen.is::<crate::screens::jf_login::JfLoginScreen>()))
         // A family page answers to the surface, which has no way to name its type from here.
         || (!d.surface_up() && matches!(d.top_arg(), Some(AppArg::Playlists { item: None, .. })))
-        || matches!(d.top_surface_name(), Some(crate::screens::root_back::NAME | crate::screens::playlists::ADD_NAME
-            | crate::screens::text_edit::NAME))
+        || matches!(d.top_surface_name(), Some(crate::screens::root_back::NAME | crate::screens::playlists::ADD_NAME))
 }
 
 /// **Does the page under the pointer glide at the screen's edges?** No surface is up and the top

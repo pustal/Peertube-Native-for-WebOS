@@ -657,16 +657,11 @@ impl Client {
         if !self.may_send() {
             return ArtFetch::NoResponse;
         }
-        // Stash: a poster path the app built for Jellyfin becomes the Stash image it names, with the
-        // key in Stash's own parameter (this path has no header to carry it).
-        let stash_path;
+        let peertube_path;
         let path_with_token = if crate::peertube::active() {
             // PeerTube: the picture the item id names, as a path on the instance (no credential).
-            stash_path = crate::peertube::media::rewrite(self, path_with_token);
-            stash_path.as_str()
-        } else if crate::stash::active() {
-            stash_path = crate::stash::media::with_key(&crate::stash::media::rewrite(path_with_token), &self.current_token());
-            stash_path.as_str()
+            peertube_path = crate::peertube::media::rewrite(self, path_with_token);
+            peertube_path.as_str()
         } else {
             path_with_token
         };
@@ -761,14 +756,9 @@ impl Client {
     /// A bounded binary GET with the caller's `Authorization` header.
     pub(crate) fn jf_file_get(&self, path: &str, headers: &[&str], max: usize, timeout_s: i32) -> ArtFetch {
         if !self.may_send() { return ArtFetch::NoResponse; }
-        // Stash: the artwork's own path, with the API key as Stash's header.
-        let stash_key;
         let (path, headers): (String, Vec<&str>) = if crate::peertube::active() {
             // PeerTube: the picture's own path on the instance; a visitor sends no credential.
             (crate::peertube::media::rewrite(self, path), Vec::new())
-        } else if crate::stash::active() {
-            stash_key = crate::stash::credential(&self.current_token()).map(|k| format!("ApiKey: {k}"));
-            (crate::stash::media::rewrite(path), stash_key.as_deref().into_iter().collect())
         } else {
             (path.to_string(), headers.to_vec())
         };
@@ -800,10 +790,6 @@ impl Client {
         if crate::peertube::active() {
             return crate::peertube::gateway::answer(self, path, method, body);
         }
-        // Native PeerTube's adapter (`crate::stash`), switched off in this app.
-        if crate::stash::active() {
-            return crate::stash::gateway::answer(self, path, method, body);
-        }
         let mut headers = headers.to_vec();
         // Read per request, so a change applies to the next one.
         if method == Method::Get && super::session::peek().compress_library_data() {
@@ -820,20 +806,7 @@ impl Client {
             let (origin, path, pin) = self.media_target(&crate::peertube::media::rewrite(self, path));
             return http::request_bulk(&origin, &path, Method::Get, &[], pin);
         }
-        if crate::stash::active() {
-            let key = crate::stash::credential(&self.current_token()).map(|k| format!("ApiKey: {k}"));
-            let headers: Vec<&str> = key.as_deref().into_iter().collect();
-            return http::request_bulk(&self.origin, &self.origin.api(&crate::stash::media::rewrite(path)), Method::Get, &headers, self.resolve_pin.as_ref());
-        }
         http::request_bulk(&self.origin, &self.origin.api(path), Method::Get, headers, self.resolve_pin.as_ref())
-    }
-
-    /// One request to a Stash server's own endpoints (`/graphql`, its sign-in page), through the
-    /// same transport, resolve pin and send gate as every other request. `crate::stash` is its
-    /// only caller; `headers` carry the credential when there is one.
-    pub(crate) fn stash_send(&self, path: &str, method: Method, headers: &[&str], body: Option<&[u8]>) -> Option<http::Reply> {
-        if !self.may_send() { return None; }
-        http::request_with_body(&self.origin, &self.origin.api(path), method, headers, body.unwrap_or(&[]), self.resolve_pin.as_ref())
     }
 
     /// One request to a PeerTube instance's REST API (`/api/v1/…`), through the same transport,
@@ -864,14 +837,6 @@ impl Client {
         if !self.may_send() { return None; }
         let target = crate::peertube::media::stream_target(url)?;
         http::request_with_body(&target.origin, &target.path, method, headers, body.unwrap_or(&[]), None)
-    }
-
-    /// A Stash sign-in form posted to this server: the status and the cookies the answer set
-    /// ([`http::sign_in_for_cookies`]). Only `stash::gateway`'s username-and-password sign-in
-    /// calls it, and trades the session cookie for the account's API key at once.
-    pub(crate) fn stash_sign_in(&self, path: &str, headers: &[&str], form: &[u8]) -> Option<(i32, Vec<String>)> {
-        if !self.may_send() { return None; }
-        http::sign_in_for_cookies(&self.origin, &self.origin.api(path), headers, form, self.resolve_pin.as_ref())
     }
 }
 

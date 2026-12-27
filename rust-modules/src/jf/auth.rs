@@ -94,14 +94,12 @@ impl SignedIn {
 }
 
 /// Whether a server that calls itself `product_name` is one this app can sign in to: a PeerTube
-/// instance when the PeerTube backend is answering (`crate::peertube::active`), a Stash server when
-/// the Stash one is, a Jellyfin server otherwise.
+/// instance when the PeerTube backend is answering (`crate::peertube::active`), a Jellyfin server
+/// otherwise.
 pub(crate) fn is_supported_product(product_name: &str) -> bool {
     let name = product_name.to_ascii_lowercase();
     if crate::peertube::active() {
         name == crate::peertube::PRODUCT.to_ascii_lowercase()
-    } else if crate::stash::active() {
-        name == crate::stash::PRODUCT.to_ascii_lowercase()
     } else {
         name.contains("jellyfin")
     }

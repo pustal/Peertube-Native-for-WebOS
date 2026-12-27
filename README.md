@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.14.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.15.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Native PeerTube is **early**. Version 0.14.0 browses PeerTube instances with or 
 | 12 | Channels kept across restarts, so a pinned channel opens at once | **0.12.0** |
 | 13 | Liked videos listed in Favourites | **0.13.0** |
 | 14 | Comment replies, shown under their comment | **0.14.0** |
-| — | Removing Native Stash's Stash adapter and its screens, carried over and switched off | planned |
+| — | Native Stash's Stash adapter and its screens, carried over switched off, removed | **0.15.0** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 
@@ -60,7 +60,7 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 - **Playlists** (signed in): *Add to playlist* on a video's page puts it in one of your playlists, or a new private one; the editor renames a playlist, moves its videos and takes them out. Your playlists are the *Playlists* library. A video found with Sepia Search cannot be added.
 - **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and a video's likes it; Favourites lists the channels you follow and the videos you like, the most recently liked first.
 - **GitHub and Ko-fi** (Settings → About): each opens a page with its address and a QR code to scan with your phone.
-- **PIN lock** (Settings → PIN lock) and **Magic Remote** pointing, from Native Stash and Native Jelly.
+- **Magic Remote** pointing, from Native Jelly.
 
 ## Requirements
 
@@ -123,7 +123,6 @@ rust-modules/src/peertube/ the PeerTube adapter: REST transport, sign-in, conver
                           gateway, channels and playlists as series, playlist editing, the
                           account's features,
                           media paths and playback reports (see its mod.rs)
-rust-modules/src/stash/   Native Stash's Stash adapter, carried over and switched off
 rust-modules/src/         the application, from Native Jelly: screens, stores, player, UI framework
 src/                      the C boot shim and the Starfish media seam
 locales/                  the interface's text, per language

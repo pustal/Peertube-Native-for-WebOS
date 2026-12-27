@@ -90,82 +90,10 @@ pub(crate) enum SettingsPage {
     Picker(PickerKind),
     /// What BACK does at a root (`screens::root_back`).
     RootBack,
-    /// Stash's library tasks: Scan, Generate, Auto tag, Clean (`screens::stash_tasks`).
-    StashTasks,
-    /// The PIN lock: set, change or turn off the PIN (`screens::pin_lock_page`).
-    PinLock,
-    /// A Stash scene's, gallery's or group's editor (`screens::stash_edit`). The surface is rooted
-    /// here when an item page's Edit disc opens it.
-    EditItem(crate::stash::edit::Item),
-    /// That scene's rating choices (`screens::stash_edit`), pushed from its editor.
-    EditRating(crate::stash::edit::Item),
-    /// That scene's studio, performers or tags (`screens::stash_edit`), pushed from its editor.
-    EditLinks(crate::stash::edit::Item, crate::stash::edit::Link),
-    /// What Stash has of a typed name, for one of those links or a marker's tag
-    /// (`screens::stash_edit`), pushed from the page that asked.
-    PickLink(crate::stash::edit::Item, crate::stash::edit::Find),
-    /// That scene's markers (`screens::stash_edit`), pushed from its editor.
-    EditMarkers(crate::stash::edit::Item),
-    /// One of its markers, by Stash id, or `0` for a new one (`screens::stash_edit`).
-    EditMarker(crate::stash::edit::Item, u64),
-    /// A performer's gender choices (`screens::stash_edit`), pushed from its editor.
-    EditGender(crate::stash::edit::Item),
-    /// Where to scrape a scene or gallery from (`screens::stash_edit`), pushed from its editor.
-    Scrape(crate::stash::edit::Item),
-    /// What a scrape found, to keep or skip and apply (`screens::stash_edit`).
-    ScrapeReview(crate::stash::edit::Item),
-    /// The Stash server's library folders and transcoding settings (`screens::stash_server`).
-    StashServer,
-    /// One library folder, by position in the list (`screens::stash_server`).
-    ServerFolder(u32),
-    /// The server's disk, to add a library folder from (`screens::stash_server`).
-    BrowseFolder,
-    /// A transcode size or the parallel-task count (`screens::stash_server`).
-    ServerChoice(super::stash_server::ServerChoice),
     /// The project on GitHub, as an address and a QR code (`screens::legal`).
     Project,
     /// The developer's Ko-fi page, as an address and a QR code (`screens::legal`).
     Support,
-    /// The Stash server's plugins (`screens::stash_plugins`).
-    StashPlugins,
-    /// One plugin, by position in the list (`screens::stash_plugins`).
-    Plugin(u32),
-    /// One kind's packages: installed, updates, sources (`screens::stash_packages`).
-    Packages(crate::stash::packages::Kind),
-    /// One installed package, by position (`screens::stash_packages`).
-    InstalledPackage(crate::stash::packages::Kind, u32),
-    /// What one package source offers, by position (`screens::stash_packages`).
-    PackageSource(crate::stash::packages::Kind, u32),
-    /// The stash-box servers (`screens::stash_boxes`).
-    StashBoxes,
-    /// One stash-box server, by position (`screens::stash_boxes`).
-    StashBox(u32),
-    /// Adding a stash-box server (`screens::stash_boxes`).
-    AddStashBox,
-    /// The server's username, password and API key (`screens::stash_security`).
-    StashSecurity,
-    /// Setting or changing the username and password (`screens::stash_security`).
-    StashCredentials,
-    /// What Scan and Generate do, and Identify's sources (`screens::stash_task_options`).
-    TaskOptions,
-    /// One task's on/off options (`screens::stash_task_options`).
-    TaskSwitches(crate::stash::task_options::Switches),
-    /// The sources Identify tries (`screens::stash_task_options`).
-    IdentifySources,
-    /// One Identify source, by position (`screens::stash_task_options`).
-    IdentifySource(u32),
-    /// Adding an Identify source (`screens::stash_task_options`).
-    AddIdentifySource,
-    /// The rest of the server's settings, its log and its database (`screens::stash_more`).
-    MoreServerSettings,
-    /// One group of server settings (`screens::stash_more`).
-    ConfigGroup(crate::stash::config::Group),
-    /// The server's recent log (`screens::stash_more`).
-    ServerLog,
-    /// Backing up and optimising the database (`screens::stash_more`).
-    Database,
-    /// A server setting's values, by group and position (`screens::stash_more`).
-    ConfigChoice(crate::stash::config::Group, u32),
 }
 
 /// Which preference a [`SettingsPage::Picker`] edits. The parent page (`Playback` for the local ones,
@@ -237,43 +165,9 @@ impl ScreenArg for SettingsPage {
             SettingsPage::ConsentStage(_) => 107,
             SettingsPage::Picker(_) => 112,
             SettingsPage::RootBack => 113,
-            SettingsPage::StashTasks => 114,
-            SettingsPage::PinLock => 115,
-            SettingsPage::EditItem(_) => 116,
-            SettingsPage::EditRating(_) => 117,
-            SettingsPage::EditLinks(..) => 118,
-            SettingsPage::PickLink(..) => 119,
-            SettingsPage::EditMarkers(_) => 120,
-            SettingsPage::EditMarker(..) => 121,
-            SettingsPage::EditGender(_) => 122,
-            SettingsPage::Scrape(_) => 123,
-            SettingsPage::ScrapeReview(_) => 124,
-            SettingsPage::StashServer => 125,
-            SettingsPage::ServerFolder(_) => 126,
-            SettingsPage::BrowseFolder => 127,
-            SettingsPage::ServerChoice(_) => 128,
+            // 114 to 143 and 146 to 150 were Native Stash's pages.
             SettingsPage::Project => 144,
             SettingsPage::Support => 145,
-            SettingsPage::StashPlugins => 129,
-            SettingsPage::Plugin(_) => 130,
-            SettingsPage::Packages(_) => 131,
-            SettingsPage::InstalledPackage(..) => 132,
-            SettingsPage::PackageSource(..) => 133,
-            SettingsPage::StashBoxes => 134,
-            SettingsPage::StashBox(_) => 135,
-            SettingsPage::AddStashBox => 136,
-            SettingsPage::StashSecurity => 137,
-            SettingsPage::StashCredentials => 138,
-            SettingsPage::TaskOptions => 139,
-            SettingsPage::TaskSwitches(_) => 140,
-            SettingsPage::IdentifySources => 141,
-            SettingsPage::IdentifySource(_) => 142,
-            SettingsPage::AddIdentifySource => 143,
-            SettingsPage::MoreServerSettings => 146,
-            SettingsPage::ConfigGroup(_) => 147,
-            SettingsPage::ServerLog => 148,
-            SettingsPage::Database => 149,
-            SettingsPage::ConfigChoice(..) => 150,
         })
     }
     fn title(&self) -> Option<&str> {
@@ -312,54 +206,10 @@ impl LogicalState for SettingsPage {
             | SettingsPage::Privacy
             | SettingsPage::Legal
             | SettingsPage::About
-            | SettingsPage::RootBack
-            | SettingsPage::StashTasks
-            | SettingsPage::PinLock
-            | SettingsPage::StashServer
-            | SettingsPage::BrowseFolder
-            | SettingsPage::ServerFolder(_)
-            | SettingsPage::StashPlugins
-            | SettingsPage::Plugin(_)
-            | SettingsPage::StashBoxes
-            | SettingsPage::StashBox(_)
-            | SettingsPage::AddStashBox
-            | SettingsPage::StashSecurity
-            | SettingsPage::StashCredentials
-            | SettingsPage::TaskOptions
-            | SettingsPage::IdentifySources
-            | SettingsPage::IdentifySource(_)
-            | SettingsPage::AddIdentifySource
-            | SettingsPage::MoreServerSettings
-            | SettingsPage::ServerLog
-            | SettingsPage::Database => 0,
-            SettingsPage::ConfigGroup(group) | SettingsPage::ConfigChoice(group, _) => *group as u8,
-            SettingsPage::TaskSwitches(which) => *which as u8,
-            SettingsPage::Packages(kind) | SettingsPage::InstalledPackage(kind, _) | SettingsPage::PackageSource(kind, _) => *kind as u8,
-            SettingsPage::ServerChoice(which) => *which as u8,
+            | SettingsPage::RootBack => 0,
             SettingsPage::Document(i) | SettingsPage::Preview(i) | SettingsPage::ConsentStage(i) => *i,
             SettingsPage::Picker(kind) => *kind as u8,
-            SettingsPage::EditItem(_) | SettingsPage::EditRating(_) => 0,
-            SettingsPage::EditLinks(_, link) => *link as u8,
-            SettingsPage::PickLink(_, crate::stash::edit::Find::Link(link)) => *link as u8,
-            SettingsPage::PickLink(_, crate::stash::edit::Find::MarkerTag(_)) => 8,
-            SettingsPage::EditMarkers(_) | SettingsPage::EditMarker(..) | SettingsPage::EditGender(_)
-            | SettingsPage::Scrape(_) | SettingsPage::ScrapeReview(_) => 0,
         });
-        // The scene is the page's identity: two scenes' editors are two documents.
-        if let SettingsPage::EditItem(id) | SettingsPage::EditRating(id) | SettingsPage::EditMarkers(id) | SettingsPage::EditGender(id)
-            | SettingsPage::Scrape(id) | SettingsPage::ScrapeReview(id)
-            | SettingsPage::EditLinks(id, _) | SettingsPage::PickLink(id, _) | SettingsPage::EditMarker(id, _) = self {
-            w.u8(id.kind as u8).u64(id.id);
-        }
-        // A folder page is its folder's.
-        if let SettingsPage::ServerFolder(i) | SettingsPage::Plugin(i) | SettingsPage::StashBox(i) | SettingsPage::IdentifySource(i)
-            | SettingsPage::InstalledPackage(_, i) | SettingsPage::PackageSource(_, i) | SettingsPage::ConfigChoice(_, i) = self {
-            w.u32(*i);
-        }
-        // …and the marker its own page's (and a marker tag search's).
-        if let SettingsPage::EditMarker(_, marker) | SettingsPage::PickLink(_, crate::stash::edit::Find::MarkerTag(marker)) = self {
-            w.u64(*marker);
-        }
     }
     fn probe(&self, out: &mut String) {
         out.push_str(match self {
@@ -379,57 +229,7 @@ impl LogicalState for SettingsPage {
             SettingsPage::ConsentStage(_) => "stage",
             SettingsPage::Picker(_) => "picker",
             SettingsPage::RootBack => "root-back",
-            SettingsPage::StashTasks => "stash-tasks",
-            SettingsPage::PinLock => "pin-lock",
-            SettingsPage::EditItem(_) => "edit-item",
-            SettingsPage::EditRating(_) => "edit-rating",
-            SettingsPage::EditLinks(..) => "edit-links",
-            SettingsPage::PickLink(..) => "pick-link",
-            SettingsPage::EditMarkers(_) => "edit-markers",
-            SettingsPage::EditMarker(..) => "edit-marker",
-            SettingsPage::EditGender(_) => "edit-gender",
-            SettingsPage::Scrape(_) => "scrape",
-            SettingsPage::ScrapeReview(_) => "scrape-review",
-            SettingsPage::StashServer => "stash-server",
-            SettingsPage::ServerFolder(_) => "stash-folder",
-            SettingsPage::BrowseFolder => "stash-browse",
-            SettingsPage::ServerChoice(_) => "stash-choice",
-            SettingsPage::StashPlugins => "stash-plugins",
-            SettingsPage::Plugin(_) => "stash-plugin",
-            SettingsPage::Packages(_) => "stash-packages",
-            SettingsPage::InstalledPackage(..) => "stash-package",
-            SettingsPage::PackageSource(..) => "stash-package-source",
-            SettingsPage::StashBoxes => "stash-boxes",
-            SettingsPage::StashBox(_) => "stash-box",
-            SettingsPage::AddStashBox => "stash-box-add",
-            SettingsPage::StashSecurity => "stash-security",
-            SettingsPage::StashCredentials => "stash-credentials",
-            SettingsPage::TaskOptions => "stash-task-options",
-            SettingsPage::TaskSwitches(_) => "stash-task-switches",
-            SettingsPage::IdentifySources => "stash-identify-sources",
-            SettingsPage::IdentifySource(_) => "stash-identify-source",
-            SettingsPage::AddIdentifySource => "stash-identify-add",
-            SettingsPage::MoreServerSettings => "stash-more",
-            SettingsPage::ConfigGroup(_) => "stash-config",
-            SettingsPage::ServerLog => "stash-log",
-            SettingsPage::Database => "stash-database",
-            SettingsPage::ConfigChoice(..) => "stash-config-choice",
         });
-        if let SettingsPage::EditItem(id) | SettingsPage::EditRating(id) = self {
-            out.push_str(&format!("[{:?} {}]", id.kind, id.id));
-        }
-        if let SettingsPage::EditLinks(id, link) = self {
-            out.push_str(&format!("[{:?} {} {link:?}]", id.kind, id.id));
-        }
-        if let SettingsPage::PickLink(id, find) = self {
-            out.push_str(&format!("[{:?} {} {find:?}]", id.kind, id.id));
-        }
-        if let SettingsPage::EditMarkers(id) = self {
-            out.push_str(&format!("[{}]", id.id));
-        }
-        if let SettingsPage::EditMarker(id, marker) = self {
-            out.push_str(&format!("[{} {marker}]", id.id));
-        }
         if let SettingsPage::Document(i) | SettingsPage::Preview(i) | SettingsPage::ConsentStage(i) = self {
             out.push_str(&format!("[{i}]"));
         }
@@ -590,41 +390,6 @@ mod tests {
             SettingsPage::ConsentStage(0),
             SettingsPage::Picker(PickerKind::Quality),
             SettingsPage::RootBack,
-            SettingsPage::StashTasks,
-            SettingsPage::PinLock,
-            SettingsPage::EditItem(crate::stash::edit::Item::scene(1)),
-            SettingsPage::EditRating(crate::stash::edit::Item::scene(1)),
-            SettingsPage::EditLinks(crate::stash::edit::Item::scene(1), crate::stash::edit::Link::Tags),
-            SettingsPage::PickLink(crate::stash::edit::Item::scene(1), crate::stash::edit::Find::Link(crate::stash::edit::Link::Tags)),
-            SettingsPage::EditMarkers(crate::stash::edit::Item::scene(1)),
-            SettingsPage::EditMarker(crate::stash::edit::Item::scene(1), 0),
-            SettingsPage::EditGender(crate::stash::edit::Item::performer(1)),
-            SettingsPage::Scrape(crate::stash::edit::Item::scene(1)),
-            SettingsPage::ScrapeReview(crate::stash::edit::Item::scene(1)),
-            SettingsPage::StashServer,
-            SettingsPage::ServerFolder(0),
-            SettingsPage::BrowseFolder,
-            SettingsPage::ServerChoice(super::super::stash_server::ServerChoice::ParallelTasks),
-            SettingsPage::StashPlugins,
-            SettingsPage::Plugin(0),
-            SettingsPage::Packages(crate::stash::packages::Kind::Scraper),
-            SettingsPage::InstalledPackage(crate::stash::packages::Kind::Scraper, 0),
-            SettingsPage::PackageSource(crate::stash::packages::Kind::Scraper, 0),
-            SettingsPage::StashBoxes,
-            SettingsPage::StashBox(0),
-            SettingsPage::AddStashBox,
-            SettingsPage::StashSecurity,
-            SettingsPage::StashCredentials,
-            SettingsPage::TaskOptions,
-            SettingsPage::TaskSwitches(crate::stash::task_options::Switches::Scan),
-            SettingsPage::IdentifySources,
-            SettingsPage::IdentifySource(0),
-            SettingsPage::AddIdentifySource,
-            SettingsPage::MoreServerSettings,
-            SettingsPage::ConfigGroup(crate::stash::config::Group::Paths),
-            SettingsPage::ServerLog,
-            SettingsPage::Database,
-            SettingsPage::ConfigChoice(crate::stash::config::Group::Files, 0),
         ];
         let mut ids: Vec<u32> = pages.iter().map(|p| crate::ui::screen::ScreenArg::id(p).0).collect();
         ids.sort_unstable();

@@ -89,9 +89,9 @@ impl ChromeSnapshot {
                 self.keys.push(HomeTab::LiveTv.strip_elem());
             }
             if playlists {
-                // A Stash server has no playlists, and a PeerTube visitor has none yet (they come
-                // with signing in), so neither gets a Playlists tab; Favourites stays.
-                if !crate::stash::active() && !crate::peertube::active() {
+                // PeerTube's playlists are a library of their own (and a visitor has none), so it
+                // gets no Playlists tab; Favourites stays.
+                if !crate::peertube::active() {
                     self.labels.push(nj_platform::i18n::msg::jellyfin_playlist_title().into());
                     self.keys.push(HomeTab::Playlists.strip_elem());
                 }

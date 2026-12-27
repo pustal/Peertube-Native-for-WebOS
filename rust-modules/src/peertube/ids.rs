@@ -37,8 +37,8 @@
 //! A source or video id too large for its digits (over a million, or sixteen million) has no such
 //! id; the object is then simply not offered that way (a video is offered as itself).
 
-/// The 19 hex digits after the kind and number: mark an id as a PeerTube one. Different from the
-/// Stash adapter's mark, so the two can never read each other's ids.
+/// The 19 hex digits after the kind and number: mark an id as a PeerTube one. Different from
+/// Native Stash's mark, so the two apps can never read each other's ids.
 pub(crate) const MARK: &str = "9ee77ebe00000000000";
 
 /// What a PeerTube id names. The value is the id's first hex digit, so it must never change once
@@ -309,9 +309,9 @@ mod tests {
     }
 
     #[test]
-    fn foreign_and_stash_ids_are_not_ours() {
+    fn foreign_ids_are_not_ours() {
         assert_eq!(parse("36edf81507b5c8eda566778b2a316c29"), None);
-        assert_eq!(parse("10000000000045ca1ab1e00000000000"), None, "a Stash scene id");
+        assert_eq!(parse("10000000000045ca1ab1e00000000000"), None, "a Native Stash scene id");
         assert_eq!(parse(""), None);
     }
 

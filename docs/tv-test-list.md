@@ -19,6 +19,15 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.15.0 — Native Stash's adapter removed
+
+TV: · webOS:
+
+- [ ] ★ The app starts, browses, signs in and plays as in 0.14.0.
+- [ ] Settings: every row opens; nothing is missing that was there before (no Stash section or PIN
+      lock was ever shown).
+- [ ] A video's page: its buttons (Play, Restart, Playlist, Favourite…) are all there and work.
+
 ## 0.14.0 — comment replies
 
 TV: · webOS:
@@ -320,9 +329,7 @@ TV: · webOS:
 ### The rest of the app
 
 - [ ] Settings → About: GitHub and Ko-fi each open a page with a QR code.
-- [ ] Settings shows no Stash server section (editing, tasks, plugins are Stash's
-      and stay hidden).
-- [ ] The PIN lock still works.
+- [ ] Settings has no Stash server section and no PIN lock (both removed in 0.15.0).
 - [ ] ★ Magic Remote: pointing and clicking works alongside the D-pad.
 - [ ] ★ Suspend and resume (Home button, then back to the app) keeps the page and
       playback position.

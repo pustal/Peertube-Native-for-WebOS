@@ -1,7 +1,7 @@
 //! **What an id alone cannot say**, remembered from the answers it came in.
 //!
 //! The app asks for artwork and streams by item id (`/Items/{id}/Images/Primary`,
-//! `/Videos/{id}/stream`), and a Stash server could answer those from the id alone. A PeerTube
+//! `/Videos/{id}/stream`), and a Jellyfin server answers those from the id alone. A PeerTube
 //! instance cannot: a thumbnail's file name is not derived from the video's number, a channel is
 //! addressed by its handle (`name@host`) rather than its number, and the file a playback plays was
 //! chosen when it was negotiated. So every conversion records those facts here, keyed by the

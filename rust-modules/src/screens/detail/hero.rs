@@ -46,10 +46,9 @@ pub(crate) const ELEM_PLAYLIST: u32 = 8;
 pub(crate) const ELEM_FAVOURITE: u32 = 9;
 pub(crate) const ELEM_SHUFFLE: u32 = 10;
 pub(crate) const ELEM_SHOW: u32 = 11;
-pub(crate) const ELEM_EDIT: u32 = 12;
 /// Every control the row can hold at once: Play, Restart, Shuffle, Playlist, Trailer, Version,
-/// Tracks, Alt, the watched toggle, Favourite, Go to Show and Edit.
-pub(crate) const MAX_CONTROLS: usize = 12;
+/// Tracks, Alt, the watched toggle, Favourite and Go to Show.
+pub(crate) const MAX_CONTROLS: usize = 11;
 /// The discs that unfurl to a verb, in [`disc_verb`]'s slot order: Restart, Trailer, the watched
 /// toggle, Shuffle.
 pub(crate) const DISC_SLOTS: usize = 4;
@@ -132,9 +131,6 @@ pub(crate) enum HeroCtl {
     /// the *Go to Show* pill, present only on an episode's own page: the way up to the series and
     /// its other seasons and episodes (#106)
     GoToShow,
-    /// the pencil disc that opens a Stash scene's editor (`screens::stash_edit`), present only on a
-    /// Stash scene's page ([`HeroSet::edit`]). A plain disc, the row's last: it unfurls no verb.
-    Edit,
 }
 
 impl HeroCtl {
@@ -153,7 +149,6 @@ impl HeroCtl {
             HeroCtl::MarkUnwatched => ELEM_MARK_UNWATCHED,
             HeroCtl::Favourite => ELEM_FAVOURITE,
             HeroCtl::GoToShow => ELEM_SHOW,
-            HeroCtl::Edit => ELEM_EDIT,
         }
     }
     /// The inverse of [`elem`](Self::elem) — `None` for any `u32` outside the identities
@@ -173,7 +168,6 @@ impl HeroCtl {
             ELEM_MARK_UNWATCHED => Some(HeroCtl::MarkUnwatched),
             ELEM_FAVOURITE => Some(HeroCtl::Favourite),
             ELEM_SHOW => Some(HeroCtl::GoToShow),
-            ELEM_EDIT => Some(HeroCtl::Edit),
             _ => None,
         }
     }
@@ -199,8 +193,6 @@ pub(crate) struct HeroSet {
     pub(crate) mark: PosterMark,
     /// the Favourite disc, after the watched toggle: a Jellyfin item whose mark has been read
     pub(crate) favourite: bool,
-    /// the Edit disc, last: a Stash scene (`stash::edit::editable_scene_of_key`)
-    pub(crate) edit: bool,
 }
 
 /// The row's controls, in drawn order, for a given set. A fixed array plus a live count avoids per-frame allocation.
@@ -247,10 +239,6 @@ pub(crate) fn hero_ctls(set: HeroSet) -> ([HeroCtl; MAX_CONTROLS], usize) {
     n += 1;
     if set.favourite {
         v[n] = HeroCtl::Favourite;
-        n += 1;
-    }
-    if set.edit {
-        v[n] = HeroCtl::Edit;
         n += 1;
     }
     (v, n)
@@ -497,7 +485,7 @@ pub(crate) fn hero_btn_rect_at(set: HeroSet, i: usize, y: f32, cw: HeroWidths) -
             HeroCtl::Restart => cw.disc[0],
             HeroCtl::Trailer => cw.disc[1],
             HeroCtl::MarkWatched | HeroCtl::MarkUnwatched => cw.disc[2],
-            HeroCtl::Favourite | HeroCtl::Edit => CD,
+            HeroCtl::Favourite => CD,
             HeroCtl::Shuffle => cw.disc[3],
         };
         if k >= i {
@@ -732,10 +720,6 @@ const FACTS_BITS: usize = 8;
 fn play_mode_bits(d: &Detail, after: bool) -> ([Bit; FACTS_BITS], usize) {
     let mut bits = [Bit::Air(0.0); FACTS_BITS];
     let mut n = 0;
-    // A Stash gallery opens in the image viewer: nothing about it plays or converts.
-    if crate::stash::galleries::is_gallery_key(&d.rk) {
-        return (bits, 0);
-    }
     let Some(preview) = crate::route::playback_preview(d) else {
         return (bits, 0);
     };
@@ -961,8 +945,7 @@ mod tests {
     }
 
     fn set_fav(restart: bool, alt: bool, mark: PosterMark, trailer: bool, favourite: bool) -> HeroSet {
-        HeroSet { edit: false,
-            restart,
+        HeroSet { restart,
             shuffle: false,
             trailer,
             version: false,
@@ -1318,8 +1301,7 @@ mod tests {
 
     #[test]
     fn restart_and_the_watch_tail_are_independent() {
-        let set = HeroSet { edit: false,
-            restart: true,
+        let set = HeroSet { restart: true,
             shuffle: false,
             trailer: false,
             version: false,
@@ -1338,8 +1320,7 @@ mod tests {
 
     #[test]
     fn the_actions_row_grows_an_also_available_control_only_for_a_second_source() {
-        let without = HeroSet { edit: false,
-            restart: false,
+        let without = HeroSet { restart: false,
             shuffle: false,
             trailer: false,
             version: false,
@@ -1365,8 +1346,7 @@ mod tests {
         for alt in [false, true] {
             for trailer in [false, true] {
                 for tracks in [false, true] {
-                    let set = HeroSet { edit: false,
-                        restart: true,
+                    let set = HeroSet { restart: true,
                         shuffle: false,
                         trailer,
                         version: false,
@@ -1493,8 +1473,7 @@ mod tests {
 
     #[test]
     fn hero_indices_mean_different_actions_in_the_two_control_sets() {
-        let compact = HeroSet { edit: false,
-            restart: false,
+        let compact = HeroSet { restart: false,
             shuffle: false,
             trailer: false,
             version: false,
@@ -1504,8 +1483,7 @@ mod tests {
             mark: PosterMark::None,
             favourite: false,
         };
-        let wide = HeroSet { edit: false,
-            restart: true,
+        let wide = HeroSet { restart: true,
             shuffle: false,
             trailer: false,
             version: false,
@@ -1522,8 +1500,7 @@ mod tests {
 
     #[test]
     fn the_actions_row_accumulates_around_a_variable_width_control() {
-        let set = HeroSet { edit: false,
-            restart: true,
+        let set = HeroSet { restart: true,
             shuffle: false,
             trailer: false,
             version: false,
@@ -1615,8 +1592,7 @@ mod tests {
     #[test]
     fn the_real_verbs_all_fit_the_widest_row() {
         let measure = crate::ui::fixture::FixtureMeasure;
-        let wide = HeroSet { edit: false,
-            restart: true,
+        let wide = HeroSet { restart: true,
             shuffle: false,
             trailer: true,
             version: false,
@@ -1646,8 +1622,7 @@ mod tests {
             "the 6-control row collapses rather than crossing People"
         );
 
-        let roomy = HeroSet { edit: false,
-            restart: false,
+        let roomy = HeroSet { restart: false,
             shuffle: false,
             trailer: true,
             version: false,
@@ -1688,8 +1663,7 @@ mod tests {
 
     #[test]
     fn a_verb_that_does_not_fit_is_dropped_whole() {
-        let set = HeroSet { edit: false,
-            restart: true,
+        let set = HeroSet { restart: true,
             shuffle: false,
             trailer: true,
             version: false,
@@ -1732,8 +1706,7 @@ mod tests {
 
     #[test]
     fn the_widest_action_row_clears_the_people_column() {
-        let set = HeroSet { edit: false,
-            restart: true,
+        let set = HeroSet { restart: true,
             shuffle: false,
             trailer: true,
             version: false,
@@ -1772,7 +1745,7 @@ mod tests {
         for bits in 0..(1u32 << 7) {
             for mark in [PosterMark::None, PosterMark::InProgress, PosterMark::Watched] {
                 let on = |b: u32| bits & (1 << b) != 0;
-                let base = HeroSet { edit: false, restart: on(0), trailer: on(1), version: on(2), tracks: on(3), playlist: on(4), show: false,
+                let base = HeroSet { restart: on(0), trailer: on(1), version: on(2), tracks: on(3), playlist: on(4), show: false,
                     alt: on(5), shuffle: on(6), mark, favourite: false };
                 for named_show in [false, true] {
                     let end = |set: HeroSet, unfurl: [f32; DISC_SLOTS]| {
@@ -1807,21 +1780,9 @@ mod tests {
         assert_eq!(disc_verb(HeroCtl::Favourite, false), None, "no verb to unfurl");
         assert_eq!(watch_index(set), Some(2));
         assert_eq!(index_of(set_fav(true, false, PosterMark::Watched, false, false), HeroCtl::Favourite), None);
-        let full = HeroSet { edit: true, restart: true, shuffle: true, trailer: true, version: true, tracks: true, playlist: true, show: true, alt: true,
+        let full = HeroSet { restart: true, shuffle: true, trailer: true, version: true, tracks: true, playlist: true, show: true, alt: true,
             mark: PosterMark::None, favourite: true };
         assert_eq!(hero_ctls(full).1, MAX_CONTROLS, "the fullest row fills the array");
-    }
-
-    /// A Stash scene's Edit disc is the row's last control, a plain disc with an identity of its
-    /// own, and only there when asked for.
-    #[test]
-    fn the_edit_disc_closes_the_row() {
-        let set = HeroSet { edit: true, mark: PosterMark::Watched, ..HeroSet::default() };
-        let (controls, n) = hero_ctls(set);
-        assert_eq!(&controls[..n], &[HeroCtl::Play, HeroCtl::MarkUnwatched, HeroCtl::Edit]);
-        assert_eq!(HeroCtl::of_elem(ELEM_EDIT), Some(HeroCtl::Edit));
-        assert_eq!(disc_verb(HeroCtl::Edit, false), None, "no verb to unfurl");
-        assert!(!hero_ctls(HeroSet::default()).0[..hero_ctls(HeroSet::default()).1].contains(&HeroCtl::Edit));
     }
 
     /// Issue #106: an episode's page had no way up to its series. The pill is offered on an

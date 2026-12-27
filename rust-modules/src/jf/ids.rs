@@ -97,7 +97,7 @@ pub fn rating_key(guid: &str) -> String {
 
 /// The GUID behind an id this process minted.
 pub fn guid_of(id: i64) -> Option<String> {
-    table().lock().ok()?.get(&id).cloned().or_else(|| peertube_guid_of(id)).or_else(|| stash_guid_of(id))
+    table().lock().ok()?.get(&id).cloned().or_else(|| peertube_guid_of(id))
 }
 
 /// The PeerTube item id a key was made from, for a key this process has not minted yet. PeerTube
@@ -110,18 +110,6 @@ fn peertube_guid_of(id: i64) -> Option<String> {
     let head = format!("{id:013x}");
     let (kind, n) = crate::peertube::ids::parse(&format!("{head}{}", crate::peertube::ids::MARK))?;
     Some(crate::peertube::ids::guid(kind, n))
-}
-
-/// The Stash item id a key was made from, for a key this process has not minted yet. Stash ids
-/// carry their kind and number in the 13 digits a key is read from (`crate::stash::ids`), so the
-/// key alone is enough; for any other key this is `None`.
-fn stash_guid_of(id: i64) -> Option<String> {
-    if !crate::stash::active() || id <= 0 {
-        return None;
-    }
-    let head = format!("{id:013x}");
-    let (kind, n) = crate::stash::ids::parse(&format!("{head}{}", crate::stash::ids::MARK))?;
-    Some(crate::stash::ids::guid(kind, n))
 }
 
 /// The GUID behind a decimal `ratingKey` (or section key) string.

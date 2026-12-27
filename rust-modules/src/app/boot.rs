@@ -1007,8 +1007,6 @@ pub(crate) unsafe fn construct(
     crate::route::restore_dts_passthrough(session.dts_passthrough());
     crate::route::restore_truehd_passthrough(session.truehd_passthrough());
     crate::route::restore_episode_navigation(session.episode_navigation());
-    // Native PeerTube's PIN lock: a set PIN locks the app from its first frame.
-    crate::stash::pin_lock::restore_at_launch(session.app_lock().is_some());
     // The subtitle tone rides the same file and the same moment: a preference, restored once.
     crate::player::restore_subtitle_tone(session.subtitle_tone());
     crate::player::restore_audio_enhancements(session.audio_enhancements());

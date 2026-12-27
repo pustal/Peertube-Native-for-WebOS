@@ -47,9 +47,9 @@ and the name is used here only to describe what this software interoperates with
 
 ## Stash
 
-This application began as a copy of Native PeerTube, the same author's client for Stash, and still
-carries its Stash adapter, switched off. "Stash" belongs to the Stash project, which is not
-affiliated with this software either.
+This application began as a copy of Native Stash, the same author's client for Stash; none of its
+Stash code remains. "Stash" belongs to the Stash project, which is not affiliated with this
+software either.
 
 ## Other marks
 

@@ -114,6 +114,14 @@ use the existing Linux host software pacing (`WSL_DISTRO_NAME=synthetic-recordin
 `SDL_VIDEODRIVER=x11`) to hold recording at 60 Hz. Unpaced captures of those longer flows exceeded
 the reader's decoded-data budget and were discarded; its limits are unchanged.
 
+**Stash removal migration (27 December 2026):** Native Stash's image viewer, PIN keypad and text
+editor left `AppArg` with the rest of its Stash adapter, so `ARG_SHAPE` and the shape inventory
+moved (`SCREEN_SHAPES_PIN`, shape `(3, 16916624614586072193)` to `(3, 4201459030008165248)`) and
+`Recording::parse` refused all three anchors. They were captured afresh on the Linux release
+simulator the same way as for the earlier migrations and replaced with
+`tools/nativepeertube-rec rerecord`, anchors preserved. `tests/replay_fixtures.py` replays all three
+in both modes with 0 differences. Nothing was hand-edited.
+
 **Two-factor sign-in migration (27 December 2026):** the sign-in screen gained its *Enter your code*
 step (`screens::jf_login::SHAPE`: a `code` step and `code_len`), so the shape inventory moved
 (`SCREEN_SHAPES_PIN`, shape `(3, 6868390553720027459)` to `(3, 16916624614586072193)`) and

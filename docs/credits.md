@@ -19,8 +19,8 @@ claims none of them.
 
 ## Native PeerTube and PeerTube for webOS
 
-Native PeerTube began as a copy of [Native PeerTube](https://github.com/pustal/Peertube-Native-for-WebOS), the
-same author's native client for Stash, and answers requests the way Native PeerTube's Stash adapter
+Native PeerTube began as a copy of [Native Stash](https://github.com/pustal/native-stash-webos), the
+same author's native client for Stash, and answers requests the way Native Stash's Stash adapter
 does. It follows [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS), the same
 author's web client for PeerTube: its logo and the features it is being built up to match.
 

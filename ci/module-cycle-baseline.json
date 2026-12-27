@@ -10,7 +10,7 @@
     "viewstate"
   ],
   "size": 8,
-  "outside_count": 29,
+  "outside_count": 28,
   "other_cycles": [
     [
       "abr",
@@ -24,8 +24,7 @@
       "catalog",
       "http",
       "jf",
-      "peertube",
-      "stash"
+      "peertube"
     ],
     [
       "app",
