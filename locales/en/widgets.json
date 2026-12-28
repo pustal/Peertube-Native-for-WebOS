@@ -119,11 +119,11 @@
     "description": "Action button in the in-player information card."
   },
   "widgets.info.go_show": {
-    "value": "Go to Collection",
+    "value": "Go to Channel",
     "description": "Action button in the in-player information card."
   },
   "widgets.info.go_movie": {
-    "value": "Go to Scene",
+    "value": "Go to Video",
     "description": "Action button in the in-player information card."
   },
   "widgets.playback.direct_play": {
@@ -177,7 +177,7 @@
     "description": "Are you still watching? card: start the next episode. This answer has the focus."
   },
   "widgets.next.episode": {
-    "value": "Next Scene",
+    "value": "Next Video",
     "description": "Up-next episode card over the player; keep the supplied episode title intact."
   },
   "widgets.next.credits": {
@@ -220,11 +220,11 @@
     "description": "Bottom navigation tab in the player."
   },
   "widgets.card.new_episode": {
-    "value": "New scene",
+    "value": "New video",
     "description": "Secondary caption beneath a focused media card."
   },
   "widgets.card.show_new_episode": {
-    "value": "{show} · New scene",
+    "value": "{show} · New video",
     "description": "Secondary caption beneath a focused media card.",
     "args": {
       "show": "str"

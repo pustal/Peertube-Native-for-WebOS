@@ -1604,6 +1604,7 @@ check-python: check-localization
 	python3 tests/test_replay_fixtures.py
 	python3 tests/test_mock_pms_library.py
 	python3 tests/test_mock_jf.py
+	python3 tests/test_mock_peertube.py
 	@# The demo library and the screenshot scene manifest (make screenshots). Offline: the cases
 	@# that serve the catalog skip, and say so, where the derived artwork cache is absent.
 	python3 tests/test_demo_library.py
@@ -2121,7 +2122,9 @@ SHOT_OUT    ?=
 SHOT_CHECK  ?=
 SHOT_HERO   ?=
 SHOT_HERO_VARIANTS ?=
-screenshots-sim: $(FFMPEG_HOST_STAGED) $(LIBASS_HOST_STAGED) pkg/.ffabi-host-ok
+# The host FFmpeg it links is this machine's: the macOS dylibs on a Mac, the Linux ones elsewhere
+# (as `sim-macos` and `sim-linux` each stage their own).
+screenshots-sim: $(if $(filter Darwin,$(shell uname -s)),$(FFMPEG_HOST_STAGED),$(FFMPEG_LINUX_HOST_STAGED)) $(LIBASS_HOST_STAGED) pkg/.ffabi-host-ok
 	CARGO_INCREMENTAL=0 cargo build --manifest-path rust-modules/Cargo.toml --target-dir $(SHOT_TDIR) \
 	  --no-default-features --features hostsim,devtriggers --bin nativepeertube-sim
 
@@ -2133,6 +2136,18 @@ screenshots: screenshots-sim demo-library
 	  $(if $(SHOT_SCENES),--only $(SHOT_SCENES),) $(if $(SHOT_CHECK),--check-determinism,) $(if $(SHOT_HERO),--hero $(SHOT_HERO),) \
 	  $(if $(SHOT_HERO_VARIANTS),--hero-variants,)
 	python3 tools/demo_library.py site-credits
+
+# **`make screenshots-peertube` — the README's PeerTube screenshots, regenerated.** The same driver
+# and simulator as `make screenshots`, over `tests/screenshots/peertube.json`: each scene boots
+# against `tests/mock_peertube.py` (Demo Tube, a synthetic instance made of the demo library's
+# pictures), signed in to as a visitor, and writes `docs/screenshots/peertube-*.jpg` with the same
+# CREDITS.md. SHOT_SCENES, SHOT_OUT and SHOT_CHECK work as they do there.
+# It needs only the demo library's pictures the instance shows, so it fetches and checks just those
+# (`mock_peertube.py --prepare`) instead of the whole library.
+screenshots-peertube: screenshots-sim
+	python3 tests/mock_peertube.py --prepare
+	python3 tools/screenshots.py --bin $(SHOT_BIN) --scenes tests/screenshots/peertube.json \
+	  $(if $(SHOT_OUT),--out $(SHOT_OUT),) $(if $(SHOT_SCENES),--only $(SHOT_SCENES),) $(if $(SHOT_CHECK),--check-determinism,)
 
 # Optimized Linux UI simulator. It runs natively on Linux; Windows/WSLg uses the same binary
 # through `tools/sim.ps1`. The host FFmpeg (demux only, the television's component list) is staged
@@ -2294,5 +2309,5 @@ fetch-profile:
 	-$(SCP) tv:$(RUNDIR)/nativepeertube-hwcnt.jsonl pkg/nativepeertube-hwcnt.jsonl
 	@ls -l pkg/nativepeertube-*.jsonl 2>/dev/null || echo "no profiler output in $(RUNDIR) on the TV ($(APPID))"
 
-.PHONY: libass libass-host screenshots screenshots-sim demo-library disk symbols sentry-symbols sentry-native all setup-env telemetry-local deploy verify-deploy run run-stream kill check check-unlocked check-ffmpeg lint test ipk clean tv-lock-require threadprobe sockprobe logmprobe mali-hwcnt-probe tv-capture-bench mali-irq-sample nativepeertube-stackwalk sim sim-macos sim-linux sim-wsl sim-run sim-macos-run sim-shot sim-macos-shot sim-token sim-macos-token sim-play sim-macos-play sim-clean sim-macos-clean macapp macapp-zip fixtures fixtures-quick fixtures-pipeline fetch-profile \
+.PHONY: libass libass-host screenshots screenshots-peertube screenshots-sim demo-library disk symbols sentry-symbols sentry-native all setup-env telemetry-local deploy verify-deploy run run-stream kill check check-unlocked check-ffmpeg lint test ipk clean tv-lock-require threadprobe sockprobe logmprobe mali-hwcnt-probe tv-capture-bench mali-irq-sample nativepeertube-stackwalk sim sim-macos sim-linux sim-wsl sim-run sim-macos-run sim-shot sim-macos-shot sim-token sim-macos-token sim-play sim-macos-play sim-clean sim-macos-clean macapp macapp-zip fixtures fixtures-quick fixtures-pipeline fetch-profile \
         release-guard lab-guard install uninstall $(QUERY_GOALS)

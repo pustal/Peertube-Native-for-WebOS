@@ -111,7 +111,7 @@
   "jellyfin.favourites.loading": "Cargando favoritos…",
   "jellyfin.favourites.failed": "PeerTube no pudo cargar tus favoritos.",
   "jellyfin.favourites.empty": "Aún no hay favoritos",
-  "jellyfin.favourites.empty_detail": "Aquí aparecen los intérpretes, estudios y etiquetas que añades a Favoritos.",
+  "jellyfin.favourites.empty_detail": "Aquí aparecen los vídeos que te gustan y los canales a los que te suscribes.",
   "jellyfin.favourites.add": "Añadir a favoritos",
   "jellyfin.favourites.remove": "Quitar de favoritos",
   "jellyfin.login.title_code": "Escribe tu código",

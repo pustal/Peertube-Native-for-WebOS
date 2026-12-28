@@ -9,6 +9,11 @@ logo (the title art over the home hero) is derived from that film's own poster, 
 poster's licence: its title lettering is cut out onto a transparent ground and nothing is
 redrawn; where the table says so, lettering too dark to read over a backdrop is recoloured.
 
+The PeerTube screenshots (`peertube-*.jpg`, `make screenshots-peertube`) show
+`tests/mock_peertube.py`, a synthetic instance made of the same files: Blender Studio's
+project headers picture its films and channel, the Hubblecast frames its ESA/Hubble
+episodes, resized and cropped in the same way. Its comments and their authors are invented.
+
 Written by `make screenshots` with the images; do not edit by hand.
 
 | Used as | Source | Licence | Author / attribution |

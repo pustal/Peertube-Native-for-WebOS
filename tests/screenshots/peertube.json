@@ -1,0 +1,71 @@
+{
+  "comment": "The README's PeerTube screenshots, as named target STATES: the same format and driver as scenes.json (tools/screenshots.py --scenes tests/screenshots/peertube.json, or `make screenshots-peertube`), against tests/mock_peertube.py's synthetic instance, Demo Tube, signed in to as a visitor. Video 1 is Sprite Fright (its item ratingKey is 0x1000000000001 = 281474976710657); the Blender Studio channel's series is 0x7000000200001 = 1970324839071745. Every scene renders at twice the canvas and is resampled down, for sharper text and artwork. settle_ms stays at 1500: a PeerTube screen presents about once a second while its pictures land, so a longer quiet is never reached before after_ms has passed.",
+  "instance": "peertube",
+  "canvas": "1920x1080",
+  "defaults": {
+    "settle_ms": 1500,
+    "after_ms": 6000,
+    "timeout_s": 90,
+    "stillclock_ms": 4000,
+    "max_delta": 1
+  },
+  "scenes": [
+    {
+      "name": "peertube-home",
+      "state": "Home at rest: the newest video, Sprite Fright, pinned in hero slot 0, its title drawn as text (PeerTube has no title art), the newest videos' shelf below.",
+      "render_scale": 2,
+      "triggers": { "heropin": "0" },
+      "expect": ["home: hero pinned at slot 0", "hubs: landed"],
+      "outputs": [{ "file": "peertube-home.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-videos",
+      "state": "The Videos tab: the Recent, Trending, Local and Live chips over the newest videos, the whole list below.",
+      "render_scale": 2,
+      "triggers": { "library": "0" },
+      "expect": ["hubs: landed"],
+      "outputs": [{ "file": "peertube-videos.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-video",
+      "state": "Sprite Fright's video page: title, category, resolution, the channel's summary, Play and the newest videos of the same channel below.",
+      "render_scale": 2,
+      "triggers": { "detail": "281474976710657" },
+      "expect": ["detail: sid=0 rk=281474976710657"],
+      "outputs": [{ "file": "peertube-video.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-comments",
+      "state": "Sprite Fright's Comments sheet, opened from the video page's Comments column: the newest thread with its two replies indented under it.",
+      "render_scale": 2,
+      "triggers": { "detail": "281474976710657", "detailsec": "3", "detailcol": "1", "detailok": "" },
+      "expect": ["detail: sid=0 rk=281474976710657", "coldopen screen=comments"],
+      "outputs": [{ "file": "peertube-comments.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-channel",
+      "state": "The Blender Studio channel as a series: its banner, description, video count, Play, Shuffle and the first run of its videos.",
+      "render_scale": 2,
+      "triggers": { "detail": "1970324839071745" },
+      "expect": ["detail: sid=0 rk=1970324839071745"],
+      "outputs": [{ "file": "peertube-channel.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-search",
+      "state": "Search for “hubble” on the instance: the matching channel and videos.",
+      "render_scale": 2,
+      "triggers": { "search": "hubble" },
+      "expect": ["state=ready"],
+      "outputs": [{ "file": "peertube-search.jpg", "size": "1600x900" }]
+    },
+    {
+      "name": "peertube-player",
+      "state": "Sprite Fright playing, sought to 3:40 (a keyframe of its clip) and paused on 3:43 exactly (the clock sink stops there) with the controls up: title, the seek bar, captions, quality and more.",
+      "render_scale": 2,
+      "after_ms": 22000,
+      "triggers": { "play": "281474976710657", "clocksink": "", "simvideo": "", "autoseek": "220", "autopause": "at=223000" },
+      "expect": ["autopause: Pause accepted"],
+      "outputs": [{ "file": "peertube-player.jpg", "size": "1600x900" }]
+    }
+  ]
+}

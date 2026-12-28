@@ -5,6 +5,7 @@
 //! | ----------------------------------------- | ----------------------------------------------- |
 //! | `/Items/{video}/Images/Primary`           | the video's `thumbnailPath`                     |
 //! | `/Items/{video}/Images/Backdrop` / `Thumb`| the video's `previewPath` (the large picture)   |
+//! | `/Items/{any}/Images/Logo` (or any other) | nothing: PeerTube has no title logo, disc art…  |
 //! | `/Items/{episode}/Images/…`               | the same, for the episode's video               |
 //! | `/Items/{series, season or channel}/…`    | the channel's avatar (`Primary`) or banner, or  |
 //! |                                           | a playlist's thumbnail                          |
@@ -39,7 +40,14 @@ enum Picture {
     Wide,
 }
 
-/// An artwork request's item id and picture, or `None` when the path is not artwork.
+/// An artwork request's item id and picture, or `None` when the path is not artwork or asks for a
+/// picture PeerTube has no counterpart of.
+///
+/// Only `Primary` is the card picture. A `Logo` (the title art the home hero, the video page and
+/// the player ask for first) and the rest of Jellyfin's kinds (`Art`, `Disc`, `Box`, `Menu`…) are
+/// nothing here: answering them with the thumbnail, as this once did, drew a thumbnail where
+/// the title belongs. Unmatched, the path goes to the instance unchanged and comes back 404, which
+/// is how the app learns there is none and draws the title as text.
 fn artwork_request(jf_path: &str) -> Option<(&str, Picture)> {
     let path = jf_path.split('?').next()?;
     let rest = path.strip_prefix("/Items/")?;
@@ -49,8 +57,14 @@ fn artwork_request(jf_path: &str) -> Option<(&str, Picture)> {
         return None;
     }
     let kind = parts.next()?;
-    let wide = kind.eq_ignore_ascii_case("Backdrop") || kind.eq_ignore_ascii_case("Thumb") || kind.eq_ignore_ascii_case("Banner");
-    Some((guid, if wide { Picture::Wide } else { Picture::Primary }))
+    let is = |name: &str| kind.eq_ignore_ascii_case(name);
+    if is("Primary") {
+        Some((guid, Picture::Primary))
+    } else if is("Backdrop") || is("Thumb") || is("Banner") {
+        Some((guid, Picture::Wide))
+    } else {
+        None
+    }
 }
 
 /// A video's pictures: remembered, else looked up (`GET /videos/{id}`, which records them).
@@ -169,6 +183,10 @@ mod tests {
         let video = ids::guid(Kind::Video, 4);
         assert_eq!(artwork_request(&format!("/Items/{video}/Images/Primary?maxWidth=400&tag=x")), Some((video.as_str(), Picture::Primary)));
         assert_eq!(artwork_request(&format!("/Items/{video}/Images/Backdrop/0?tag=x")), Some((video.as_str(), Picture::Wide)));
+        // No title logo, nor any other Jellyfin kind: the title is drawn as text instead.
+        for kind in ["Logo", "Art", "Disc", "Box", "Menu", "Chapter/0"] {
+            assert_eq!(artwork_request(&format!("/Items/{video}/Images/{kind}?format=Png")), None, "{kind}");
+        }
         assert_eq!(artwork_request(&format!("/Items/{video}")), None);
         assert_eq!(artwork_request("/Videos/x/stream"), None);
     }

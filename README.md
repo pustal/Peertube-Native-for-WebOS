@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.15.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.15.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ Native PeerTube is **early**. Version 0.15.0 browses PeerTube instances with or 
 | 13 | Liked videos listed in Favourites | **0.13.0** |
 | 14 | Comment replies, shown under their comment | **0.14.0** |
 | — | Native Stash's Stash adapter and its screens, carried over switched off, removed | **0.15.0** |
+| — | Titles shown as text where a video has no title art, Native Stash's words (*scene*, *collection*, *studio*) replaced with PeerTube's, and screenshots in this README | **0.15.1** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 
@@ -61,6 +62,21 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 - **Subscriptions and likes** (signed in): a channel's favourite star subscribes to it, and a video's likes it; Favourites lists the channels you follow and the videos you like, the most recently liked first.
 - **GitHub and Ko-fi** (Settings → About): each opens a page with its address and a QR code to scan with your phone.
 - **Magic Remote** pointing, from Native Jelly.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Home: the newest video as the hero, with its title, description and Play, the newest videos below](docs/screenshots/peertube-home.jpg) | ![The Videos tab: Recent, Trending, Local and Live, the newest videos and the whole list](docs/screenshots/peertube-videos.jpg) |
+| **Home** | **Videos** |
+| ![A video page: title, category, resolution, description, date, length and Play, more of the channel below](docs/screenshots/peertube-video.jpg) | ![The Comments sheet: the newest comment and its two replies indented under it](docs/screenshots/peertube-comments.jpg) |
+| **A video's page** | **Comments, with replies** |
+| ![A channel: its banner, description, number of videos, Play and Shuffle, its videos below](docs/screenshots/peertube-channel.jpg) | ![Search for "hubble": twelve videos and one channel](docs/screenshots/peertube-search.jpg) |
+| **A channel** | **Search** |
+| ![The player, paused, with the title, seek bar, time left and the captions, quality and more buttons](docs/screenshots/peertube-player.jpg) | |
+| **The player** | |
+
+These show *Demo Tube*, a made-up instance browsed as a visitor: the films are [Blender Studio](https://studio.blender.org)'s open movies, the science videos [ESA/Hubble](https://esahubble.org)'s Hubblecast episodes, both pictured by their own artwork under CC BY 4.0, and the comments are invented. [docs/screenshots/CREDITS.md](docs/screenshots/CREDITS.md) credits every picture.
 
 ## Requirements
 
@@ -99,6 +115,8 @@ rustup toolchain install nightly --component rust-src --component clippy
 make FLAVOR=stable RELEASE=1 ipk                # pkg/io.github.pustal.nativepeertube_<version>_arm.ipk
 make check                                      # the host test suite
 ```
+
+The screenshots above are rendered by the simulator, not photographed: `make screenshots-peertube` boots it once per scene in [tests/screenshots/peertube.json](tests/screenshots/peertube.json) against [tests/mock_peertube.py](tests/mock_peertube.py), the synthetic instance, and writes them with their credits (`SHOT_CHECK=1` renders each twice and compares). It needs `ffmpeg`, and no display.
 
 The PeerTube adapter has its own tests:
 

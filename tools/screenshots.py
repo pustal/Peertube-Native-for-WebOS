@@ -44,6 +44,14 @@ which must carry a `tolerance_reason`.
 `hero_alternatives` as `home-hero-<film>.jpg`, for choosing the hero; `--hero` swaps the film the
 home scenes pin for this run. Both write to the output directory like every other image.
 
+**The PeerTube set** is the same pipeline over `tests/screenshots/peertube.json` (`--scenes`, or
+`make screenshots-peertube`): a manifest whose `"instance": "peertube"` makes step 1 start
+`tests/mock_peertube.py` (a small synthetic PeerTube instance built from the same demo-library
+pictures) instead, and step 2 arm a SAVED visitor sign-in to it (`jellyfin.json` in the instance
+root, the record a real sign-in leaves) in place of `token` and `plextv`: the video page reads
+which instance it is on from that record, so the dev token would leave it without comments. The
+two sets write different files, so either regenerates without touching the other.
+
 Nothing here reads a gitignored file, and nothing touches a Plex account or a television.
 """
 import argparse
@@ -60,6 +68,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 import mock_pms  # noqa: E402
+import mock_peertube  # noqa: E402
 
 # tools/demo_library.py shares its name with the tests/demo_library package, so it is loaded by
 # path under another name rather than through sys.path.
@@ -71,6 +80,10 @@ SCENES = ROOT / "tests" / "screenshots" / "scenes.json"
 CATALOG = ROOT / "tests" / "demo_library" / "catalog.json"
 # What the `token` trigger holds. The mock accepts any token; this one only has to be non-empty.
 PLACEHOLDER_TOKEN = "demo-library-token"
+# The token of a visitor's sign-in to a PeerTube instance (`peertube::ANONYMOUS`).
+PEERTUBE_VISITOR = "peertube-visitor"
+# The visitor's user id (`peertube::ids`: the User kind, number 1, and the id mark).
+PEERTUBE_VISITOR_ID = "e0000000000019ee77ebe00000000000"
 # Where an output's `dest` puts it when there is no --out.
 DESTS = {"docs": ROOT / "docs" / "screenshots", "site": ROOT / "site" / "media"}
 # What composes a `card` output (the site's link-preview card) around a staged figure.
@@ -171,15 +184,33 @@ def clean_env(rt, shot, scene, defaults):
     return env
 
 
+def saved_visitor(rt, port):
+    """Write into instance root `rt` the record a visitor's sign-in to the instance on `port`
+    leaves (`jf::store`'s `jellyfin.json`, version 2), so the app boots signed in to it."""
+    record = {"version": 2, "server": f"http://127.0.0.1:{port}", "token": PEERTUBE_VISITOR,
+              "user_id": PEERTUBE_VISITOR_ID, "user_name": "", "server_name": mock_peertube.INSTANCE["name"]}
+    (rt / "jellyfin.json").write_text(json.dumps(record))
+
+
 def capture(binary, scene, defaults, hero, keep):
     """Boot one scene and return (png bytes, log text). Raises RuntimeError on any failure."""
-    srv, pms = mock_pms.serve(0, catalog=CATALOG, hero=hero)
+    peertube = defaults.get("instance") == "peertube"
+    if peertube:
+        srv = mock_peertube.serve(0)
+        unknown = srv.unknown
+    else:
+        srv, pms = mock_pms.serve(0, catalog=CATALOG, hero=hero)
+        unknown = pms.unknown
     port = srv.server_address[1]
     rt = pathlib.Path(tempfile.mkdtemp(prefix=f"nativepeertube-shot-{scene['name']}-"))
     try:
-        triggers = {"plextv": f"http://127.0.0.1:{port}", "stillclock": str(defaults["stillclock_ms"])}
-        if not scene.get("no_token"):
-            triggers["token"] = PLACEHOLDER_TOKEN
+        triggers = {"stillclock": str(defaults["stillclock_ms"])}
+        if peertube:
+            saved_visitor(rt, port)
+        else:
+            triggers["plextv"] = f"http://127.0.0.1:{port}"
+            if not scene.get("no_token"):
+                triggers["token"] = PLACEHOLDER_TOKEN
         triggers.update(scene.get("triggers", {}))
         for name, value in triggers.items():
             (rt / f"nativepeertube-{name}").write_text(value)
@@ -211,8 +242,8 @@ def capture(binary, scene, defaults, hero, keep):
             hits = [l for l in log.splitlines() if bad in l]
             if hits:
                 problems.append(f"{bad}: {hits[0]}")
-        if pms.unknown:
-            problems.append(f"the mock could not answer: {sorted(set(pms.unknown))[:5]}")
+        if unknown:
+            problems.append(f"the mock could not answer: {sorted(set(unknown))[:5]}")
         if problems:
             tail = "\n    ".join(log.splitlines()[-15:])
             raise RuntimeError("; ".join(problems) + f"\n  instance root: {rt}\n  log tail:\n    {tail}")
@@ -311,6 +342,9 @@ def render_set(jobs, render, dests, keep=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--bin", required=True, type=pathlib.Path, help="the simulator (make screenshots-sim)")
+    ap.add_argument("--scenes", type=pathlib.Path, default=SCENES,
+                    help="the scene manifest (default: tests/screenshots/scenes.json; the PeerTube set is "
+                         "tests/screenshots/peertube.json)")
     ap.add_argument("--out", type=pathlib.Path,
                     help="write every output here instead of docs/screenshots/ and site/media/")
     ap.add_argument("--only", help="comma-separated scene names or output files (home, ux-detail.jpg, …)")
@@ -326,16 +360,19 @@ def main():
         die(f"{a.bin} does not exist — build it with `make screenshots-sim`")
     if shutil.which("ffmpeg") is None:
         die("ffmpeg is not on PATH")
-    manifest = json.loads(SCENES.read_text())
+    manifest = json.loads(a.scenes.read_text())
     for s in manifest["scenes"]:
         if s.get("free_regions") and not s.get("tolerance_reason"):
             die(f"scene {s['name']}: free_regions without a tolerance_reason")
-    defaults = dict(manifest["defaults"], canvas=manifest["canvas"])
+    defaults = dict(manifest["defaults"], canvas=manifest["canvas"], instance=manifest.get("instance", "plex"))
+    if defaults["instance"] not in ("plex", "peertube"):
+        die(f"{a.scenes}: unknown instance {defaults['instance']!r}")
     catalog = json.loads(CATALOG.read_text())
-    try:
-        mock_pms.CatalogLibrary(CATALOG)
-    except ValueError as e:
-        die(f"{e} — run `make demo-library`")
+    if defaults["instance"] == "plex":  # the PeerTube instance derives its own pictures (--prepare)
+        try:
+            mock_pms.CatalogLibrary(CATALOG)
+        except ValueError as e:
+            die(f"{e} — run `make demo-library`")
     canvas = size_of(manifest["canvas"])
     try:
         for s in manifest["scenes"]:

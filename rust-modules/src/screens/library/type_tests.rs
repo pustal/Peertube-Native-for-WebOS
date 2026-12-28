@@ -116,7 +116,7 @@ fn empty_tv_library_names_the_selected_listing_type() {
     for (kind, expected) in [
         (LibraryType::Primary, "Nothing in Television"),
         (LibraryType::Seasons, "No parts in Television"),
-        (LibraryType::Episodes, "No scenes in Television"),
+        (LibraryType::Episodes, "No videos in Television"),
     ] {
         let fixture = tv_fixture(kind, 0);
         let mut page = tv_page(&fixture);

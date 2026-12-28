@@ -1858,10 +1858,10 @@ mod tests {
             FilterEntry { id: "Marvel".into(), title: "Marvel".into() },
         ];
         let draft = lay(dim_draft(FilterDim::Tag, tags.clone().into(), &[], &[tags[1].id.clone()], &["Marvel".into()]));
-        assert_eq!(draft.sections[0].header, "Studio");
+        assert_eq!(draft.sections[0].header, "Tag");
         // the chosen tag stands first and is not repeated below
         assert!(draft.sections[0].rows[0].checked && draft.sections[0].rows[0].label == "Marvel");
-        assert!(!draft.sections[0].rows[1].checked && draft.sections[0].rows[1].label == "All Studios");
+        assert!(!draft.sections[0].rows[1].checked && draft.sections[0].rows[1].label == "All Tags");
         assert_eq!(draft.sections[0].rows.len(), 3);
         assert_eq!(draft.selected, 0);
         let ids: Vec<_> = draft.rows.iter().map(|(id, _, _)| id.as_str()).collect();
@@ -1870,7 +1870,7 @@ mod tests {
         assert!(matches!(&draft.rows[2].1, Action::Toggle(FilterDim::Tag, id) if id == "4K"));
 
         let all = lay(dim_draft(FilterDim::Tag, tags.clone().into(), &[], &[], &[]));
-        assert!(all.sections[0].rows[0].checked && all.sections[0].rows[0].label == "All Studios");
+        assert!(all.sections[0].rows[0].checked && all.sections[0].rows[0].label == "All Tags");
         assert_eq!(all.selected, 0);
         assert_ne!(all.stamp, draft.stamp);
         let genres = lay(dim_draft(FilterDim::Genre, tags.clone().into(), &[], &[], &[]));
@@ -1985,7 +1985,7 @@ mod tests {
             let laid = lay(draft);
             let labels: Vec<_> = laid.sections[0].rows.iter().map(|row| row.label.clone()).collect();
             assert_eq!(labels[0], current.title);
-            assert_eq!(labels[1], "All Studios");
+            assert_eq!(labels[1], "All Tags");
             assert_eq!(labels.len(), 62);
             assert_eq!(labels.iter().filter(|label| **label == current.title).count(), 1);
             assert_eq!(laid.selected, 0);
@@ -2022,7 +2022,7 @@ mod tests {
         let all = lay(filter_form(false, &rows(&drama, None, true), None));
         let ids: Vec<_> = all.rows.iter().map(|(id, _, _)| id.as_str()).collect();
         assert_eq!(ids, ["unwatched", "genre", "tag"]);
-        assert_eq!(all.sections[0].rows[2].label, "Studio");
+        assert_eq!(all.sections[0].rows[2].label, "Tag");
         assert_eq!(all.sections[0].rows[2].value.as_deref(), Some("All"));
         assert!(matches!(all.rows[2].1, Action::Values(FilterDim::Tag)));
         assert!(matches!(all.rows[1].1, Action::Values(FilterDim::Genre)));

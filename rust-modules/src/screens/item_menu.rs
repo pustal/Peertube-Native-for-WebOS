@@ -894,8 +894,8 @@ mod tests {
         assert_eq!(
             labels(&menu),
             [
-                "Go to Scene",
-                "Go to Collection",
+                "Go to Video",
+                "Go to Channel",
                 "—",
                 "Mark as Watched",
                 "Play from Start"
@@ -906,7 +906,7 @@ mod tests {
             menu.ids(),
             [ItemRow::GoToItem, ItemRow::GoToShow, ItemRow::MarkWatched, ItemRow::PlayFromStart]
         );
-        // "Go to Collection" targets the SHOW rk + the episode's season, not the episode
+        // "Go to Channel" targets the SHOW rk + the episode's season, not the episode
         match menu.action(ItemRow::GoToShow) {
             Action::GoToShow(rk, season) => assert_eq!((rk.as_str(), season), ("7", 3)),
             _ => panic!("Go to Collection must commit GoToShow"),
@@ -918,7 +918,7 @@ mod tests {
         let menu = build(&item(0, PosterMark::Watched), false); // movie, viewCount >= 1
         assert_eq!(
             labels(&menu),
-            ["Go to Scene", "—", "Mark as Unwatched", "Play from Start"]
+            ["Go to Video", "—", "Mark as Unwatched", "Play from Start"]
         );
         assert_eq!(
             menu.action(ItemRow::MarkUnwatched).watch_write(),
@@ -944,7 +944,7 @@ mod tests {
         let menu = build(&item(1, PosterMark::InProgress), false);
         assert_eq!(
             labels(&menu),
-            ["Go to Collection", "—", "Mark as Watched", "Mark as Unwatched"]
+            ["Go to Channel", "—", "Mark as Watched", "Mark as Unwatched"]
         );
         assert_eq!(
             menu.action(ItemRow::MarkWatched).watch_write(),
@@ -958,22 +958,22 @@ mod tests {
         // a show whose every leaf is seen is DONE, and offering to mark it watched again was the
         // old row set's other wrong answer (it read `!unwatched`, which cannot tell the two apart)
         let menu = build(&item(1, PosterMark::Watched), false);
-        assert_eq!(labels(&menu), ["Go to Collection", "—", "Mark as Unwatched"]);
+        assert_eq!(labels(&menu), ["Go to Channel", "—", "Mark as Unwatched"]);
         // …and one nobody has opened offers only the way forward
         let menu = build(&item(1, PosterMark::None), false);
-        assert_eq!(labels(&menu), ["Go to Collection", "—", "Mark as Watched"]);
+        assert_eq!(labels(&menu), ["Go to Channel", "—", "Mark as Watched"]);
     }
 
     #[test]
     fn a_row_whose_target_is_missing_is_not_offered_at_all() {
-        // an episode hub row that arrived without a grandparentRatingKey: no "Go to Collection" — the row
+        // an episode hub row that arrived without a grandparentRatingKey: no "Go to Channel" — the row
         // would resolve to an empty rk, i.e. a blocking fetch for nothing and a blank page
         let mut m = item(3, PosterMark::None);
         m.show_rk.clear();
         let menu = build(&m, false);
         assert_eq!(
             labels(&menu),
-            ["Go to Scene", "—", "Mark as Watched", "Play from Start"]
+            ["Go to Video", "—", "Mark as Watched", "Play from Start"]
         );
         assert!(!menu.offers(ItemRow::GoToShow));
         // and a SEASON with no parent has no navigation at all — so no leading separator either,
@@ -998,8 +998,8 @@ mod tests {
         assert_eq!(
             labels(&off_deck),
             [
-                "Go to Scene",
-                "Go to Collection",
+                "Go to Video",
+                "Go to Channel",
                 "—",
                 "Mark as Watched",
                 "Play from Start"
@@ -1014,8 +1014,8 @@ mod tests {
         assert_eq!(
             labels(&on_deck),
             [
-                "Go to Scene",
-                "Go to Collection",
+                "Go to Video",
+                "Go to Channel",
                 "—",
                 "Mark as Watched",
                 "Play from Start",
@@ -1163,13 +1163,13 @@ mod tests {
         };
         assert_eq!(
             set(&movie("")),
-            ["Go to Scene", "—", "Mark as Watched", "Play from Start"],
+            ["Go to Video", "—", "Mark as Watched", "Play from Start"],
             "never started: only the way forward"
         );
         assert_eq!(
             set(&movie(r#","viewOffset":"3510000""#)),
             [
-                "Go to Scene",
+                "Go to Video",
                 "—",
                 "Mark as Watched",
                 "Mark as Unwatched",
@@ -1179,7 +1179,7 @@ mod tests {
         );
         assert_eq!(
             set(&movie(r#","viewCount":2"#)),
-            ["Go to Scene", "—", "Mark as Unwatched", "Play from Start"],
+            ["Go to Video", "—", "Mark as Unwatched", "Play from Start"],
             "finished: only the way back"
         );
 
@@ -1188,17 +1188,17 @@ mod tests {
             |extra: &str| format!(r#"{{"ratingKey":"14","type":"show","leafCount":10{extra}}}"#);
         assert_eq!(
             set(&show("")),
-            ["Go to Collection", "—", "Mark as Watched"],
+            ["Go to Channel", "—", "Mark as Watched"],
             "no leaf viewed"
         );
         assert_eq!(
             set(&show(r#","viewedLeafCount":3"#)),
-            ["Go to Collection", "—", "Mark as Watched", "Mark as Unwatched"],
+            ["Go to Channel", "—", "Mark as Watched", "Mark as Unwatched"],
             "3 of 10: neither watched nor unwatched, so BOTH verbs — the case `viewCount > 0` misses"
         );
         assert_eq!(
             set(&show(r#","viewedLeafCount":10"#)),
-            ["Go to Collection", "—", "Mark as Unwatched"],
+            ["Go to Channel", "—", "Mark as Unwatched"],
             "all 10"
         );
 
@@ -1672,7 +1672,7 @@ mod tests {
         let menu = build(&item(0, PosterMark::None), false);
         assert_eq!(
             labels(&menu),
-            ["Go to Scene", "—", "Mark as Watched", "Play from Start"]
+            ["Go to Video", "—", "Mark as Watched", "Play from Start"]
         );
         assert!(!menu.offers(ItemRow::PlayTrailer));
     }

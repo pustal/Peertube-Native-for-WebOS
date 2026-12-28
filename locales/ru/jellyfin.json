@@ -111,7 +111,7 @@
   "jellyfin.favourites.loading": "Загрузка избранного…",
   "jellyfin.favourites.failed": "PeerTube не удалось загрузить избранное.",
   "jellyfin.favourites.empty": "В избранном пока пусто",
-  "jellyfin.favourites.empty_detail": "Здесь появятся исполнители, студии и теги, добавленные в избранное.",
+  "jellyfin.favourites.empty_detail": "Здесь появятся понравившиеся вам видео и каналы, на которые вы подписаны.",
   "jellyfin.favourites.add": "В избранное",
   "jellyfin.favourites.remove": "Убрать из избранного",
   "jellyfin.login.title_code": "Введите код",

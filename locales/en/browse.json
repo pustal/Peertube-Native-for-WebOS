@@ -32,15 +32,15 @@
     "description": "browse kind shows"
   },
   "browse.kind.movie": {
-    "value": "Scene",
+    "value": "Video",
     "description": "browse kind movie"
   },
   "browse.kind.show": {
-    "value": "Collection",
+    "value": "Channel",
     "description": "browse kind show"
   },
   "browse.kind.tv_show": {
-    "value": "Collection",
+    "value": "Channel",
     "description": "browse kind tv_show"
   },
   "browse.person.empty": {
@@ -198,11 +198,11 @@
     "description": "browse detail mark_unwatched"
   },
   "browse.detail.mark_show_watched": {
-    "value": "Mark Collection as Watched",
+    "value": "Mark Channel as Watched",
     "description": "browse detail mark_show_watched"
   },
   "browse.detail.mark_show_unwatched": {
-    "value": "Mark Collection as Unwatched",
+    "value": "Mark Channel as Unwatched",
     "description": "browse detail mark_show_unwatched"
   },
   "browse.detail.play_start": {
@@ -290,7 +290,7 @@
     "description": "browse library genre"
   },
   "browse.library.tag": {
-    "value": "Studio",
+    "value": "Tag",
     "description": "browse library tag"
   },
   "browse.library.all": {
@@ -302,7 +302,7 @@
     "description": "browse library all_genres"
   },
   "browse.library.all_tags": {
-    "value": "All Studios",
+    "value": "All Tags",
     "description": "browse library all_tags"
   },
   "browse.library.clear_filters": {
@@ -354,11 +354,11 @@
     "description": "browse library loading"
   },
   "browse.menu.go_episode": {
-    "value": "Go to Scene",
+    "value": "Go to Video",
     "description": "browse menu go_episode"
   },
   "browse.menu.go_show": {
-    "value": "Go to Collection",
+    "value": "Go to Channel",
     "description": "browse menu go_show"
   },
   "browse.menu.go_season": {
@@ -366,7 +366,7 @@
     "description": "browse menu go_season"
   },
   "browse.menu.go_movie": {
-    "value": "Go to Scene",
+    "value": "Go to Video",
     "description": "browse menu go_movie"
   },
   "browse.menu.remove_deck": {
@@ -441,8 +441,8 @@
   },
   "browse.person.films": {
     "value": {
-      "one": "{count} scene",
-      "other": "{count} scenes"
+      "one": "{count} video",
+      "other": "{count} videos"
     },
     "args": {
       "count": "i64"
@@ -451,8 +451,8 @@
   },
   "browse.person.shows": {
     "value": {
-      "one": "{count} collection",
-      "other": "{count} collections"
+      "one": "{count} channel",
+      "other": "{count} channels"
     },
     "args": {
       "count": "i64"
@@ -486,8 +486,8 @@
   },
   "browse.detail.episodes": {
     "value": {
-      "one": "{count} scene",
-      "other": "{count} scenes"
+      "one": "{count} video",
+      "other": "{count} videos"
     },
     "args": {
       "count": "i64"
@@ -510,7 +510,7 @@
     "description": "browse detail season_number"
   },
   "browse.detail.episode_number": {
-    "value": "SCENE {number}",
+    "value": "VIDEO {number}",
     "args": {
       "number": "i64"
     },
@@ -550,7 +550,7 @@
     "description": "browse library shared_unreachable"
   },
   "browse.library.no_movies": {
-    "value": "No scenes in {library}",
+    "value": "No videos in {library}",
     "args": {
       "library": "str"
     },
@@ -759,7 +759,7 @@
     "description": "browse kind films"
   },
   "browse.kind.tv_shows_sentence": {
-    "value": "collections",
+    "value": "channels",
     "description": "browse kind tv_shows_sentence"
   },
   "browse.kind.others_sentence": {
@@ -1485,7 +1485,7 @@
     }
   },
   "browse.library.no_episodes": {
-    "value": "No scenes in {library}",
+    "value": "No videos in {library}",
     "description": "Empty episode listing in the selected library",
     "args": {
       "library": "str"
@@ -2003,7 +2003,7 @@
     "description": "Home shelf heading for a per-library Recently Added hub (hubIdentifier movie.recentlyadded.<id>/tv.recentlyadded.<id>), or a whole-server home.<type>.recent hub when PMS minted more than one for that type; library is the PMS librarySectionTitle of the hub's items"
   },
   "browse.home.hub.recently_added_movies": {
-    "value": "Recently Added Scenes",
+    "value": "Recently Added Videos",
     "description": "Home shelf heading, client-localized override for PMS hubIdentifier home.movies.recent when it is the household's only movie library (so no library name is needed to disambiguate)"
   },
   "browse.home.hub.recently_added_tv": {

@@ -478,7 +478,7 @@
     "description": "Favourites tab: the user has marked nothing as a favourite"
   },
   "jellyfin.favourites.empty_detail": {
-    "value": "Performers, studios and tags you add to Favourites appear here.",
+    "value": "Videos you like and channels you subscribe to appear here.",
     "description": "Favourites tab: explanation under 'No favourites yet'"
   },
   "jellyfin.favourites.add": {

@@ -19,6 +19,17 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.15.1 — titles as text, PeerTube's words
+
+TV: · webOS:
+
+- [ ] ★ Home's hero and a video's page show the video's **title as text**, not its thumbnail in a
+      box where the title belongs.
+- [ ] The words are PeerTube's: a video's page says *Video* (not *Scene*), a channel's says
+      "*N* videos" and its menu *Go to Channel*; *New video* on a new one; the Videos filter's
+      *Tag* row (if shown) says *Tag*, not *Studio*.
+- [ ] Favourites, empty: it speaks of liked videos and subscribed channels.
+
 ## 0.15.0 — Native Stash's adapter removed
 
 TV: · webOS:

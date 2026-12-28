@@ -1700,7 +1700,7 @@ mod tests {
                 .1
                 .to_str()
                 .unwrap(),
-            "Mark Collection as Unwatched"
+            "Mark Channel as Unwatched"
         );
     }
 

@@ -7,9 +7,9 @@
   "browse.kind.tv_shows": "频道",
   "browse.kind.others": "其他",
   "browse.kind.shows": "频道",
-  "browse.kind.movie": "场景",
-  "browse.kind.show": "合集",
-  "browse.kind.tv_show": "合集",
+  "browse.kind.movie": "视频",
+  "browse.kind.show": "频道",
+  "browse.kind.tv_show": "频道",
   "browse.person.empty": "你的媒体库中没有此人的作品",
   "browse.detail.about": "简介",
   "browse.detail.about_heading": "简介",
@@ -50,8 +50,8 @@
   "browse.detail.version_automatic": "自动",
   "browse.detail.mark_watched": "标为已看",
   "browse.detail.mark_unwatched": "标为未看",
-  "browse.detail.mark_show_watched": "将合集标记为已看",
-  "browse.detail.mark_show_unwatched": "将合集标记为未看",
+  "browse.detail.mark_show_watched": "将频道标记为已看",
+  "browse.detail.mark_show_unwatched": "将频道标记为未看",
   "browse.detail.play_start": "从头播放",
   "browse.detail.shuffle": "随机播放",
   "browse.detail.trailer": "预告片",
@@ -83,10 +83,10 @@
   "browse.library.no_matches": "没有符合条件的内容",
   "browse.library.empty": "此服务器上没有媒体库",
   "browse.library.loading": "正在加载…",
-  "browse.menu.go_episode": "转到场景",
-  "browse.menu.go_show": "转到合集",
+  "browse.menu.go_episode": "转到视频",
+  "browse.menu.go_show": "转到频道",
   "browse.menu.go_season": "转到部分",
-  "browse.menu.go_movie": "转到场景",
+  "browse.menu.go_movie": "转到视频",
   "browse.menu.remove_deck": "从待看中移除",
   "browse.search.placeholder": "搜索媒体库",
   "browse.search.one_more": "再输入一个字符",
@@ -104,10 +104,10 @@
   "browse.person.born": "生于{date}",
   "browse.person.died": "卒于{date}",
   "browse.person.films": {
-    "other": "{count} 个场景"
+    "other": "{count} 个视频"
   },
   "browse.person.shows": {
-    "other": "{count} 个合集"
+    "other": "{count} 个频道"
   },
   "browse.person.library_one": "此媒体库中有{titles}",
   "browse.person.library_both": "此媒体库中有{films}和{shows}",
@@ -115,16 +115,16 @@
     "other": "{count} 个部分"
   },
   "browse.detail.episodes": {
-    "other": "{count} 个场景"
+    "other": "{count} 个视频"
   },
   "browse.detail.extent": "{seasons}，{episodes}",
   "browse.detail.season_number": "第 {number} 部分",
-  "browse.detail.episode_number": "场景 {number}",
+  "browse.detail.episode_number": "视频 {number}",
   "browse.library.unwatched": "未看",
   "browse.library.genre_unwatched": "{genre} · 未看",
   "browse.library.unreachable": "无法连接到{name}",
   "browse.library.shared_unreachable": "由{owner}共享 · 你自己的服务器正常。",
-  "browse.library.no_movies": "{library} 中没有场景",
+  "browse.library.no_movies": "{library} 中没有视频",
   "browse.library.no_shows": "{library} 中没有内容",
   "browse.library.no_videos": "{library}中没有视频",
   "browse.search.people": {
@@ -169,7 +169,7 @@
   "browse.search.across_peertube": "整个 PeerTube",
   "browse.kind.collections": "频道",
   "browse.kind.films": "视频",
-  "browse.kind.tv_shows_sentence": "合集",
+  "browse.kind.tv_shows_sentence": "频道",
   "browse.kind.others_sentence": "视频",
   "browse.home.continue_watching": "继续观看",
   "browse.diagnostics.title": "诊断",
@@ -315,7 +315,7 @@
   "browse.kind.seasons": "部分",
   "browse.library.plays": "播放次数",
   "browse.library.no_seasons": "{library} 中没有部分",
-  "browse.library.no_episodes": "{library} 中没有场景",
+  "browse.library.no_episodes": "{library} 中没有视频",
   "browse.detail.full_screen_hint": "{key} 全屏",
   "browse.auth.discovery_trouble": "PeerTube 无响应，仍在尝试…",
   "browse.auth.signin_refused": "PeerTube 未接受此次登录。请重试。",
@@ -428,7 +428,7 @@
   "browse.collection.season_mark": "第 {number} 部分",
   "browse.home.hub.on_now": "正在播出",
   "browse.home.hub.recently_added_in": "最近添加的{library}",
-  "browse.home.hub.recently_added_movies": "最近添加的场景",
+  "browse.home.hub.recently_added_movies": "最近添加的视频",
   "browse.home.hub.recently_added_tv": "新频道",
   "browse.library.hub.recently_added": "最近添加",
   "browse.library.hub.next_up": "接下来",
@@ -436,12 +436,12 @@
   "browse.collection.order.release": "按上映顺序",
   "browse.collection.order.title": "按字母顺序",
   "browse.collection.order.custom": "自定义顺序",
-  "browse.library.all_tags": "所有工作室",
+  "browse.library.all_tags": "所有标签",
   "browse.library.clear_filters": "清除筛选",
   "browse.library.match": "匹配方式",
   "browse.library.match_any": "任意一个",
   "browse.library.match_all": "全部符合",
   "browse.library.genre_tag": "{genre} · {tag}",
-  "browse.library.tag": "工作室",
+  "browse.library.tag": "标签",
   "browse.kind.gallery": "图库"
 }
