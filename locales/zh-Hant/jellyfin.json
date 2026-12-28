@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "連線到你的伺服器",
   "jellyfin.login.title_sign_in": "登入{server}",
   "jellyfin.login.title_quick_connect": "核准這台電視",
-  "jellyfin.login.port_hint": "請包含連接埠。除非修改過，否則 PeerTube 使用8096。",
+  "jellyfin.login.port_hint": "無需輸入 https:// 或連接埠，除非你的伺服器需要。",
   "jellyfin.login.recent": "最近",
   "jellyfin.login.or": "或",
   "jellyfin.login.qc_step_open": "在已登入的手機或電腦上開啟 PeerTube。",
@@ -117,5 +117,12 @@
   "jellyfin.login.title_code": "輸入驗證碼",
   "jellyfin.login.code_intro": "{name} 的帳號已啟用兩步驟驗證。請開啟驗證器應用程式，輸入它為此實例顯示的六位數驗證碼。",
   "jellyfin.login.otp_label": "一次性驗證碼",
-  "jellyfin.login.error_code": "驗證碼無效。驗證碼每 30 秒更換一次：請輸入應用程式目前顯示的驗證碼。"
+  "jellyfin.login.error_code": "驗證碼無效。驗證碼每 30 秒更換一次：請輸入應用程式目前顯示的驗證碼。",
+  "jellyfin.login.suggestions": "熱門伺服器",
+  "jellyfin.login.suggestions_loading": "正在載入伺服器目錄…",
+  "jellyfin.login.suggestions_offline": "目錄無法連線",
+  "jellyfin.login.suggestions_range": "第 {first}–{last} 個，共 {total} 個",
+  "jellyfin.login.suggestion_videos": {
+    "other": "{count} 部影片"
+  }
 }

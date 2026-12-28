@@ -32,6 +32,12 @@
 //! television is switched to instead (`LoopReq::PickJellyfinUser`). A server that lists nobody
 //! goes straight to the username and password.
 //!
+//! **Suggested instances** (Native PeerTube): under the address, *Popular instances* lists the
+//! ones `peertube::directory` suggests (the directory's largest, as the web app lists them, and
+//! the ones kept in the app), asked for once on mount on the app's workers. The list shows as many
+//! rows as the safe area leaves room for and scrolls with focus ([`JfLoginScreen::scrolled`]);
+//! OK on a row puts its address in the field and connects.
+//!
 //! **Two-factor authentication** (Native PeerTube): a right password on an account that also
 //! asks for a one-time code (`AuthError::NeedsCode`) moves on to *Enter your code*, one field for
 //! the code from the account's authenticator app, on the same server card. The username and
@@ -41,6 +47,7 @@ use std::ffi::{CStr, CString};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 
 use crate::jf::auth::{AuthError, QuickConnect, SignedIn};
+use crate::peertube::directory::Suggestion;
 use crate::catalog::Origin;
 use crate::ui::frame::Budget;
 use crate::ui::label::{HAlign, Label, VAlign};
@@ -63,7 +70,7 @@ use nj_platform::i18n::msg;
 
 use super::registry::{word, AppFx, AppLike, JfAuthCmd, JfAuthReply, LoopReq};
 
-pub(crate) const SHAPE: &str = "JfLoginScreen{entry:u32,instance:u32,step:server|credentials|quick_connect|pick|consent|code,server_len:u32,user_len:u32,pass_len:u32,editing:Option<u32>,busy:Option<connecting|signing_in|starting|adopting>,waiting:bool,error:bool,origin:bool,adding:bool,people:u32,picked:bool,consent:Option<internet:bool>,code_len:u32}";
+pub(crate) const SHAPE: &str = "JfLoginScreen{entry:u32,instance:u32,step:server|credentials|quick_connect|pick|consent|code,server_len:u32,user_len:u32,pass_len:u32,editing:Option<u32>,busy:Option<connecting|signing_in|starting|adopting>,waiting:bool,error:bool,origin:bool,adding:bool,people:u32,picked:bool,consent:Option<internet:bool>,code_len:u32,suggestions:u32,suggest_top:u32}";
 
 const SERVER: u32 = 1;
 const CONNECT: u32 = 2;
@@ -80,6 +87,14 @@ const ALLOW: u32 = 11;
 const NOT_NOW: u32 = 12;
 /// *Enter your code*: the one-time code of an account with two-factor authentication on.
 const OTP: u32 = 13;
+/// Native PeerTube: suggested instance `i` is `SUGGEST + i`.
+const SUGGEST: u32 = 200;
+/// A suggested instance's row, the gap between rows, and its disc.
+const SUGGEST_H: f32 = 72.0;
+const SUGGEST_GAP: f32 = theme::space::XS;
+const SUGGEST_DISC: f32 = 44.0;
+/// The fewest rows the list shows, however little room the panel leaves.
+const SUGGEST_MIN_ROWS: usize = 2;
 /// One line of what allowing means: its mark and its sentence.
 const BULLET_H: f32 = 92.0;
 const BULLET_MARK: f32 = 30.0;
@@ -211,6 +226,13 @@ struct Form {
     bullets: Vec<Rect>,
     or_rule: Option<Rect>,
     recent_caption: Option<Rect>,
+    /// *Popular instances*: its rule, its heading row, and the line standing in for the rows
+    /// until the directory answers.
+    suggest_rule: Option<Rect>,
+    suggest_caption: Option<Rect>,
+    suggest_note: Option<Rect>,
+    /// How many suggestion rows fit: the list's window.
+    suggest_rows: usize,
     buttons: Vec<(u32, Rect)>,
 }
 
@@ -250,6 +272,14 @@ pub(crate) struct JfLoginScreen {
     /// at the address step goes back to the people kept ([`Self::leave_to_people`]) rather than
     /// out of the app.
     back_to_people: bool,
+    /// Native PeerTube: the instances to suggest; `None` until the directory's answer lands.
+    suggestions: Option<Vec<Suggestion>>,
+    /// The directory could not be read: the list is the app's own, and its heading says so.
+    suggest_offline: bool,
+    /// The directory's answer, on its own channel: a connect started meanwhile must not drop it.
+    suggest_rx: Option<Receiver<JfAuthReply>>,
+    /// The first suggestion the list shows: the window scrolls to keep focus in it.
+    suggest_top: usize,
 }
 
 impl JfLoginScreen {
@@ -342,6 +372,10 @@ impl JfLoginScreen {
             picked: None,
             consent: None,
             back_to_people: false,
+            suggestions: None,
+            suggest_offline: false,
+            suggest_rx: None,
+            suggest_top: 0,
         }
     }
 
@@ -382,6 +416,77 @@ impl JfLoginScreen {
         elem.checked_sub(PERSON).and_then(|i| self.shown().get(i as usize))
     }
 
+    /// Whether this step lists suggested instances: Native PeerTube's address step.
+    fn offers_suggestions(&self) -> bool {
+        crate::peertube::active() && self.stage == Stage::Server
+    }
+
+    /// The suggested instances this step lists: none before they land, or on any other step.
+    fn suggested(&self) -> &[Suggestion] {
+        if self.offers_suggestions() {
+            self.suggestions.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        }
+    }
+
+    /// The position in the list of a `SUGGEST + i` element.
+    fn suggestion_index(&self, elem: u32) -> Option<usize> {
+        let i = elem.checked_sub(SUGGEST)? as usize;
+        (i < self.suggested().len()).then_some(i)
+    }
+
+    /// The list's first shown row once `index` is focused: `top` unless that leaves `index`
+    /// outside the `rows` shown, then the nearest top that shows it. Never past the last full
+    /// window.
+    fn scrolled(&self, top: usize, rows: usize, index: usize) -> usize {
+        let n = self.suggested().len();
+        let rows = rows.max(1);
+        let top = if index < top {
+            index
+        } else if index >= top + rows {
+            index + 1 - rows
+        } else {
+            top
+        };
+        top.min(n.saturating_sub(rows))
+    }
+
+    /// Ask the app for the instances to suggest, once: on mount, with the PeerTube backend on.
+    fn load_suggestions<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
+        if !crate::peertube::active() || self.suggestions.is_some() || self.suggest_rx.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.suggest_rx = Some(rx);
+        fx.push(Fx::App(AppFx::JfAuth(JfAuthCmd::Suggestions { reply: tx })));
+    }
+
+    /// The directory's answer, when it has landed: its list, or the app's own when it could not
+    /// be read.
+    fn drain_suggestions<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
+        let Some(rx) = &self.suggest_rx else { return };
+        let answer = match rx.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Ok(JfAuthReply::Suggested(answer)) => answer,
+            Ok(_) | Err(TryRecvError::Disconnected) => Err(AuthError::Unreachable),
+        };
+        self.suggest_rx = None;
+        match answer {
+            Ok(list) => {
+                self.suggestions = Some(list);
+                self.suggest_offline = false;
+            }
+            Err(e) => {
+                nj_base::eventlog::log(&format!("peertube: the instance directory could not be read ({e:?})"));
+                self.suggestions = Some(crate::peertube::directory::offline());
+                self.suggest_offline = true;
+            }
+        }
+        self.suggest_top = 0;
+        fx.invalidate(Provenance::Input);
+    }
+
     /// *Change server*, or — adding a user — the way back to the server's list: *Not name?* beside
     /// the person picked. Adding a user never changes server, so without a pick it is not offered.
     fn offers_change(&self) -> bool {
@@ -403,6 +508,7 @@ impl JfLoginScreen {
                 if self.recent.is_some() {
                     v.push(RECENT);
                 }
+                v.extend((0..self.suggested().len() as u32).map(|i| SUGGEST + i));
                 v
             }
             Stage::Credentials => {
@@ -720,8 +826,9 @@ impl JfLoginScreen {
             | JfAuthReply::QuickConnect(Err(e))
             | JfAuthReply::Polled(Err(e))
             | JfAuthReply::People(Err(e)) => self.fail(e),
-            // Asked by the who's-watching screen, never by this one.
-            JfAuthReply::Checked(..) => {}
+            // Asked by the who's-watching screen, never by this one; the directory's answer comes
+            // on its own channel (`drain_suggestions`).
+            JfAuthReply::Checked(..) | JfAuthReply::Suggested(_) => {}
             JfAuthReply::Consent { origin, info, internet } => {
                 self.server_name = if info.server_name.trim().is_empty() { origin.host().to_owned() } else { info.server_name };
                 let server_id = crate::jf::ids::normalize(&info.id);
@@ -742,6 +849,7 @@ impl JfLoginScreen {
     fn tick<H: AppLike>(&mut self, t: Tick, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         self.now_ms = t.ms;
         self.drain(fx);
+        self.drain_suggestions(fx);
         if self.rx.is_none() && self.next_poll_ms.is_some_and(|due| t.ms.wrapping_sub(due) < u32::MAX / 2) {
             self.poll(fx);
         }
@@ -804,7 +912,13 @@ impl JfLoginScreen {
                 self.go(Stage::Credentials, fx);
             }
             _ => {
-                if let Some(person) = self.person(elem).cloned() {
+                if let Some(index) = self.suggestion_index(elem) {
+                    // A suggested instance: its address in the field, as if typed, and connect.
+                    let host = self.suggested()[index].host.clone();
+                    let caret = host.len();
+                    self.server = TextBuffer::new(host, caret);
+                    self.connect(fx);
+                } else if let Some(person) = self.person(elem).cloned() {
                     self.pick(person, fx);
                 }
             }
@@ -928,6 +1042,11 @@ impl JfLoginScreen {
     /// The panel's rects for this step. Built top-down from 0, then the whole panel is centred
     /// vertically on the screen and every rect moved with it.
     fn form(&self, measure: &dyn Measure) -> Form {
+        self.form_at(measure, self.suggest_top)
+    }
+
+    /// [`Self::form`] with the list of suggestions showing from `top`.
+    fn form_at(&self, measure: &dyn Measure, top: usize) -> Form {
         let layout = RouteLayout::screen();
         let px = layout.content.x;
         let pw = layout.content.w;
@@ -946,6 +1065,10 @@ impl JfLoginScreen {
             bullets: Vec::new(),
             or_rule: None,
             recent_caption: None,
+            suggest_rule: None,
+            suggest_caption: None,
+            suggest_note: None,
+            suggest_rows: 0,
             buttons: Vec::new(),
         };
         let field = |form: &mut Form, y: &mut f32, field: u32| {
@@ -972,6 +1095,30 @@ impl JfLoginScreen {
                     y += LABEL_H + theme::space::SM;
                     form.buttons.push((RECENT, Rect::new(x, y, w, RECENT_H)));
                     y += RECENT_H;
+                }
+                if self.offers_suggestions() {
+                    y += theme::space::MD;
+                    form.suggest_rule = Some(Rect::new(x, y, w, 1.0));
+                    y += 1.0 + theme::space::MD;
+                    form.suggest_caption = Some(Rect::new(x, y, w, LABEL_H));
+                    y += LABEL_H + theme::space::SM;
+                    // As many rows as the safe area leaves room for under everything above.
+                    let room = crate::ui::consts::SAFE.h - PANEL_PAD - y + SUGGEST_GAP;
+                    let fit = ((room / (SUGGEST_H + SUGGEST_GAP)).floor().max(0.0) as usize).max(SUGGEST_MIN_ROWS);
+                    let list = self.suggested();
+                    if self.suggestions.is_none() {
+                        form.suggest_note = Some(Rect::new(x, y, w, SUGGEST_H));
+                        y += SUGGEST_H;
+                    } else {
+                        let rows = fit.min(list.len());
+                        let top = top.min(list.len().saturating_sub(rows));
+                        form.suggest_rows = rows;
+                        for k in 0..rows {
+                            form.buttons.push((SUGGEST + (top + k) as u32, Rect::new(x, y, w, SUGGEST_H)));
+                            y += SUGGEST_H + SUGGEST_GAP;
+                        }
+                        y -= if rows > 0 { SUGGEST_GAP } else { 0.0 };
+                    }
                 }
             }
             Stage::Credentials => {
@@ -1085,6 +1232,9 @@ impl JfLoginScreen {
         form.code_caption.as_mut().map(mv);
         form.or_rule.as_mut().map(mv);
         form.recent_caption.as_mut().map(mv);
+        form.suggest_rule.as_mut().map(mv);
+        form.suggest_caption.as_mut().map(mv);
+        form.suggest_note.as_mut().map(mv);
         mv(&mut form.status);
         for (_, r) in form.labels.iter_mut().chain(form.fields.iter_mut()).chain(form.buttons.iter_mut()) {
             mv(r);
@@ -1101,8 +1251,16 @@ impl JfLoginScreen {
         }
     }
 
+    /// Where `elem` is drawn. A suggestion outside the list's window is placed where it will be
+    /// once focus reaches it: in the window scrolled to show it ([`Self::scrolled`]).
     fn elem_rect(&self, elem: u32, measure: &dyn Measure) -> Option<Rect> {
-        let form = self.form(measure);
+        let mut form = self.form(measure);
+        if let Some(index) = self.suggestion_index(elem) {
+            let top = self.scrolled(self.suggest_top, form.suggest_rows, index);
+            if top != self.suggest_top {
+                form = self.form_at(measure, top);
+            }
+        }
         form.fields
             .iter()
             .chain(form.buttons.iter())
@@ -1421,6 +1579,59 @@ impl JfLoginScreen {
             .draw(p, Rect::new(tx, r.y + r.h * 0.5 + 6.0, tw, r.h * 0.5));
     }
 
+    /// *Popular instances*' heading row: the heading, and at its right end which rows are shown
+    /// of how many (only when they do not all fit), or that the directory could not be read.
+    fn draw_suggest_caption(&self, p: Painter, rect: Rect, rows: usize, measure: &dyn Measure) {
+        Self::draw_caption(p, msg::jellyfin_login_suggestions(), rect, false);
+        let n = self.suggested().len();
+        let aside = if self.suggest_offline {
+            msg::jellyfin_login_suggestions_offline().to_owned()
+        } else if rows > 0 && n > rows {
+            let first = self.suggest_top.min(n - rows) + 1;
+            msg::jellyfin_login_suggestions_range(first as i64, (first + rows - 1) as i64, n as i64)
+        } else {
+            return;
+        };
+        let aw = measure.width_str(&aside, theme::size::CAPTION, false).min(rect.w * 0.6);
+        let aside = cstring(&aside);
+        Label::new(aside.as_ptr(), theme::size::CAPTION, theme::TEXT_TERTIARY)
+            .h(HAlign::Right)
+            .v(VAlign::Middle)
+            .draw(p, Rect::new(rect.x + rect.w - aw, rect.y, aw, rect.h));
+    }
+
+    /// A suggested instance: a row like *Recent*'s, with its name and, under it, its address,
+    /// how many videos it hosts and its languages.
+    fn draw_suggestion(&self, p: Painter, suggestion: &Suggestion, r: Rect, focused: bool) {
+        let (fill, ink, sub) = if focused {
+            (theme::ACCENT, theme::INK_ON_ACCENT, theme::with_a(theme::INK_ON_ACCENT, 0.62))
+        } else {
+            (theme::CONTROL_IDLE_FILL, theme::TEXT_PRIMARY, theme::TEXT_TERTIARY)
+        };
+        p.rrect(r, FIELD_R, FIELD_R, fill);
+        let disc_fill = if focused { theme::with_a(theme::INK_ON_ACCENT, 0.10) } else { theme::CONTROL_IDLE_FILL_UNKEYED };
+        let disc = Self::disc(p, r.x + theme::space::MD + SUGGEST_DISC * 0.5, r.cy(), SUGGEST_DISC, disc_fill);
+        let mark = SUGGEST_DISC * 0.5;
+        crate::ui::icons::draw(
+            p,
+            crate::ui::icons::Icon::Server,
+            Rect::new(disc.cx() - mark * 0.5, disc.cy() - mark * 0.5, mark, mark),
+            ink,
+        );
+        let tx = disc.x + disc.w + theme::space::MD;
+        let tw = (r.x + r.w - theme::space::MD - tx).max(0.0);
+        // A name in a script no font here has (Georgian, say) would be a row of boxes: its
+        // address stands in, as it does for an instance the directory gives no name.
+        let name = if nj_gfx::text::drawable(&suggestion.name) { &suggestion.name } else { &suggestion.host };
+        TextView::new(name, theme::size::BODY, ink)
+            .bold()
+            .max_lines(1)
+            .draw(p, Rect::new(tx, r.y + 6.0, tw, r.h * 0.5));
+        TextView::new(&suggestion_facts(suggestion), theme::size::CAPTION, sub)
+            .max_lines(1)
+            .draw(p, Rect::new(tx, r.y + r.h * 0.5 + 6.0, tw, r.h * 0.5));
+    }
+
     /// A small upper-case heading in the panel ("RECENT", "YOUR CODE").
     fn draw_caption(p: Painter, text: &str, rect: Rect, centred: bool) {
         let up = cstring(&text.to_uppercase());
@@ -1630,6 +1841,19 @@ fn address_text(origin: &Origin) -> String {
     }
 }
 
+/// A suggested instance's second line: its address, how many videos it hosts and its languages,
+/// whichever are known, joined by dots.
+fn suggestion_facts(suggestion: &Suggestion) -> String {
+    let mut facts = vec![suggestion.host.clone()];
+    if let Some(videos) = suggestion.videos {
+        facts.push(msg::jellyfin_login_suggestion_videos(i64::try_from(videos).unwrap_or(i64::MAX)));
+    }
+    if !suggestion.languages.is_empty() {
+        facts.push(suggestion.languages.join(", ").to_uppercase());
+    }
+    facts.join(" \u{b7} ")
+}
+
 fn button_label(button: u32) -> &'static CStr {
     match button {
         CONNECT => msg::jellyfin_login_connect_c(),
@@ -1753,6 +1977,7 @@ impl<H: AppLike> Machine<H> for JfLoginScreen {
         match ev {
             ScreenEvent::Mount => {
                 self.reseat(self.first(), fx);
+                self.load_suggestions(fx);
                 if self.stage == Stage::Pick && self.people.is_none() {
                     self.load_people(fx);
                 }
@@ -1760,6 +1985,7 @@ impl<H: AppLike> Machine<H> for JfLoginScreen {
             ScreenEvent::Unmount => {
                 self.close(fx);
                 self.rx = None;
+                self.suggest_rx = None;
             }
             ScreenEvent::WillLeave(_) | ScreenEvent::Cover | ScreenEvent::Suspend => self.close(fx),
             ScreenEvent::Tick(t) => self.tick(*t, cx, fx),
@@ -1769,6 +1995,11 @@ impl<H: AppLike> Machine<H> for JfLoginScreen {
                     self.close(fx);
                 }
                 self.pop_until_ms = self.now_ms.wrapping_add(POP_MS);
+                // Focus on a suggestion the list does not show scrolls the list to it.
+                if let Some(index) = self.suggestion_index(to.elem) {
+                    let rows = self.form(cx.measure).suggest_rows;
+                    self.suggest_top = self.scrolled(self.suggest_top, rows, index);
+                }
                 fx.invalidate(Provenance::Input);
             }
             ScreenEvent::Input(input) => match &input.kind {
@@ -1889,6 +2120,17 @@ impl<H: AppLike> Screen<H> for JfLoginScreen {
                 _ => Self::draw_caption(p, msg::jellyfin_login_recent(), rect, false),
             }
         }
+        if let Some(rect) = form.suggest_rule {
+            Self::draw_rule(p, rect, None, f.measure);
+        }
+        if let Some(rect) = form.suggest_caption {
+            self.draw_suggest_caption(p, rect, form.suggest_rows, f.measure);
+        }
+        if let Some(rect) = form.suggest_note {
+            TextView::new(msg::jellyfin_login_suggestions_loading(), theme::size::CAPTION, theme::TEXT_TERTIARY)
+                .max_lines(1)
+                .draw(p, Rect::new(rect.x, rect.y + theme::space::SM, rect.w, LABEL_H));
+        }
         let buttons = self.buttons();
         for &(button, rect) in &form.buttons {
             let scale = buttons
@@ -1897,6 +2139,10 @@ impl<H: AppLike> Screen<H> for JfLoginScreen {
                 .map_or(1.0, |i| self.pop.scale_with(i, f.press.scale));
             if button == RECENT {
                 self.draw_recent(p, rect, focus == Some(button), scale);
+                continue;
+            }
+            if let Some(index) = self.suggestion_index(button) {
+                self.draw_suggestion(p, &self.suggested()[index], rect, focus == Some(button));
                 continue;
             }
             if button == OTHER || self.person(button).is_some() {
@@ -1959,6 +2205,7 @@ impl LogicalState for JfLoginScreen {
             c.bool(internet);
         });
         c.u32(self.code.text().len() as u32);
+        c.u32(self.suggested().len() as u32).u32(self.suggest_top as u32);
     }
     fn probe(&self, out: &mut String) {
         out.push_str(&format!(
@@ -1978,6 +2225,8 @@ mod tests {
 
     #[test]
     fn each_stage_walks_its_own_elements_and_nothing_else() {
+        // Serial: the PeerTube backend, which other tests here switch on, hides Quick Connect.
+        let _g = nj_base::testlock::serial();
         let mut s = JfLoginScreen::new(EntryId(0), InstanceId(0));
         s.recent = None;
         assert_eq!(s.elems().collect::<Vec<_>>(), [SERVER, CONNECT]);
@@ -2069,6 +2318,7 @@ mod tests {
     /// The stages walk as drawn: a column, except Quick Connect's pair, which is a row.
     #[test]
     fn focus_walks_the_panel_as_it_is_drawn() {
+        let _g = nj_base::testlock::serial();
         let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
         s.recent = None;
         s.stage = Stage::Credentials;
@@ -2084,6 +2334,7 @@ mod tests {
     /// a wrong one says so and empties the field; BACK returns to the password.
     #[test]
     fn a_two_factor_account_is_asked_for_its_code() {
+        let _g = nj_base::testlock::serial();
         let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
         s.recent = None;
         s.origin = Origin::parse("https://videos.example");
@@ -2151,6 +2402,10 @@ mod tests {
                 Fx::App(AppFx::JfAuth(JfAuthCmd::PublicUsers { .. })) => auth.push("people".into()),
                 Fx::App(AppFx::JfAuth(JfAuthCmd::QuickConnectStart { .. })) => auth.push("quick-connect".into()),
                 Fx::App(AppFx::JfAuth(JfAuthCmd::AllowPlaintext { server_id, .. })) => auth.push(format!("allow:{server_id}")),
+                Fx::App(AppFx::JfAuth(JfAuthCmd::Suggestions { .. })) => auth.push("suggestions".into()),
+                Fx::App(AppFx::JfAuth(JfAuthCmd::Probe { candidates, .. })) => {
+                    auth.push(format!("probe:{}", candidates.first().map(|o| o.host().to_owned()).unwrap_or_default()));
+                }
                 _ => {}
             }
         }
@@ -2177,6 +2432,7 @@ mod tests {
     /// only that, beside *Not name?*; someone without one signs straight in.
     #[test]
     fn adding_a_user_picks_from_the_servers_list() {
+        let _g = nj_base::testlock::serial();
         let people = vec![person("Alex", true, Some(0)), person("Sam", true, None), person("Kids", false, None)];
         let mut s = adding(people);
         assert_eq!(s.order(), [PERSON, PERSON + 1, PERSON + 2, OTHER, QUICK]);
@@ -2249,6 +2505,128 @@ mod tests {
         let (loops, _) = effects(&mut s, |s, fx| s.back(fx));
         assert_eq!(loops, [LoopReq::PickJellyfinUser(0)], "back to the person signed in underneath");
         crate::jf::store::forget_everything();
+    }
+
+    fn suggestion(i: usize) -> Suggestion {
+        Suggestion {
+            host: format!("i{i}.example"),
+            name: format!("Instance {i}"),
+            description: String::new(),
+            videos: Some(1000 - i as u64),
+            languages: vec!["en".into()],
+        }
+    }
+
+    /// Hand the screen the directory's answer, as the app's worker would.
+    fn suggest(s: &mut JfLoginScreen, answer: Result<Vec<Suggestion>, AuthError>) {
+        let (tx, rx) = mpsc::channel();
+        s.suggest_rx = Some(rx);
+        tx.send(JfAuthReply::Suggested(answer)).unwrap();
+        effects(s, |s, fx| s.drain_suggestions(fx));
+    }
+
+    /// **Suggested instances** (Native PeerTube): asked for once; listed under the address, after
+    /// *Recent*, as rows focus walks down to; OK on one puts its address in the field and
+    /// connects. Only the address step lists them.
+    #[test]
+    fn peertube_suggests_instances_and_connects_to_the_one_picked() {
+        let _g = nj_base::testlock::serial();
+        crate::peertube::set_active_for_test(true);
+        let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        s.recent = None;
+        let (_, asked) = effects(&mut s, |s, fx| s.load_suggestions(fx));
+        assert_eq!(asked, ["suggestions"]);
+        let (_, again) = effects(&mut s, |s, fx| s.load_suggestions(fx));
+        assert!(again.is_empty(), "asked once, while the first answer is awaited");
+        assert_eq!(s.order(), [SERVER, CONNECT], "nothing listed before the answer");
+        suggest(&mut s, Ok((0..12).map(suggestion).collect()));
+        assert!(!s.suggest_offline);
+        let mut want = vec![SERVER, CONNECT];
+        want.extend((0..12).map(|i| SUGGEST + i));
+        assert_eq!(s.order(), want);
+        assert_eq!(s.first(), SERVER, "the field stays where focus seats");
+        let (_, asked) = effects(&mut s, |s, fx| s.load_suggestions(fx));
+        assert!(asked.is_empty(), "landed: never asked again");
+
+        let (_, auth) = effects(&mut s, |s, fx| s.activate(SUGGEST + 2, fx));
+        assert_eq!(s.server.text(), "i2.example");
+        assert_eq!(auth, ["probe:i2.example"]);
+
+        s.busy = None;
+        s.stage = Stage::Credentials;
+        assert!(s.suggested().is_empty() && !s.order().contains(&SUGGEST), "the sign-in step lists none");
+        crate::peertube::set_active_for_test(false);
+        s.stage = Stage::Server;
+        assert_eq!(s.order(), [SERVER, CONNECT], "Jellyfin's sign-in lists none");
+    }
+
+    /// The list shows what fits in the safe area and scrolls with focus: a row below the window
+    /// brings it up by as little as shows it, a row above takes the window back to it, and the
+    /// window never runs past the last row. Off-window rows are placed where they will be.
+    #[test]
+    fn the_suggestions_scroll_with_focus_inside_the_safe_area() {
+        let _g = nj_base::testlock::serial();
+        crate::peertube::set_active_for_test(true);
+        let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        s.recent = Some(Recent { name: "Videos".into(), address: "videos.example:443".into() });
+        suggest(&mut s, Ok((0..30).map(suggestion).collect()));
+        let m = crate::ui::fixture::FixtureMeasure;
+        let form = s.form(&m);
+        let rows = form.suggest_rows;
+        assert!((SUGGEST_MIN_ROWS..30).contains(&rows), "{rows} rows");
+        let safe = crate::ui::consts::SAFE;
+        assert!(form.panel.y >= safe.y && form.panel.y + form.panel.h <= safe.y + safe.h + 0.5, "{:?} in {safe:?}", form.panel);
+        let shown: Vec<u32> = form.buttons.iter().map(|(e, _)| *e).filter(|&e| e >= SUGGEST).collect();
+        assert_eq!(shown, (0..rows as u32).map(|i| SUGGEST + i).collect::<Vec<_>>());
+
+        assert_eq!(s.scrolled(0, rows, rows - 1), 0, "inside the window: no scroll");
+        assert_eq!(s.scrolled(0, rows, rows), 1, "one below: by one");
+        assert_eq!(s.scrolled(10, rows, 3), 3, "above: back to it");
+        assert_eq!(s.scrolled(0, rows, 29), 30 - rows, "the last row ends the window");
+        assert_eq!(s.scrolled(29, rows, 29), 30 - rows, "never past the last full window");
+
+        // The row just below the window is placed one row down from the last shown row's place.
+        let last = s.elem_rect(SUGGEST + rows as u32 - 1, &m).unwrap();
+        let next = s.elem_rect(SUGGEST + rows as u32, &m).unwrap();
+        assert_eq!(next, last, "scrolled by one, it stands where the last row stood");
+        s.suggest_top = s.scrolled(s.suggest_top, rows, rows);
+        assert_eq!(s.suggest_top, 1);
+        let shown: Vec<u32> = s.form(&m).buttons.iter().map(|(e, _)| *e).filter(|&e| e >= SUGGEST).collect();
+        assert_eq!(shown.first(), Some(&(SUGGEST + 1)));
+        crate::peertube::set_active_for_test(false);
+    }
+
+    /// A directory that cannot be read leaves the app's own suggestions, the pinned instances
+    /// first, and the heading says so.
+    #[test]
+    fn an_unreachable_directory_leaves_the_apps_own_suggestions() {
+        let _g = nj_base::testlock::serial();
+        crate::peertube::set_active_for_test(true);
+        let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        s.recent = None;
+        suggest(&mut s, Err(AuthError::Unreachable));
+        assert!(s.suggest_offline);
+        let hosts: Vec<&str> = s.suggested().iter().map(|x| x.host.as_str()).collect();
+        assert_eq!(hosts, ["peertube.org", "videos.trom.tf", "framatube.org"]);
+        // A worker that dies without answering counts as unreachable too.
+        let mut t = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        let (tx, rx) = mpsc::channel::<JfAuthReply>();
+        t.suggest_rx = Some(rx);
+        drop(tx);
+        effects(&mut t, |t, fx| t.drain_suggestions(fx));
+        assert!(t.suggest_offline && t.suggest_rx.is_none());
+        crate::peertube::set_active_for_test(false);
+    }
+
+    /// A row's second line: what is known, joined by dots.
+    #[test]
+    fn a_suggestion_names_its_address_videos_and_languages() {
+        let mut x = suggestion(1);
+        x.languages = vec!["en".into(), "fr".into()];
+        assert_eq!(suggestion_facts(&x), "i1.example \u{b7} 999 videos \u{b7} EN, FR");
+        x.videos = None;
+        x.languages.clear();
+        assert_eq!(suggestion_facts(&x), "i1.example");
     }
 
     /// A server whose administrator hides its user list answers with nobody: the flow asks for a

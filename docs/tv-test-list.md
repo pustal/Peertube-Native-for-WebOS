@@ -19,6 +19,19 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.16.0 — suggested instances
+
+TV: · webOS:
+
+- [ ] ★ The first step (or *Add server or account*) lists **Popular instances** under Connect:
+      PeerTube.org and TROM Videos first, then the directory's, each with its address, videos and
+      languages. The heading shows which rows of how many are shown.
+- [ ] DOWN past the last row shown scrolls the list; UP scrolls back; focus never leaves the panel.
+- [ ] OK on a suggestion connects to it and moves on to the sign-in, as typing its address does.
+- [ ] With the network to the directory blocked (or offline), the list is PeerTube.org, TROM Videos
+      and Framatube, and the heading says the directory is unreachable.
+- [ ] The hint under the field no longer asks for a port.
+
 ## 0.15.1 — titles as text, PeerTube's words
 
 TV: · webOS:

@@ -896,6 +896,24 @@ unsafe fn link_covers(link: Link, cp: u32) -> bool {
     }
 }
 
+/// **Can the font chain draw every character of `s`?** Whitespace and control characters are not
+/// asked about. For a caller that holds text from outside (an instance's name from a public
+/// directory) and has a plainer stand-in to show when the answer is no, rather than a row of
+/// boxes. Loads each link's coverage on first need, as drawing does; render thread only, like
+/// everything that reads the chain.
+pub fn drawable(s: &str) -> bool {
+    // SAFETY: the coverage statics are read and filled on the render thread only, as by
+    // `split_runs`; this is called from drawing.
+    drawable_with(s, |link, cp| unsafe { link_covers(link, cp) })
+}
+
+/// [`drawable`] against any coverage: `covers(link, codepoint)`.
+fn drawable_with(s: &str, covers: impl Fn(Link, u32) -> bool) -> bool {
+    s.chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .all(|c| CHAIN.iter().any(|&link| covers(link, c as u32)))
+}
+
 /// The face for one run. Bold exists only on [`Link::Base`]: the fallback ships at a single
 /// weight, and SDL_ttf's synthetic bold turns dense ideographs into solid blocks at every UI size
 /// (measured — see this module's header). So a bold CJK run renders in the regular fallback face,
@@ -2239,6 +2257,19 @@ mod tests {
             None,
             fontcov::shipped("fonts/subs/NotoSansArabic-Bold.ttf").as_ref().ok(),
         ]
+    }
+
+    /// A directory name is drawable when every character is in some shipped face: Latin, Arabic
+    /// and Han are; Georgian is in none of them, so its stand-in is shown instead.
+    #[test]
+    fn drawable_asks_the_whole_chain_for_every_character() {
+        let cov = chain();
+        let covers = |link: Link, cp: u32| cov[link as usize].is_some_and(|c| c.contains(cp));
+        assert!(drawable_with("Numérique Éducatif", covers));
+        assert!(drawable_with("\u{645}\u{64a}\u{648}\u{646}", covers), "Arabic: the Arabic link");
+        assert!(drawable_with("\u{89c6}\u{9891}", covers), "Han: the CJK link");
+        assert!(drawable_with(" \t\n", covers), "whitespace is not asked about");
+        assert!(!drawable_with("\u{10e4}\u{10d8}\u{10da}\u{10db}\u{10d8}", covers), "Georgian: no face");
     }
 
     fn split(s: &str) -> Option<Runs> {

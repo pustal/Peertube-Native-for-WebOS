@@ -114,6 +114,17 @@ use the existing Linux host software pacing (`WSL_DISTRO_NAME=synthetic-recordin
 `SDL_VIDEODRIVER=x11`) to hold recording at 60 Hz. Unpaced captures of those longer flows exceeded
 the reader's decoded-data budget and were discarded; its limits are unchanged.
 
+**Suggested instances migration (28 December 2026):** Native PeerTube's sign-in step lists
+suggested instances, so `screens::jf_login::SHAPE` gained `suggestions` and `suggest_top`, the shape
+inventory moved (`SCREEN_SHAPES_PIN`) and `Recording::parse` refused all three anchors (shape
+`(3, 4201459030008165248)` to `(3, 5294477734033927475)`). The three were captured afresh on the
+Linux release simulator (`tests/focusfp.sh --rec --only 1` under Xvfb, `--only 6,12` with the
+software pacing above). Home's hub title had become *Recently Added Videos* in v0.15.1, so that
+word replaced *Recently Added Scenes* in `ALPHABET.json` under `native_peertube_interface`; the three
+were then replaced with `tools/nativepeertube-rec rerecord`, anchors preserved.
+`tests/replay_fixtures.py` replays all three in both modes with 0 differences, on two consecutive
+runs. Nothing was hand-edited.
+
 **Stash removal migration (27 December 2026):** Native Stash's image viewer, PIN keypad and text
 editor left `AppArg` with the rest of its Stash adapter, so `ARG_SHAPE` and the shape inventory
 moved (`SCREEN_SHAPES_PIN`, shape `(3, 16916624614586072193)` to `(3, 4201459030008165248)`) and

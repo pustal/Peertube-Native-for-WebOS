@@ -60,6 +60,9 @@ pub(super) fn execute(bridge: &mut super::bridge::Bridge, command: JfAuthCmd) {
         JfAuthCmd::PublicUsers { origin, reply } => answer("jf public users", reply, move || {
             JfAuthReply::People(crate::jf::auth::public_users(&origin, &client_id))
         }),
+        JfAuthCmd::Suggestions { reply } => answer("peertube directory", reply, move || {
+            JfAuthReply::Suggested(crate::peertube::directory::suggestions(&client_id))
+        }),
         JfAuthCmd::CheckKept { index, reply } => {
             let Some(user) = crate::jf::store::roster().users.get(usize::from(index)).cloned() else {
                 let _ = reply.send(JfAuthReply::Checked(index, Err(crate::jf::auth::AuthError::Malformed)));

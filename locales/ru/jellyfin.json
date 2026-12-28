@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "Подключение к серверу",
   "jellyfin.login.title_sign_in": "Вход в {server}",
   "jellyfin.login.title_quick_connect": "Подтвердите этот телевизор",
-  "jellyfin.login.port_hint": "Укажите порт. PeerTube использует 8096, если его не меняли.",
+  "jellyfin.login.port_hint": "https:// и порт не нужны, если ваш сервер их не требует.",
   "jellyfin.login.recent": "Недавний",
   "jellyfin.login.or": "или",
   "jellyfin.login.qc_step_open": "Откройте PeerTube на телефоне или компьютере, где уже выполнен вход.",
@@ -117,5 +117,15 @@
   "jellyfin.login.title_code": "Введите код",
   "jellyfin.login.code_intro": "Для учётной записи {name} включена двухфакторная аутентификация. Откройте приложение-аутентификатор и введите шестизначный код, который оно показывает для этого инстанса.",
   "jellyfin.login.otp_label": "Одноразовый код",
-  "jellyfin.login.error_code": "Код не подошёл. Коды меняются каждые 30 секунд: введите тот, что приложение показывает сейчас."
+  "jellyfin.login.error_code": "Код не подошёл. Коды меняются каждые 30 секунд: введите тот, что приложение показывает сейчас.",
+  "jellyfin.login.suggestions": "Популярные серверы",
+  "jellyfin.login.suggestions_loading": "Загрузка каталога серверов…",
+  "jellyfin.login.suggestions_offline": "Каталог недоступен",
+  "jellyfin.login.suggestions_range": "{first}–{last} из {total}",
+  "jellyfin.login.suggestion_videos": {
+    "one": "{count} видео",
+    "few": "{count} видео",
+    "many": "{count} видео",
+    "other": "{count} видео"
+  }
 }

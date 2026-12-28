@@ -219,6 +219,8 @@ pub(crate) enum JfAuthCmd {
         server_name: String,
         reply: std::sync::mpsc::Sender<JfAuthReply>,
     },
+    /// Native PeerTube's first step: the instances to suggest (`peertube::directory`).
+    Suggestions { reply: std::sync::mpsc::Sender<JfAuthReply> },
 }
 
 pub(crate) enum JfAuthReply {
@@ -233,6 +235,9 @@ pub(crate) enum JfAuthReply {
     Consent { origin: crate::catalog::Origin, info: crate::jf::models::PublicSystemInfo, internet: bool },
     /// [`JfAuthCmd::AllowPlaintext`]'s answer.
     Allowed(Result<(), crate::jf::auth::AuthError>),
+    /// [`JfAuthCmd::Suggestions`]'s answer: the directory's instances merged with the ones kept
+    /// in the app, or why the directory could not be read.
+    Suggested(Result<Vec<crate::peertube::directory::Suggestion>, crate::jf::auth::AuthError>),
 }
 
 /// A private live receipt. Requests contain account credentials and are intentionally unsupported
@@ -2389,7 +2394,9 @@ pub(crate) const SCREEN_SHAPES: &[&str] = &[
 // Previous pin: 0xdc0b_1513_f668_0edf.
 // Native Stash's image viewer, PIN keypad and text editor leave `AppArg` with the rest of its
 // Stash adapter. Previous pin: 0x666f_2d8b_858b_6abd.
-const SCREEN_SHAPES_PIN: u64 = 0xecb8_c07a_5ad5_bf04;
+// The sign-in screen's suggested instances: `screens::jf_login::SHAPE` gains `suggestions` and
+// `suggest_top`. Previous pin: 0xecb8_c07a_5ad5_bf04.
+const SCREEN_SHAPES_PIN: u64 = 0xda9b_26e4_e13a_5c9f;
 
 #[cfg(test)]
 mod arg_tests {

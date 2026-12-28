@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "Připojte se k serveru",
   "jellyfin.login.title_sign_in": "Přihlášení k serveru {server}",
   "jellyfin.login.title_quick_connect": "Schvalte tuto televizi",
-  "jellyfin.login.port_hint": "Uveďte i port. PeerTube používá 8096, pokud nebyl změněn.",
+  "jellyfin.login.port_hint": "https:// ani port nejsou potřeba, pokud je váš server nevyžaduje.",
   "jellyfin.login.recent": "Nedávné",
   "jellyfin.login.or": "nebo",
   "jellyfin.login.qc_step_open": "Otevřete PeerTube na telefonu nebo počítači, kde už jste přihlášeni.",
@@ -117,5 +117,15 @@
   "jellyfin.login.title_code": "Zadejte kód",
   "jellyfin.login.code_intro": "Účet {name} má zapnuté dvoufázové ověření. Otevřete ověřovací aplikaci a zadejte šestimístný kód, který pro tuto instanci ukazuje.",
   "jellyfin.login.otp_label": "Jednorázový kód",
-  "jellyfin.login.error_code": "Tento kód nefungoval. Kódy se mění každých 30 sekund: zadejte ten, který aplikace ukazuje teď."
+  "jellyfin.login.error_code": "Tento kód nefungoval. Kódy se mění každých 30 sekund: zadejte ten, který aplikace ukazuje teď.",
+  "jellyfin.login.suggestions": "Oblíbené servery",
+  "jellyfin.login.suggestions_loading": "Načítání katalogu serverů…",
+  "jellyfin.login.suggestions_offline": "Katalog je nedostupný",
+  "jellyfin.login.suggestions_range": "{first}–{last} z {total}",
+  "jellyfin.login.suggestion_videos": {
+    "one": "{count} video",
+    "few": "{count} videa",
+    "many": "{count} videa",
+    "other": "{count} videí"
+  }
 }

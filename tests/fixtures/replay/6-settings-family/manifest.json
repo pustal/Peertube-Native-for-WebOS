@@ -1,7 +1,7 @@
 {
  "anchor": true,
  "blobs": false,
- "build": "0.15.0-dev",
+ "build": "0.16.0-dev",
  "clock": {
   "start": 0
  },
@@ -173,7 +173,7 @@
   "probe": "controlled=home version=1"
  },
  "schema": 3,
- "state_fp": 4201459030008165248,
+ "state_fp": 5294477734033927475,
  "triggers": [
   "nativepeertube-app-init",
   "nativepeertube-rec",

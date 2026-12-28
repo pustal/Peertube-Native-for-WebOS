@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "Падключыцеся да сервера",
   "jellyfin.login.title_sign_in": "Увайсці ў {server}",
   "jellyfin.login.title_quick_connect": "Пацвердзіце гэты тэлевізар",
-  "jellyfin.login.port_hint": "Укажыце порт. PeerTube выкарыстоўвае 8096, калі яго не змянялі.",
+  "jellyfin.login.port_hint": "https:// і порт не патрэбныя, калі ваш сервер іх не патрабуе.",
   "jellyfin.login.recent": "Нядаўні",
   "jellyfin.login.or": "або",
   "jellyfin.login.qc_step_open": "Адкрыйце PeerTube на тэлефоне або камп’ютары, дзе вы ўжо ўвайшлі.",
@@ -117,5 +117,15 @@
   "jellyfin.login.title_code": "Увядзіце код",
   "jellyfin.login.code_intro": "Для ўліковага запісу {name} уключана двухфактарная аўтэнтыфікацыя. Адкрыйце праграму-аўтэнтыфікатар і ўвядзіце шасцізначны код, які яна паказвае для гэтага інстанса.",
   "jellyfin.login.otp_label": "Аднаразовы код",
-  "jellyfin.login.error_code": "Код не падышоў. Коды мяняюцца кожныя 30 секунд: увядзіце той, што праграма паказвае цяпер."
+  "jellyfin.login.error_code": "Код не падышоў. Коды мяняюцца кожныя 30 секунд: увядзіце той, што праграма паказвае цяпер.",
+  "jellyfin.login.suggestions": "Папулярныя серверы",
+  "jellyfin.login.suggestions_loading": "Загрузка каталога сервераў…",
+  "jellyfin.login.suggestions_offline": "Каталог недаступны",
+  "jellyfin.login.suggestions_range": "{first}–{last} з {total}",
+  "jellyfin.login.suggestion_videos": {
+    "one": "{count} відэа",
+    "few": "{count} відэа",
+    "many": "{count} відэа",
+    "other": "{count} відэа"
+  }
 }

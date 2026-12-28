@@ -34,6 +34,16 @@ You can keep several instances on the TV, each with its own sign-in (or as a vis
 between them. Each one's tokens are sent only to that instance, and only the instance in use is
 browsed: switching to another does not tell the first one.
 
+## Suggested instances
+
+The first sign-in step, where you enter an instance's address, also lists instances to choose from.
+To fill that list, Native PeerTube asks the public directory of PeerTube instances run by the
+PeerTube project ([instances.joinpeertube.org](https://instances.joinpeertube.org),
+`https://instances.joinpeertube.org/api/v1/instances`) for its largest ones, once each time that
+step opens. The directory sees your television's network address, as any website you use does, and
+nothing else: no account, address you typed or choice you make is sent to it. Its own privacy terms
+apply to what it receives. If it cannot be reached, a short list kept in the app is shown instead.
+
 ## Search all of PeerTube (Sepia Search)
 
 **Off unless you turn it on** (Settings → Search all of PeerTube). When it is on, each search is

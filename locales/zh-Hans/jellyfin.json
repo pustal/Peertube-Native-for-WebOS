@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "连接到你的服务器",
   "jellyfin.login.title_sign_in": "登录 {server}",
   "jellyfin.login.title_quick_connect": "批准这台电视",
-  "jellyfin.login.port_hint": "请包含端口。除非修改过，PeerTube 使用 8096。",
+  "jellyfin.login.port_hint": "无需输入 https:// 或端口，除非你的服务器需要。",
   "jellyfin.login.recent": "最近",
   "jellyfin.login.or": "或",
   "jellyfin.login.qc_step_open": "在已登录的手机或电脑上打开 PeerTube。",
@@ -117,5 +117,12 @@
   "jellyfin.login.title_code": "输入验证码",
   "jellyfin.login.code_intro": "{name} 的账户开启了两步验证。请打开身份验证器应用，输入它为此实例显示的六位验证码。",
   "jellyfin.login.otp_label": "一次性验证码",
-  "jellyfin.login.error_code": "验证码无效。验证码每 30 秒更换一次：请输入应用当前显示的验证码。"
+  "jellyfin.login.error_code": "验证码无效。验证码每 30 秒更换一次：请输入应用当前显示的验证码。",
+  "jellyfin.login.suggestions": "热门服务器",
+  "jellyfin.login.suggestions_loading": "正在加载服务器目录…",
+  "jellyfin.login.suggestions_offline": "目录无法访问",
+  "jellyfin.login.suggestions_range": "第 {first}–{last} 个，共 {total} 个",
+  "jellyfin.login.suggestion_videos": {
+    "other": "{count} 个视频"
+  }
 }

@@ -49,7 +49,7 @@
   "jellyfin.login.title_server": "Conéctate a tu servidor",
   "jellyfin.login.title_sign_in": "Inicia sesión en {server}",
   "jellyfin.login.title_quick_connect": "Aprueba este televisor",
-  "jellyfin.login.port_hint": "Incluye el puerto. PeerTube usa el 8096 salvo que se haya cambiado.",
+  "jellyfin.login.port_hint": "No hace falta https:// ni el puerto, salvo que tu servidor los necesite.",
   "jellyfin.login.recent": "Reciente",
   "jellyfin.login.or": "o",
   "jellyfin.login.qc_step_open": "Abre PeerTube en un teléfono u ordenador que ya tenga la sesión iniciada.",
@@ -117,5 +117,14 @@
   "jellyfin.login.title_code": "Escribe tu código",
   "jellyfin.login.code_intro": "La cuenta de {name} tiene la verificación en dos pasos activada. Abre tu app de autenticación y escribe el código de seis dígitos que muestra para esta instancia.",
   "jellyfin.login.otp_label": "Código de un solo uso",
-  "jellyfin.login.error_code": "Ese código no ha funcionado. Los códigos cambian cada 30 segundos: escribe el que muestra tu app ahora."
+  "jellyfin.login.error_code": "Ese código no ha funcionado. Los códigos cambian cada 30 segundos: escribe el que muestra tu app ahora.",
+  "jellyfin.login.suggestions": "Servidores populares",
+  "jellyfin.login.suggestions_loading": "Cargando el directorio de servidores…",
+  "jellyfin.login.suggestions_offline": "Directorio no disponible",
+  "jellyfin.login.suggestions_range": "{first}–{last} de {total}",
+  "jellyfin.login.suggestion_videos": {
+    "one": "{count} vídeo",
+    "many": "{count} vídeos",
+    "other": "{count} vídeos"
+  }
 }

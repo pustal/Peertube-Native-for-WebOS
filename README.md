@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.15.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.16.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -31,6 +31,7 @@ Native PeerTube is **early**. Version 0.15.1 browses PeerTube instances with or 
 | 14 | Comment replies, shown under their comment | **0.14.0** |
 | — | Native Stash's Stash adapter and its screens, carried over switched off, removed | **0.15.0** |
 | — | Titles shown as text where a video has no title art, Native Stash's words (*scene*, *collection*, *studio*) replaced with PeerTube's, and screenshots in this README | **0.15.1** |
+| 15 | Suggested instances on the first sign-in step, as the web app has them, with PeerTube.org and TROM Videos always listed | **0.16.0** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 
@@ -42,7 +43,7 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 
 ## Features
 
-- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. An account with two-factor authentication on is then asked for the code its authenticator app shows (over an `https://` address).
+- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), or pick one from **Popular instances** under the field: [PeerTube.org](https://peertube.org) and [TROM Videos](https://videos.trom.tf) first, then the largest instances in the PeerTube project's public [directory](https://instances.joinpeertube.org) (adult-only ones left out), as the web app suggests them (see [PRIVACY.md](PRIVACY.md)). Then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. An account with two-factor authentication on is then asked for the code its authenticator app shows (over an `https://` address).
 - **Two tabs of libraries**, switched with the pills under the top bar:
   - **Videos**: **Subscriptions** (signed in: the newest videos of the channels you follow), **Recent** (every video the instance knows, newest first), **Trending**, and **Local** (only the instance's own videos).
   - **Channels**: the channels the instance knows, and (signed in) **Playlists**: your own, Watch later included, each with Play and Shuffle.

@@ -206,7 +206,7 @@
     "description": "PeerTube sign-in: title while a Quick Connect code waits to be approved from another device"
   },
   "jellyfin.login.port_hint": {
-    "value": "Include the port. PeerTube uses 9999 unless it was changed.",
+    "value": "No need for https:// or a port, unless your instance needs one.",
     "description": "PeerTube sign-in: hint under the server address field"
   },
   "jellyfin.login.recent": {
@@ -507,5 +507,36 @@
   "jellyfin.login.error_code": {
     "value": "That code did not work. Codes change every 30 seconds: type the one your app shows now.",
     "description": "PeerTube sign-in error: the one-time code was wrong or out of date"
+  },
+  "jellyfin.login.suggestions": {
+    "value": "Popular instances",
+    "description": "PeerTube sign-in: small heading over the list of suggested instances under the address field"
+  },
+  "jellyfin.login.suggestions_loading": {
+    "value": "Loading the instance directory…",
+    "description": "PeerTube sign-in: shown in place of the suggested instances while the public directory is asked for them"
+  },
+  "jellyfin.login.suggestions_offline": {
+    "value": "Directory unreachable",
+    "description": "PeerTube sign-in: beside the suggestions heading when the public directory could not be reached and only the app’s own suggestions are listed"
+  },
+  "jellyfin.login.suggestions_range": {
+    "value": "{first}–{last} of {total}",
+    "description": "PeerTube sign-in: beside the suggestions heading, which rows of the list are shown, when they do not all fit",
+    "args": {
+      "first": "i64",
+      "last": "i64",
+      "total": "i64"
+    }
+  },
+  "jellyfin.login.suggestion_videos": {
+    "value": {
+      "one": "{count} video",
+      "other": "{count} videos"
+    },
+    "description": "PeerTube sign-in: how many videos a suggested instance hosts itself",
+    "args": {
+      "count": "i64"
+    }
   }
 }
