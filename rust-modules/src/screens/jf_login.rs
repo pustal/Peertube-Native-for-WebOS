@@ -87,6 +87,8 @@ const ALLOW: u32 = 11;
 const NOT_NOW: u32 = 12;
 /// *Enter your code*: the one-time code of an account with two-factor authentication on.
 const OTP: u32 = 13;
+/// Native PeerTube: *Continue as a visitor*, the sign-in without an account.
+const VISITOR: u32 = 14;
 /// Native PeerTube: suggested instance `i` is `SUGGEST + i`.
 const SUGGEST: u32 = 200;
 /// A suggested instance's row, the gap between rows, and its disc.
@@ -398,6 +400,8 @@ impl JfLoginScreen {
     fn buttons(&self) -> &'static [u32] {
         match self.stage {
             Stage::Server => &[CONNECT, RECENT],
+            // PeerTube has no Quick Connect; its slot is the visitor's button.
+            Stage::Credentials if crate::peertube::active() => &[SIGN_IN, VISITOR, CHANGE],
             Stage::Credentials => &[SIGN_IN, QUICK, CHANGE],
             Stage::QuickConnect => &[USE_PASSWORD, CHANGE],
             Stage::Pick => &[OTHER, QUICK],
@@ -501,6 +505,12 @@ impl JfLoginScreen {
         !crate::peertube::active()
     }
 
+    /// Whether the credentials step offers *Continue as a visitor*: Native PeerTube, where an
+    /// account is optional. Not beside a person picked from a server's list (Jellyfin's).
+    fn offers_visitor(&self) -> bool {
+        crate::peertube::active() && self.picked.is_none()
+    }
+
     fn order(&self) -> Vec<u32> {
         match self.stage {
             Stage::Server => {
@@ -520,6 +530,8 @@ impl JfLoginScreen {
                 v.push(SIGN_IN);
                 if Self::offers_quick_connect() {
                     v.push(QUICK);
+                } else if self.offers_visitor() {
+                    v.push(VISITOR);
                 }
                 v
             }
@@ -905,6 +917,13 @@ impl JfLoginScreen {
             }
             SIGN_IN => self.sign_in(fx),
             QUICK => self.start_quick_connect(fx),
+            VISITOR => {
+                // Whatever was typed is dropped: a visitor sends no username or password.
+                self.close(fx);
+                self.user = TextBuffer::new(String::new(), 0);
+                self.pass = TextBuffer::new(String::new(), 0);
+                self.sign_in(fx);
+            }
             ALLOW => self.allow(fx),
             OTHER => {
                 self.picked = None;
@@ -1141,11 +1160,17 @@ impl JfLoginScreen {
                 y += STATUS_H;
                 form.buttons.push((SIGN_IN, Rect::new(x, y, w, WIDE_H)));
                 y += WIDE_H;
-                if Self::offers_quick_connect() {
+                // Under an "or" rule: Quick Connect (Jellyfin), or the visitor's way in (PeerTube).
+                let alternative = if Self::offers_quick_connect() {
+                    Some(QUICK)
+                } else {
+                    self.offers_visitor().then_some(VISITOR)
+                };
+                if let Some(button) = alternative {
                     y += theme::space::MD;
                     form.recent_caption = Some(Rect::new(x, y, w, LABEL_H));
                     y += LABEL_H + theme::space::MD;
-                    form.buttons.push((QUICK, Rect::new(x, y, w, WIDE_H)));
+                    form.buttons.push((button, Rect::new(x, y, w, WIDE_H)));
                     y += WIDE_H;
                 }
             }
@@ -1861,6 +1886,7 @@ fn button_label(button: u32) -> &'static CStr {
         QUICK => msg::jellyfin_login_use_quick_connect_c(),
         USE_PASSWORD => msg::jellyfin_login_use_password_c(),
         ALLOW => msg::jellyfin_login_consent_allow_c(),
+        VISITOR => msg::jellyfin_login_continue_visitor_c(),
         NOT_NOW => msg::settings_plaintext_not_now_c(),
         _ => msg::jellyfin_login_change_server_c(),
     }
@@ -1889,6 +1915,7 @@ fn message(error: &AuthError) -> String {
         // Not shown as an error: it opens *Enter your code*, whose title says it.
         AuthError::NeedsCode => msg::jellyfin_login_title_code().to_owned(),
         AuthError::BadCode => msg::jellyfin_login_error_code().to_owned(),
+        AuthError::AccountUnread(status) => msg::jellyfin_login_error_account_unread(i64::from(*status)),
     }
 }
 
@@ -2700,9 +2727,37 @@ mod tests {
             AuthError::NeedsConsent,
             AuthError::NeedsCode,
             AuthError::BadCode,
+            AuthError::AccountUnread(401),
         ] {
             assert!(!message(&e).is_empty());
         }
         assert!(message(&AuthError::Refused(503)).contains("503"));
+        assert!(message(&AuthError::AccountUnread(401)).contains("401"), "the instance's status is the clue");
+    }
+
+    /// **An account is optional** (Native PeerTube): the credentials step offers *Continue as a
+    /// visitor* under Sign in, where Jellyfin's Quick Connect would be; it signs in with nothing
+    /// typed, dropping anything that was.
+    #[test]
+    fn peertube_offers_a_visitors_way_in_beside_sign_in() {
+        let _g = nj_base::testlock::serial();
+        crate::peertube::set_active_for_test(true);
+        let mut s = JfLoginScreen::new(EntryId(1), InstanceId(0));
+        s.recent = None;
+        s.origin = Origin::parse("https://videos.example");
+        s.stage = Stage::Credentials;
+        assert_eq!(s.order(), [CHANGE, USER, PASS, SIGN_IN, VISITOR]);
+        assert_eq!(s.buttons(), [SIGN_IN, VISITOR, CHANGE], "it pops like the other controls");
+        let form = s.form(&crate::ui::fixture::FixtureMeasure);
+        let at = |e: u32| form.buttons.iter().find(|(b, _)| *b == e).map(|(_, r)| *r).unwrap();
+        assert!(at(VISITOR).y > at(SIGN_IN).y, "under Sign in");
+        s.user = TextBuffer::new("ana".into(), 3);
+        s.pass = TextBuffer::new("half-typed".into(), 10);
+        let (_, auth) = effects(&mut s, |s, fx| s.activate(VISITOR, fx));
+        assert_eq!(auth, ["password:"], "nothing typed is sent");
+        assert!(s.user.text().is_empty() && s.pass.text().is_empty());
+        crate::peertube::set_active_for_test(false);
+        s.busy = None;
+        assert_eq!(s.order(), [CHANGE, USER, PASS, SIGN_IN, QUICK], "Jellyfin's step is unchanged");
     }
 }

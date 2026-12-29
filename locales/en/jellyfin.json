@@ -80,7 +80,7 @@
     "description": "PeerTube sign-in: explanation beside the server address field"
   },
   "jellyfin.login.credentials_intro": {
-    "value": "Sign in with your account on this instance, or leave Username and Password empty to browse as a visitor.",
+    "value": "Sign in with your account on this instance, or continue as a visitor without one.",
     "description": "PeerTube sign-in: explanation beside the username and password fields"
   },
   "jellyfin.login.quick_connect_intro": {
@@ -156,7 +156,7 @@
     "description": "PeerTube sign-in error: the server's first-run setup is incomplete"
   },
   "jellyfin.login.error_credentials": {
-    "value": "That did not work. Check the username and password, or leave both empty to browse as a visitor.",
+    "value": "That did not work. Check the username and password, or continue as a visitor.",
     "description": "PeerTube sign-in error: wrong username or password"
   },
   "jellyfin.login.error_quick_connect_off": {
@@ -537,6 +537,17 @@
     "description": "PeerTube sign-in: how many videos a suggested instance hosts itself",
     "args": {
       "count": "i64"
+    }
+  },
+  "jellyfin.login.continue_visitor": {
+    "value": "Continue as a visitor",
+    "description": "PeerTube sign-in: button under Sign in that opens the instance without an account"
+  },
+  "jellyfin.login.error_account_unread": {
+    "value": "Password accepted, but the server would not open your account (error {status}).",
+    "description": "PeerTube sign-in error: the password was accepted but the instance then refused to say whose account it is; status is the HTTP status it answered",
+    "args": {
+      "status": "i64"
     }
   }
 }

@@ -33,6 +33,10 @@ pub enum AuthError {
     NeedsCode,
     /// The one-time code sent was wrong, or already out of date.
     BadCode,
+    /// The password was right, but the server would not then say whose account it is: it
+    /// answered its account request with this status. Only Native PeerTube's adapter answers this
+    /// ([`ACCOUNT_UNREAD`]); nothing is kept.
+    AccountUnread(i32),
 }
 
 /// The field of a refused sign-in's body (`401`) that says the account needs a one-time code
@@ -42,6 +46,24 @@ pub enum AuthError {
 pub const TWO_FACTOR: &str = "NativeTwoFactor";
 pub const TWO_FACTOR_REQUIRED: &str = "required";
 pub const TWO_FACTOR_INVALID: &str = "invalid";
+
+/// The field of a refused sign-in's body that says the password was accepted but the account could
+/// not then be read, with the status the server's account request answered (a number). Native
+/// PeerTube's adapter sends it (`peertube::gateway`) rather than adopt a sign-in it cannot name.
+pub const ACCOUNT_UNREAD: &str = "NativeAccountUnread";
+
+/// The account-unread refusal a refused sign-in's body carries, if any.
+fn account_unread_error(body: &[u8]) -> Option<AuthError> {
+    let answer: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let status = answer.get(ACCOUNT_UNREAD)?.as_i64()?;
+    Some(AuthError::AccountUnread(i32::try_from(status).unwrap_or(0)))
+}
+
+/// [`account_unread_error`], for Native PeerTube's adapter tests.
+#[cfg(test)]
+pub(crate) fn account_unread_error_for_test(body: &[u8]) -> Option<AuthError> {
+    account_unread_error(body)
+}
 
 /// [`two_factor_error`], for Native PeerTube's adapter tests.
 #[cfg(test)]
@@ -172,7 +194,8 @@ pub fn sign_in_with_code(origin: &Origin, client_id: &str, username: &str, passw
         .ok_or(AuthError::Unreachable)?;
     if !r.ok() {
         let two_factor = (r.status == 401).then(|| two_factor_error(&r.body)).flatten();
-        return Err(two_factor.unwrap_or_else(|| status_error(r.status)));
+        let unread = || account_unread_error(&r.body);
+        return Err(two_factor.or_else(unread).unwrap_or_else(|| status_error(r.status)));
     }
     let a: AuthenticationResult = crate::http::compression::parse(&r.body).map_err(|_| AuthError::Malformed)?;
     finish(&info, a, &device_user)

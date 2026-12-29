@@ -19,6 +19,18 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.16.1 — an account is optional; refused sign-ins
+
+TV: · webOS:
+
+- [ ] ★ The sign-in step shows **Continue as a visitor** under Sign in; it opens Home without an
+      account, even with something typed in the fields.
+- [ ] ★ Sign in to **PeerTube.org** with an account: Home opens with your account (your initial on
+      the avatar), or the sign-in step shows *Password accepted, but the server would not open your
+      account (error N)*. **Note N.**
+- [ ] The account menu always offers **Switch server or account**; it opens *Who's watching?*.
+- [ ] A wrong password says to check it, or continue as a visitor.
+
 ## 0.16.0 — suggested instances
 
 TV: · webOS:

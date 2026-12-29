@@ -70,7 +70,8 @@ pub(crate) enum Action {
     /// (`docs/lab-diagnostics.md` §7). Never offered in any other build —
     /// [`nj_platform::labcfg::menu_row_enabled`] is `false` at compile time.
     SendDiagnostics,
-    /// **Jellyfin: Switch user** — the who's-watching screen. Offered when another user is kept.
+    /// **Jellyfin: Switch user** — the who's-watching screen. Offered when another user is kept,
+    /// and always with PeerTube, whose kept instances are listed there.
     SwitchUser,
     /// **Jellyfin: Add user** — sign another person in to the same server. Native PeerTube's
     /// *Add server or account* opens the sign-in at the address instead
@@ -131,7 +132,8 @@ struct JfAccount {
     name: String,
     /// The server's own name (server text).
     server: String,
-    /// Someone else is kept on this television, so there is someone to switch to.
+    /// Someone else is kept on this television, so there is someone to switch to; with PeerTube,
+    /// always (its instances are listed there).
     others: bool,
 }
 
@@ -143,7 +145,9 @@ impl JfAccount {
         Some(Self {
             name: if me.user_name.is_empty() { me.server_name.clone() } else { me.user_name.clone() },
             server: me.server_name.clone(),
-            others: roster.users.len() > 1,
+            // With PeerTube, *Who's watching?* is also where the kept instances are, and where
+            // another is added: offered even with one sign-in, so the way to them is always there.
+            others: roster.users.len() > 1 || crate::peertube::active(),
         })
     }
 }

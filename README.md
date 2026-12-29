@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.16.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.16.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Native PeerTube is **early**. Version 0.16.0 browses PeerTube instances with or 
 | — | Native Stash's Stash adapter and its screens, carried over switched off, removed | **0.15.0** |
 | — | Titles shown as text where a video has no title art, Native Stash's words (*scene*, *collection*, *studio*) replaced with PeerTube's, and screenshots in this README | **0.15.1** |
 | 15 | Suggested instances on the first sign-in step, as the web app has them, with PeerTube.org and TROM Videos always listed | **0.16.0** |
+| — | *Continue as a visitor* on the sign-in step; a sign-in whose account cannot be read is refused with the instance's status; a refused sign-in no longer stalls Home; *Switch server or account* always in the account menu | **0.16.1** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 
@@ -43,7 +44,7 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 
 ## Features
 
-- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), or pick one from **Popular instances** under the field: [PeerTube.org](https://peertube.org) and [TROM Videos](https://videos.trom.tf) first, then the largest instances in the PeerTube project's public [directory](https://instances.joinpeertube.org) (adult-only ones left out), as the web app suggests them (see [PRIVACY.md](PRIVACY.md)). Then sign in with your account there, or leave Username and Password empty to browse as a visitor. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. An account with two-factor authentication on is then asked for the code its authenticator app shows (over an `https://` address).
+- **Sign in, or don't.** Enter an instance's address (`videos.example.org` is enough), or pick one from **Popular instances** under the field: [PeerTube.org](https://peertube.org) and [TROM Videos](https://videos.trom.tf) first, then the largest instances in the PeerTube project's public [directory](https://instances.joinpeertube.org) (adult-only ones left out), as the web app suggests them (see [PRIVACY.md](PRIVACY.md)). Then sign in with your account there, or choose **Continue as a visitor**: an account is never required. Your password is sent once to the instance and never kept; the app keeps the instance's sign-in tokens and renews them by itself. An account with two-factor authentication on is then asked for the code its authenticator app shows (over an `https://` address).
 - **Two tabs of libraries**, switched with the pills under the top bar:
   - **Videos**: **Subscriptions** (signed in: the newest videos of the channels you follow), **Recent** (every video the instance knows, newest first), **Trending**, and **Local** (only the instance's own videos).
   - **Channels**: the channels the instance knows, and (signed in) **Playlists**: your own, Watch later included, each with Play and Shuffle.
@@ -51,7 +52,7 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 - **Sorting and filters**: name, date, views and length; the genre filter lists the instance's categories.
 - **Video page**: thumbnail, description, date, length, category, tags, and the channel (which opens it); More like this shows other videos of the channel.
 - **Channels**: each opens with **Play** (carries on with a video stopped part-way, else the first one not yet watched), **Shuffle**, and its videos newest first, in parts of 100. Its videos play one after another, with **Previous** and **Next** in the player.
-- **Several instances**: *Add server or account* (account menu, or the tile on *Who's watching?*) signs in to another instance, or to another account (or as a visitor) on one already kept. Each keeps its own sign-in; *Who's watching?* switches between them and names the instance under each person.
+- **Several instances**: *Add server or account* (account menu, or the tile on *Who's watching?*) signs in to another instance, or to another account (or as a visitor) on one already kept. Each keeps its own sign-in; *Switch server or account* (account menu) opens *Who's watching?*, which switches between them and names the instance under each person.
 - **Search** across the instance's videos and channels. With **Search all of PeerTube** on (Settings, off unless you turn it on), an **Across PeerTube** row adds the videos [Sepia Search](https://sepiasearch.org) finds on every instance it indexes; one the instance does not know opens and plays from its own instance, as a visitor (no like, channel link or account history for it). Sepia Search is run by Framasoft and sees what you search for; see [PRIVACY.md](PRIVACY.md).
 - **Player** (Native Jelly's): hardware decoding of the instance's videos, web videos and HLS alike, federated ones included (their files are played from their own instance), at the largest resolution the quality limit in Settings allows.
 - **Comments**: on a video's page, the footer's fourth column is **Comments**: how many there are and the newest one. OK on it opens a sheet of the newest 30, each with its author, date and how many replies it has, paged with UP/DOWN. The replies of the newest ten comments that have any (up to twenty each) are shown under them, indented. They are read-only.

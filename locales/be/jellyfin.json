@@ -19,7 +19,7 @@
   "jellyfin.subtitles.back": "Да спіса дарожак",
   "jellyfin.login.title": "Увайсці ў PeerTube",
   "jellyfin.login.server_intro": "Увядзіце адрас вашага інстанса PeerTube — той, што вы адкрываеце ў браўзеры.",
-  "jellyfin.login.credentials_intro": "Увайдзіце з уліковым запісам на гэтым інстансе або пакіньце імя карыстальніка і пароль пустымі, каб праглядаць як госць.",
+  "jellyfin.login.credentials_intro": "Увайдзіце з уліковым запісам на гэтым серверы або працягніце як госць без яго.",
   "jellyfin.login.quick_connect_intro": "На тэлефоне або камп’ютары, дзе вы ўвайшлі ў PeerTube, адкрыйце профіль, выберыце Quick Connect і ўвядзіце гэты код.",
   "jellyfin.login.server_label": "Адрас сервера",
   "jellyfin.login.server_hint": "videos.example.org",
@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Па гэтым адрасе ніхто не адказаў. Праверце адрас і ці працуе сервер.",
   "jellyfin.login.error_not_jellyfin": "Па гэтым адрасе нешта адказала, але гэта не сервер PeerTube.",
   "jellyfin.login.error_not_set_up": "Гэты сервер яшчэ не наладжаны. Спачатку завяршыце наладу ў браўзеры.",
-  "jellyfin.login.error_credentials": "Не атрымалася. Праверце імя карыстальніка і пароль або пакіньце абодва палі пустымі.",
+  "jellyfin.login.error_credentials": "Не атрымалася. Праверце імя карыстальніка і пароль або працягніце як госць.",
   "jellyfin.login.error_quick_connect_off": "На гэтым серверы Quick Connect выключаны. Увайдзіце з паролем.",
   "jellyfin.login.error_refused": "Сервер адхіліў запыт (памылка {status}).",
   "jellyfin.login.error_malformed": "Сервер даслаў адказ, які гэта праграма не разумее.",
@@ -127,5 +127,7 @@
     "few": "{count} відэа",
     "many": "{count} відэа",
     "other": "{count} відэа"
-  }
+  },
+  "jellyfin.login.continue_visitor": "Працягнуць як госць",
+  "jellyfin.login.error_account_unread": "Пароль прыняты, але сервер не адкрыў ваш уліковы запіс (памылка {status})."
 }

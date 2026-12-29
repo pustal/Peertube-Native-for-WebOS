@@ -19,7 +19,7 @@
   "jellyfin.subtitles.back": "Volver a las pistas",
   "jellyfin.login.title": "Iniciar sesión en PeerTube",
   "jellyfin.login.server_intro": "Escribe la dirección de tu instancia de PeerTube, la que abres en un navegador web.",
-  "jellyfin.login.credentials_intro": "Inicia sesión con tu cuenta de esta instancia, o deja el usuario y la contraseña vacíos para explorar como visitante.",
+  "jellyfin.login.credentials_intro": "Inicia sesión con tu cuenta en este servidor o continúa como visitante sin cuenta.",
   "jellyfin.login.quick_connect_intro": "En un teléfono u ordenador con la sesión de PeerTube iniciada, abre tu perfil, elige Quick Connect y escribe este código.",
   "jellyfin.login.server_label": "Dirección del servidor",
   "jellyfin.login.server_hint": "videos.example.org",
@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Nada respondió en esa dirección. Compruébala y comprueba que el servidor está en marcha.",
   "jellyfin.login.error_not_jellyfin": "Algo respondió en esa dirección, pero no es un servidor PeerTube.",
   "jellyfin.login.error_not_set_up": "Este servidor no ha terminado su configuración. Termínala primero en un navegador.",
-  "jellyfin.login.error_credentials": "No ha funcionado. Revisa el usuario y la contraseña, o deja ambos vacíos.",
+  "jellyfin.login.error_credentials": "No ha funcionado. Revisa el nombre de usuario y la contraseña o continúa como visitante.",
   "jellyfin.login.error_quick_connect_off": "Quick Connect está desactivado en este servidor. Inicia sesión con tu contraseña.",
   "jellyfin.login.error_refused": "El servidor rechazó la solicitud (error {status}).",
   "jellyfin.login.error_malformed": "El servidor envió una respuesta que esta aplicación no entiende.",
@@ -126,5 +126,7 @@
     "one": "{count} vídeo",
     "many": "{count} vídeos",
     "other": "{count} vídeos"
-  }
+  },
+  "jellyfin.login.continue_visitor": "Continuar como visitante",
+  "jellyfin.login.error_account_unread": "Contraseña aceptada, pero el servidor no abrió tu cuenta (error {status})."
 }

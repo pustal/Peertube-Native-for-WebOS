@@ -233,12 +233,39 @@ pub(crate) fn adopt(client: &Client, old: &str, token: &Token) {
 /// same refresh token (the second would be refused, and sign the viewer out).
 static REFRESHING: Mutex<()> = Mutex::new(());
 
+/// The stored credentials whose refresh the instance refused in this run. Such a sign-in is over:
+/// asking again on every request would only fail again, each time a round trip slower (a screen
+/// waiting on its answers looks hung). The app browses as a visitor instead until someone signs in
+/// again, which stores a different credential. Kept in memory only: after a restart the kept
+/// sign-in is tried once more.
+static REFUSED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Whether the instance refused the refresh of `stored` in this run.
+fn refused(stored: &str) -> bool {
+    REFUSED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| r == stored)
+}
+
+/// Set `stored` aside: its refresh was refused. Logged once.
+fn set_refused(stored: &str) {
+    let mut list = REFUSED.lock().unwrap_or_else(|e| e.into_inner());
+    if !list.iter().any(|r| r == stored) {
+        list.push(stored.to_owned());
+        nj_base::eventlog::log("peertube: the instance refused the sign-in; browsing as a visitor until you sign in again");
+    }
+}
+
 /// The `Authorization` header for `client`'s next call, refreshing the tokens first when they are
 /// due; `None` for a visitor. `force` refreshes whatever the clock says (the instance refused the
 /// access token). **Blocking** when it refreshes.
+///
+/// A sign-in whose refresh the instance refused ([`set_refused`]) sends nothing from then on, as
+/// a visitor's does.
 pub(crate) fn bearer(client: &Client, force: bool) -> Result<Option<String>, ApiError> {
     let stored = client.current_token();
     let Some(token) = Token::parse(&stored) else { return Ok(None) };
+    if refused(&stored) {
+        return Ok(None);
+    }
     if !force && !token.due(now()) {
         return Ok(Some(format!("Authorization: Bearer {}", token.access)));
     }
@@ -250,17 +277,37 @@ pub(crate) fn bearer(client: &Client, force: bool) -> Result<Option<String>, Api
             return Ok(Some(format!("Authorization: Bearer {}", t.access)));
         }
     }
-    let fresh = refresh(client, &token).inspect_err(|e| {
-        nj_base::eventlog::log(&format!("peertube: could not refresh the sign-in ({e:?}); signing in again will be needed"));
-    })?;
+    let fresh = match refresh(client, &token) {
+        Ok(fresh) => fresh,
+        // Refused outright: the sign-in is over for this run.
+        Err(ApiError::Unauthorized) => {
+            set_refused(&stored);
+            return Ok(None);
+        }
+        Err(e) => {
+            nj_base::eventlog::log(&format!("peertube: could not refresh the sign-in ({e:?}); trying again on a later request"));
+            return Err(e);
+        }
+    };
     adopt(client, &stored, &fresh);
     nj_base::eventlog::log("peertube: the sign-in was refreshed");
     Ok(Some(format!("Authorization: Bearer {}", fresh.access)))
 }
 
-/// Whether `client` is signed in to an account (not a visitor).
+/// Set `client`'s sign-in aside for this run: the instance refused even a freshly refreshed access
+/// token, so it will refuse the next one too ([`set_refused`]).
+pub(crate) fn give_up(client: &Client) {
+    let stored = client.current_token();
+    if Token::parse(&stored).is_some() {
+        set_refused(&stored);
+    }
+}
+
+/// Whether `client` is signed in to an account (not a visitor): it holds an account's tokens, and
+/// the instance has not refused them in this run.
 pub(crate) fn signed_in(client: &Client) -> bool {
-    Token::parse(&client.current_token()).is_some()
+    let stored = client.current_token();
+    Token::parse(&stored).is_some() && !refused(&stored)
 }
 
 /// Tell the instance to forget the access token (sign-out). Best effort: a failure is logged.
@@ -422,5 +469,112 @@ mod tests {
         let answer: Value = serde_json::from_slice(&right.body).unwrap();
         assert!(Token::parse(answer["AccessToken"].as_str().unwrap()).is_some(), "the account's tokens: {answer}");
         assert_eq!(*otps.lock().unwrap(), ["", "111111", "123456"], "the code goes in its header, spaces dropped");
+    }
+
+    /// A local server standing in for an instance, answering each request by its path with
+    /// `answer(path) -> (status line, JSON)`. Its port, and a count of the token requests it saw.
+    fn stand_in(answer: fn(&str) -> (&'static str, Value)) -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let tokens = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = tokens.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut c) = conn else { return };
+                let mut req = Vec::new();
+                let mut b = [0u8; 4096];
+                let head_end = loop {
+                    let Ok(n) = c.read(&mut b) else { break None };
+                    if n == 0 { break None; }
+                    req.extend_from_slice(&b[..n]);
+                    if let Some(i) = req.windows(4).position(|w| w == b"\r\n\r\n") { break Some(i + 4); }
+                };
+                let Some(head_end) = head_end else { continue };
+                let head = String::from_utf8_lossy(&req[..head_end]).to_string();
+                let length: usize = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0))).unwrap_or(0);
+                while req.len() < head_end + length {
+                    let Ok(n) = c.read(&mut b) else { break };
+                    if n == 0 { break; }
+                    req.extend_from_slice(&b[..n]);
+                }
+                let path = head.split(' ').nth(1).unwrap_or("").to_string();
+                if path.starts_with("/api/v1/users/token") {
+                    seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                }
+                let (status, body) = answer(&path);
+                let text = body.to_string();
+                let _ = c.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).as_bytes());
+            }
+        });
+        (port, tokens)
+    }
+
+    /// An instance that grants tokens for the right password and refuses every signed-in request
+    /// with them, refreshes included (`401` / `400`).
+    fn refusing_instance(path: &str) -> (&'static str, Value) {
+        if path.starts_with("/api/v1/oauth-clients/local") {
+            ("200 OK", json!({ "client_id": "cid", "client_secret": "cs" }))
+        } else if path.starts_with("/api/v1/users/token") {
+            // The password grant is granted; a refresh is refused (the request body says which,
+            // but a refused refresh is all a later call can get).
+            ("200 OK", json!({ "access_token": "a", "refresh_token": "r", "expires_in": 86400 }))
+        } else if path.starts_with("/api/v1/users/me") {
+            ("401 Unauthorized", json!({ "code": "unauthorized_request", "status": 401 }))
+        } else if path.starts_with("/api/v1/videos") {
+            ("200 OK", json!({ "total": 0, "data": [] }))
+        } else {
+            ("404 Not Found", json!({}))
+        }
+    }
+
+    /// **A sign-in the app cannot name is not adopted**: the password is accepted, but the account
+    /// cannot then be read with the new token (asked twice); the sign-in screen hears so, with the
+    /// account request's status, rather than opening Home as someone who looks signed out.
+    #[test]
+    fn a_password_whose_account_cannot_be_read_is_refused_with_its_status() {
+        let (port, tokens) = stand_in(refusing_instance);
+        let _serial = nj_base::testlock::serial();
+        super::super::set_active_for_test(true);
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let client = crate::catalog::Client::for_test(origin, "");
+        let body = json!({ "Username": "ana", "Pw": "secret" }).to_string();
+        let reply = super::super::gateway::answer(&client, "/Users/AuthenticateByName", Method::Post, Some(body.as_bytes())).expect("answered");
+        super::super::set_active_for_test(false);
+        assert_eq!(reply.status, 502);
+        assert_eq!(crate::jf::auth::account_unread_error_for_test(&reply.body), Some(crate::jf::auth::AuthError::AccountUnread(401)));
+        assert_eq!(tokens.load(std::sync::atomic::Ordering::SeqCst), 1, "one password grant, no refresh");
+        assert_eq!(crate::jf::auth::account_unread_error_for_test(b"{}"), None);
+    }
+
+    /// **A refused sign-in is tried once, not on every call**: an instance that refuses the
+    /// account's token and then its refresh ends the sign-in for this run. The call goes on as a
+    /// visitor's, later calls send no token and spend no refresh, and the app no longer counts
+    /// itself signed in; a new sign-in is a new credential, and is tried.
+    #[test]
+    fn a_refused_sign_in_is_set_aside_for_the_run() {
+        fn refuses_refreshes(path: &str) -> (&'static str, Value) {
+            if path.starts_with("/api/v1/users/token") {
+                ("400 Bad Request", json!({ "code": "invalid_grant" }))
+            } else {
+                refusing_instance(path)
+            }
+        }
+        let (port, tokens) = stand_in(refuses_refreshes);
+        let _serial = nj_base::testlock::serial();
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let held = Token { access: "a".into(), refresh: format!("r-{port}"), expires_at: now() + 86400 }.encode();
+        let client = crate::catalog::Client::for_test(origin, &held);
+        assert!(signed_in(&client));
+        let first = super::super::api::get(&client, "/users/me/history/videos", &[]);
+        assert!(first.is_err(), "the account's own list is not a visitor's");
+        assert!(!signed_in(&client), "set aside");
+        assert_eq!(bearer(&client, true).unwrap(), None, "no token is sent any more, even when asked to refresh");
+        let videos = super::super::api::get(&client, "/videos", &[]);
+        assert!(videos.is_ok(), "browsing goes on as a visitor: {videos:?}");
+        assert_eq!(tokens.load(std::sync::atomic::Ordering::SeqCst), 1, "one refresh in all");
+        let again = Token { access: "b".into(), refresh: format!("s-{port}"), expires_at: now() + 86400 }.encode();
+        client.set_token(&again);
+        assert!(signed_in(&client), "a new sign-in is tried afresh");
     }
 }

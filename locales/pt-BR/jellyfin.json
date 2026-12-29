@@ -19,7 +19,7 @@
   "jellyfin.subtitles.back": "Voltar às faixas",
   "jellyfin.login.title": "Entrar no PeerTube",
   "jellyfin.login.server_intro": "Digite o endereço da sua instância PeerTube, o mesmo que você abre no navegador.",
-  "jellyfin.login.credentials_intro": "Entre com sua conta nesta instância, ou deixe usuário e senha vazios para navegar como visitante.",
+  "jellyfin.login.credentials_intro": "Entre com sua conta neste servidor ou continue como visitante, sem conta.",
   "jellyfin.login.quick_connect_intro": "Em um celular ou computador conectado ao PeerTube, abra seu perfil, escolha Quick Connect e digite este código.",
   "jellyfin.login.server_label": "Endereço do servidor",
   "jellyfin.login.server_hint": "videos.example.org",
@@ -38,7 +38,7 @@
   "jellyfin.login.error_unreachable": "Nada respondeu nesse endereço. Confira o endereço e se o servidor está em execução.",
   "jellyfin.login.error_not_jellyfin": "Algo respondeu nesse endereço, mas não é um servidor PeerTube.",
   "jellyfin.login.error_not_set_up": "Este servidor não terminou a configuração. Termine-a primeiro em um navegador.",
-  "jellyfin.login.error_credentials": "Não funcionou. Confira usuário e senha, ou deixe ambos vazios.",
+  "jellyfin.login.error_credentials": "Não deu certo. Confira o nome de usuário e a senha ou continue como visitante.",
   "jellyfin.login.error_quick_connect_off": "O Quick Connect está desativado neste servidor. Entre com sua senha.",
   "jellyfin.login.error_refused": "O servidor recusou a solicitação (erro {status}).",
   "jellyfin.login.error_malformed": "O servidor enviou uma resposta que este app não entende.",
@@ -126,5 +126,7 @@
     "one": "{count} vídeo",
     "many": "{count} vídeos",
     "other": "{count} vídeos"
-  }
+  },
+  "jellyfin.login.continue_visitor": "Continuar como visitante",
+  "jellyfin.login.error_account_unread": "Senha aceita, mas o servidor não abriu sua conta (erro {status})."
 }

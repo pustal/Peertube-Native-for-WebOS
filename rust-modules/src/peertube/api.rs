@@ -66,13 +66,20 @@ fn send_json(client: &Client, method: Method, path: &str, body: &Value) -> Resul
 }
 
 /// One call, with the account's credential when `as_account` and there is one. A refused access
-/// token is refreshed once and the call made again.
+/// token is refreshed once and the call made again. When the instance refuses even the fresh
+/// one, the sign-in is set aside for this run (`auth::give_up`) and the call made as a visitor,
+/// so no later call spends a refresh on it again.
 fn call(client: &Client, full: &str, method: Method, body: Option<&[u8]>, as_account: bool) -> Result<Value, ApiError> {
     let auth = if as_account { super::auth::bearer(client, false)? } else { None };
     let reply = send(client, full, method, body, auth.as_deref()).ok_or(ApiError::Transport)?;
     if reply.status == 401 && auth.is_some() {
         let fresh = super::auth::bearer(client, true)?;
         let again = send(client, full, method, body, fresh.as_deref()).ok_or(ApiError::Transport)?;
+        if again.status == 401 && fresh.is_some() {
+            super::auth::give_up(client);
+            let visitor = send(client, full, method, body, None).ok_or(ApiError::Transport)?;
+            return read(visitor.status, &visitor.body, full);
+        }
         return read(again.status, &again.body, full);
     }
     read(reply.status, &reply.body, full)

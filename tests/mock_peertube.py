@@ -19,6 +19,13 @@ fetched and hash-checked by `--prepare`, which fetches only these), resized here
 (`$NJ_DEMO_CACHE/peertube`); `docs/screenshots/CREDITS.md` names each source and its licence. A
 video "plays" a clip of its own picture held still for its length: no film is copied.
 
+**An account**, for trying the signed-in paths: `demo` with the password `demo` signs in through
+PeerTube's OAuth password grant (`/oauth-clients/local`, `/users/token`), and its token reads
+`/users/me` and the signed-in lists (subscriptions, history, likes, its playlists: all empty but
+one subscription). `--fail-me STATUS` makes `/users/me` answer that status instead, as an instance
+that refuses it would; `--refuse-token` grants tokens that every signed-in request (and a refresh)
+then refuses. Nothing a screenshot scene asks for needs the account.
+
 Times are pinned (`NOW`), so every run answers byte-identically. A request it cannot answer is
 answered 404 and recorded in the server's `unknown` (printed as `UNHANDLED <path>` when run on its
 own), which the screenshot driver treats as a failure.
@@ -285,12 +292,64 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
-        # A view, or anything a visitor's app posts: accepted, nothing kept.
         length = int(self.headers.get("Content-Length", "0") or 0)
-        self.rfile.read(length)
-        if self.path.split("?")[0].endswith("/views"):
+        body = self.rfile.read(length).decode("utf-8", "replace")
+        path = self.path.split("?")[0]
+        if path.endswith("/views"):
+            # A view, as anyone's app posts it: accepted, nothing kept.
             return self.send(b"", 204)
+        if path == "/api/v1/users/token":
+            form = urllib.parse.parse_qs(body)
+            grant = form.get("grant_type", [""])[0]
+            if self.server.verbose:
+                print(f"POST {path} grant={grant} fields={sorted(form)} username={form.get('username', [''])[0]!r}", flush=True)
+            if form.get("client_id", [""])[0] != CLIENT["client_id"]:
+                return self.send({"code": "invalid_client"}, 400)
+            if grant == "password" and form.get("username", [""])[0] == ACCOUNT["username"] and form.get("password", [""])[0] == ACCOUNT["password"]:
+                return self.send(TOKENS)
+            if grant == "refresh_token" and form.get("refresh_token", [""])[0] == TOKENS["refresh_token"]:
+                if self.server.refuse_token:
+                    return self.send({"code": "invalid_grant", "detail": "Invalid refresh token"}, 400)
+                return self.send(TOKENS)
+            return self.send({"code": "invalid_grant", "detail": "Invalid credentials"}, 400)
+        if path == "/api/v1/users/revoke-token":
+            return self.send(b"", 200)
         self.unhandled()
+
+    def bearer(self):
+        """Whether the request carries the account's access token."""
+        return self.headers.get("Authorization", "") == f"Bearer {TOKENS['access_token']}"
+
+    def account_answer(self, p, q, inst):
+        """Answer a signed-in request under `/api/v1` (`p` without that prefix): `True` when `p`
+        is one (answered 401 without the account's token, as PeerTube does), `False` otherwise."""
+        if not (p.startswith("/users/me") or (p.startswith("/accounts/") and p.endswith("/ratings"))):
+            return False
+        self.answer_account(p, q, inst)
+        return True
+
+    def answer_account(self, p, q, inst):
+        """The answer to signed-in request `p` (see `account_answer`)."""
+        if not self.bearer() or self.server.refuse_token:
+            return self.send({"code": "unauthorized_request", "detail": "Token is invalid", "status": 401}, 401)
+        if p == "/users/me":
+            if self.server.fail_me:
+                return self.send({"detail": "refused by the test", "status": self.server.fail_me}, self.server.fail_me)
+            return self.send(ME)
+        if p == "/users/me/subscriptions":
+            return self.send(page([inst.channel(CHANNELS[0], full=True)], q))
+        if p == "/users/me/subscriptions/exist":
+            uris = q.get("uris", [""])[0].split(",") if q.get("uris") else q.get("uris[]", [])
+            return self.send({u: u.startswith(CHANNELS[0]["name"]) for u in uris if u})
+        if p == "/users/me/subscriptions/videos":
+            return self.send(page([inst.video(v) for v in VIDEOS if v["channel"] == 1], q))
+        if p == "/users/me/history/videos":
+            return self.send({"total": 0, "data": []})
+        if p.startswith("/users/me/videos/") and p.endswith("/rating"):
+            return self.send({"videoId": int(p.split("/")[4]), "rating": "none"})
+        if p.endswith("/ratings"):
+            return self.send({"total": 0, "data": []})
+        return self.unhandled()
 
     def unhandled(self):
         self.server.unknown.append(f"{self.command} {self.path}")
@@ -324,6 +383,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.unhandled()
         p = p[len("/api/v1"):]
         parts = [urllib.parse.unquote(x) for x in p.strip("/").split("/")]
+        if p == "/oauth-clients/local":
+            return self.send(CLIENT)
+        if self.account_answer(p, q, inst):
+            return
         if p == "/config":
             return self.send({"serverVersion": "7.1.0", "instance": INSTANCE, "signup": {"allowed": False},
                               "search": {"remoteUri": {"anonymous": False, "users": True}}})
@@ -386,19 +449,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 VIDEOS = build()
 
+#: The instance's OAuth client (`/oauth-clients/local`), the account's sign-in, and the tokens it
+#: is given. The tokens last a day, so no run refreshes them.
+CLIENT = {"client_id": "demo-client", "client_secret": "demo-secret"}
+ACCOUNT = {"username": "demo", "password": "demo"}
+TOKENS = {"token_type": "Bearer", "access_token": "demo-access", "refresh_token": "demo-refresh",
+          "expires_in": 86400, "refresh_token_expires_in": 1209600}
+#: `/users/me` for the account.
+ME = {"id": 7, "username": "demo", "email": "demo@demo.invalid", "role": {"id": 2, "label": "User"},
+      "account": {"id": 7, "name": "demo", "displayName": "Demo Viewer", "host": "127.0.0.1", "avatars": []},
+      "videoChannels": [], "nsfwPolicy": "do_not_list", "videosHistoryEnabled": True}
+
 
 def used_assets():
     """Every demo-library asset this instance shows."""
     return {v["asset"] for v in VIDEOS} | {c["asset"] for c in CHANNELS}
 
 
-def serve(port, verbose=False):
+def serve(port, verbose=False, fail_me=0, refuse_token=False):
     """Start the instance on loopback `port` (0: any free one) in a daemon thread; returns the
-    server, whose `unknown` lists every request it could not answer."""
+    server, whose `unknown` lists every request it could not answer. `fail_me`: a status
+    `/users/me` answers instead of the account (0: the account). `refuse_token`: the token
+    endpoint grants tokens that every signed-in request then refuses (401), refreshes too."""
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.unknown = []
     server.verbose = verbose
+    server.fail_me = fail_me
+    server.refuse_token = refuse_token
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -409,6 +487,10 @@ def main():
     ap.add_argument("--prepare", action="store_true",
                     help="fetch (if missing) and check this instance's pictures, derive every size of them and "
                          "the first video's clip, then exit")
+    ap.add_argument("--fail-me", type=int, default=0, metavar="STATUS",
+                    help="answer /users/me with this status instead of the account")
+    ap.add_argument("--refuse-token", action="store_true",
+                    help="grant tokens at sign-in, then refuse them on every signed-in request")
     args = ap.parse_args()
     if args.prepare:
         # Only this instance's pictures: fetched if missing, every one checked against its pin.
@@ -422,7 +504,7 @@ def main():
         clip(VIDEOS[0]["asset"], VIDEOS[0]["minutes"] * 60)
         print(f"mock_peertube: {len(VIDEOS)} videos prepared in {CACHE}")
         return
-    server = serve(args.port, verbose=True)
+    server = serve(args.port, verbose=True, fail_me=args.fail_me, refuse_token=args.refuse_token)
     print(f"mock_peertube: serving {len(VIDEOS)} videos on 127.0.0.1:{server.server_address[1]}", flush=True)
     threading.Event().wait()
 

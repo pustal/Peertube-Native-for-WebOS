@@ -11,6 +11,7 @@ import json
 import pathlib
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import mock_peertube
@@ -96,8 +97,49 @@ class Instance(unittest.TestCase):
     def test_an_unanswered_request_is_recorded_and_a_logo_lookup_is_not(self):
         self.assertEqual(self.status("/Items/10000000000019ee77ebe00000000000/Images/Logo?format=Png"), 404)
         self.assertEqual(self.server.unknown, [])
-        self.assertEqual(self.status("/api/v1/users/me"), 404)
-        self.assertEqual(self.server.unknown, ["GET /api/v1/users/me"])
+        self.assertEqual(self.status("/api/v1/plugins"), 404)
+        self.assertEqual(self.server.unknown, ["GET /api/v1/plugins"])
+
+    def post_form(self, path, fields):
+        data = urllib.parse.urlencode(fields).encode()
+        req = urllib.request.Request(self.base + path, data=data, method="POST",
+                                     headers={"Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            with OPENER.open(req, timeout=5) as reply:
+                return reply.status, json.loads(reply.read() or b"null")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"null")
+
+    def get_as(self, path, token):
+        req = urllib.request.Request(self.base + path, headers={"Authorization": f"Bearer {token}"})
+        try:
+            with OPENER.open(req, timeout=5) as reply:
+                return reply.status, json.loads(reply.read())
+        except urllib.error.HTTPError as e:
+            return e.code, None
+
+    def test_the_account_signs_in_and_reads_its_own_lists(self):
+        client = self.get("/api/v1/oauth-clients/local")
+        grant = {"client_id": client["client_id"], "client_secret": client["client_secret"], "grant_type": "password",
+                 "username": "demo", "password": "wrong"}
+        self.assertEqual(self.post_form("/api/v1/users/token", grant)[0], 400, "a wrong password")
+        status, tokens = self.post_form("/api/v1/users/token", dict(grant, password="demo"))
+        self.assertEqual(status, 200)
+        token = tokens["access_token"]
+        self.assertEqual(self.get_as("/api/v1/users/me", "nope")[0], 401, "no account without its token")
+        status, me = self.get_as("/api/v1/users/me", token)
+        self.assertEqual((status, me["account"]["name"]), (200, "demo"))
+        status, subs = self.get_as("/api/v1/users/me/subscriptions/videos?count=5", token)
+        self.assertEqual(status, 200)
+        self.assertTrue(subs["data"] and all(v["channel"]["name"] == "blender_studio" for v in subs["data"]))
+        self.assertEqual(self.get_as("/api/v1/users/me/history/videos", token), (200, {"total": 0, "data": []}))
+        self.assertEqual(self.get_as("/api/v1/accounts/demo/ratings?rating=like", token)[0], 200)
+        self.server.fail_me = 500
+        try:
+            self.assertEqual(self.get_as("/api/v1/users/me", token)[0], 500, "--fail-me")
+        finally:
+            self.server.fail_me = 0
+        self.assertEqual(self.server.unknown, [])
 
 
 class Manifest(unittest.TestCase):

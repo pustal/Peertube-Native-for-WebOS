@@ -281,6 +281,12 @@ fn user(me: Option<&Value>, server_id: &str) -> Value {
 /// `401`, with `jf::auth::TWO_FACTOR` in its body ([`two_factor_refusal`]) saying whether its one-time code (the body's
 /// `OneTimeCode`, which Jellyfin has no use for) is still to be typed or was wrong; the sign-in
 /// screen asks for it (`jf::auth::AuthError::NeedsCode`).
+///
+/// A right password is only adopted once the account it opens can be read with the new token
+/// (`/users/me`, asked again once after a short pause): a sign-in the app cannot name would look
+/// signed out while every signed-in request failed. Otherwise it answers `502` with
+/// `jf::auth::ACCOUNT_UNREAD` and the account request's status in its body
+/// ([`account_unread_refusal`]), which the sign-in screen shows; the tokens are not kept.
 fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
     let username = req.body["Username"].as_str().unwrap_or("").trim();
     let password = req.body["Pw"].as_str().unwrap_or("");
@@ -295,13 +301,47 @@ fn authenticate(ctx: &Ctx<'_>, req: &Request) -> Answer {
         Err(auth::SignInError::BadCode) => return Ok(two_factor_refusal(crate::jf::auth::TWO_FACTOR_INVALID)),
         Err(auth::SignInError::Api(e)) => return Err(e),
     };
-    // The account, read with the new token (the client still holds the old credential until the
-    // sign-in screen adopts the answer).
+    match account_of(ctx, &token) {
+        Ok(me) => Ok(ok(json!({ "User": user(Some(&me), &ctx.server_id), "AccessToken": token.encode(), "ServerId": ctx.server_id }))),
+        Err(status) => {
+            nj_base::eventlog::log(&format!(
+                "peertube: the password was accepted, but the account could not be read (status {status}); not signing in"
+            ));
+            Ok(account_unread_refusal(status))
+        }
+    }
+}
+
+/// How long [`account_of`] waits before asking for the account a second time.
+const ACCOUNT_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The account `token` opens (`/users/me`), read with it directly: the client still holds the old
+/// credential until the sign-in screen adopts the answer. Asked a second time, after
+/// [`ACCOUNT_RETRY`], when the first answer is not the account. The last status when neither
+/// is (`0`: no answer at all).
+fn account_of(ctx: &Ctx<'_>, token: &auth::Token) -> Result<Value, i32> {
     let header = format!("Authorization: Bearer {}", token.access);
-    let reply = ctx.client.peertube_send("/api/v1/users/me", Method::Get, &[crate::http::ACCEPT_JSON, header.as_str()], None)
-        .ok_or(ApiError::Transport)?;
-    let me: Option<Value> = reply.ok().then(|| crate::http::compression::parse(&reply.body).ok()).flatten();
-    Ok(ok(json!({ "User": user(me.as_ref(), &ctx.server_id), "AccessToken": token.encode(), "ServerId": ctx.server_id })))
+    let mut last = 0;
+    for attempt in 0..2 {
+        if attempt > 0 {
+            std::thread::sleep(ACCOUNT_RETRY);
+        }
+        let Some(reply) = ctx.client.peertube_send("/api/v1/users/me", Method::Get, &[crate::http::ACCEPT_JSON, header.as_str()], None) else {
+            continue;
+        };
+        last = reply.status;
+        let me = reply.ok().then(|| crate::http::compression::parse::<Value>(&reply.body).ok()).flatten();
+        if let Some(me) = me.filter(|m| m["username"].is_string() || m["account"]["name"].is_string()) {
+            return Ok(me);
+        }
+    }
+    Err(last)
+}
+
+/// A sign-in refused because the account could not be read: `502`, and the account request's
+/// `status` under `jf::auth::ACCOUNT_UNREAD` (see [`authenticate`]).
+fn account_unread_refusal(status: i32) -> Reply {
+    Reply { status: 502, body: json!({ crate::jf::auth::ACCOUNT_UNREAD: status }).to_string().into_bytes(), peer_pin: None }
 }
 
 // ---- listings -------------------------------------------------------------------------------
