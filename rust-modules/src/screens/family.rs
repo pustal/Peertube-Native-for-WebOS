@@ -94,6 +94,8 @@ pub(crate) enum SettingsPage {
     Project,
     /// The developer's Ko-fi page, as an address and a QR code (`screens::legal`).
     Support,
+    /// The image cache's storage limit, usage and clearing (`screens::image_cache`).
+    ImageCache,
 }
 
 /// Which preference a [`SettingsPage::Picker`] edits. The parent page (`Playback` for the local ones,
@@ -168,6 +170,8 @@ impl ScreenArg for SettingsPage {
             // 114 to 143 and 146 to 150 were Native Stash's pages.
             SettingsPage::Project => 144,
             SettingsPage::Support => 145,
+            // Native Stash's number for the same page.
+            SettingsPage::ImageCache => 151,
         })
     }
     fn title(&self) -> Option<&str> {
@@ -206,7 +210,8 @@ impl LogicalState for SettingsPage {
             | SettingsPage::Privacy
             | SettingsPage::Legal
             | SettingsPage::About
-            | SettingsPage::RootBack => 0,
+            | SettingsPage::RootBack
+            | SettingsPage::ImageCache => 0,
             SettingsPage::Document(i) | SettingsPage::Preview(i) | SettingsPage::ConsentStage(i) => *i,
             SettingsPage::Picker(kind) => *kind as u8,
         });
@@ -218,6 +223,7 @@ impl LogicalState for SettingsPage {
             SettingsPage::Contribute => "contribute",
             SettingsPage::Project => "project",
             SettingsPage::Support => "support",
+            SettingsPage::ImageCache => "image-cache",
             SettingsPage::Playback => "playback",
             SettingsPage::AudioSubtitles => "audio-subtitles",
             SettingsPage::Favourites => "favourites",
@@ -379,6 +385,7 @@ mod tests {
             SettingsPage::Contribute,
             SettingsPage::Project,
             SettingsPage::Support,
+            SettingsPage::ImageCache,
             SettingsPage::Playback,
             SettingsPage::AudioSubtitles,
             SettingsPage::Favourites,

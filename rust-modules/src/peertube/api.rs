@@ -32,9 +32,33 @@ pub(crate) fn query(params: &[(&str, String)]) -> String {
 }
 
 /// `GET /api/v1{path}{query}` and its JSON answer, as the signed-in account when there is one.
+/// A request that lists videos ([`lists_videos`]) also carries the sensitive-videos choice
+/// ([`nsfw`]), as the web app's every list does.
 pub(crate) fn get(client: &Client, path: &str, params: &[(&str, String)]) -> Result<Value, ApiError> {
-    let full = format!("/api/v1{path}{}", query(params));
+    let mut params = params.to_vec();
+    if lists_videos(path) && !params.iter().any(|(k, _)| *k == "nsfw") {
+        params.push(("nsfw", nsfw().into()));
+    }
+    let full = format!("/api/v1{path}{}", query(&params));
     call(client, &full, Method::Get, None, true)
+}
+
+/// The `nsfw` filter of a list of videos: `"both"` when sensitive videos are shown
+/// (`Session::show_sensitive`, Settings), else `"false"`, which leaves them out. Sent on every
+/// list, so the instance's own default for visitors, or the account's own policy, does not decide.
+pub(crate) fn nsfw() -> &'static str {
+    if crate::catalog::session::peek().show_sensitive { "both" } else { "false" }
+}
+
+/// Whether `path` lists videos and takes PeerTube's `nsfw` filter: all of them, a search, a
+/// channel's, an account's, and the account's subscriptions. Not a playlist's, a history or
+/// likes: what the viewer put there themselves.
+pub(crate) fn lists_videos(path: &str) -> bool {
+    let path = path.split('?').next().unwrap_or(path);
+    matches!(path, "/videos" | "/search/videos" | "/users/me/subscriptions/videos")
+        || ((path.starts_with("/video-channels/") || path.starts_with("/accounts/"))
+            && path.ends_with("/videos")
+            && path.matches('/').count() == 3)
 }
 
 /// [`get`] without the account's credential, whoever is signed in: for the few calls that must
@@ -112,6 +136,22 @@ fn read(status: i32, body: &[u8], path: &str) -> Result<Value, ApiError> {
 
 #[cfg(test)]
 mod tests {
+    /// Every list of videos takes the `nsfw` filter; a single video, a playlist's entries, the
+    /// history and the likes do not.
+    #[test]
+    fn the_sensitive_videos_filter_goes_on_every_list_of_videos() {
+        for path in ["/videos", "/search/videos", "/video-channels/films@example.org/videos", "/accounts/ana/videos",
+                     "/users/me/subscriptions/videos", "/videos?start=0"] {
+            assert!(lists_videos(path), "{path}");
+        }
+        for path in ["/videos/42", "/videos/42/comment-threads", "/video-playlists/7/videos", "/users/me/history/videos",
+                     "/accounts/ana/ratings", "/video-channels/films/video-playlists", "/videos/categories"] {
+            assert!(!lists_videos(path), "{path}");
+        }
+        let _g = nj_base::testlock::serial();
+        assert_eq!(nsfw(), "false", "hidden unless Settings shows them");
+    }
+
     use super::*;
 
     #[test]

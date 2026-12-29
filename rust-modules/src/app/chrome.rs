@@ -17,6 +17,9 @@ pub(crate) struct ChromeSnapshot {
     /// The current server's Home has an On Now shelf, so it has Live TV ([`Self::note_live_tv`]).
     live_tv: bool,
     tabs_have_live: bool,
+    /// The kept instances the strip's instance tabs were built from (Native PeerTube), as
+    /// [`instance_tabs`] reads them: a sign-in kept, dropped or switched to rebuilds the strip.
+    tabs_instances: Vec<(String, bool)>,
     profile_generation: Option<u32>,
     session_watch: crate::catalog::session::VisibleSessionWatch,
     labels: Vec<String>,
@@ -26,6 +29,55 @@ pub(crate) struct ChromeSnapshot {
     initial: std::ffi::CString,
     name: std::ffi::CString,
     name_w: f32,
+}
+
+/// The longest an instance tab's name runs before it is cut short, in characters.
+const INSTANCE_TAB_CHARS: usize = 18;
+
+/// Native PeerTube's instance tabs, in the order the sign-ins are kept: each one's label (the
+/// instance's name, with the account's when two sign-ins share an instance, its address when
+/// another instance has the same name) and whether it is the current one. None without the
+/// PeerTube backend or a kept sign-in.
+fn instance_tabs() -> Vec<(String, bool)> {
+    if !crate::peertube::active() {
+        return Vec::new();
+    }
+    let roster = crate::jf::store::roster();
+    instance_labels(&roster.users, roster.active)
+}
+
+/// [`instance_tabs`] for the sign-ins `users`, `active` the current one's place.
+fn instance_labels(users: &[crate::jf::store::Stored], active: Option<usize>) -> Vec<(String, bool)> {
+    let name_of = |u: &crate::jf::store::Stored| {
+        if u.server_name.is_empty() { host_of(&u.server) } else { u.server_name.clone() }
+    };
+    users.iter().enumerate().map(|(i, u)| {
+        let name = name_of(u);
+        // Two sign-ins on one server tell apart by who; two servers that call themselves the
+        // same (every fresh install is "PeerTube") by where: the address alone, which the cut to
+        // INSTANCE_TAB_CHARS would otherwise lose behind the name.
+        let shared = users.iter().filter(|o| o.server == u.server).count() > 1;
+        let namesake = users.iter().any(|o| o.server != u.server && name_of(o) == name);
+        let label = if shared && !u.user_name.is_empty() {
+            format!("{name} \u{b7} {}", u.user_name)
+        } else if namesake {
+            host_of(&u.server)
+        } else {
+            name
+        };
+        let label = if label.chars().count() > INSTANCE_TAB_CHARS {
+            format!("{}\u{2026}", label.chars().take(INSTANCE_TAB_CHARS - 1).collect::<String>().trim_end())
+        } else {
+            label
+        };
+        (label, active == Some(i))
+    }).collect()
+}
+
+/// `server` as a person reads it: the address without its scheme or a trailing slash.
+fn host_of(server: &str) -> String {
+    let rest = server.split_once("://").map_or(server, |(_, rest)| rest);
+    rest.trim_end_matches('/').to_owned()
 }
 
 impl ChromeSnapshot {
@@ -69,8 +121,9 @@ impl ChromeSnapshot {
         let generation = directory.tabs_gen();
         // Live TV is a Jellyfin destination like Playlists: it needs the same signed-in server.
         let live = self.live_tv && playlists;
+        let instances = instance_tabs();
         if self.tabs_generation != Some(generation) || self.tabs_have_playlists != playlists
-            || self.tabs_have_live != live {
+            || self.tabs_have_live != live || self.tabs_instances != instances {
             self.labels.clear();
             self.keys.clear();
             self.labels.push(nj_platform::i18n::msg::browse_chrome_home().into());
@@ -99,6 +152,20 @@ impl ChromeSnapshot {
                 self.labels.push(nj_platform::i18n::msg::jellyfin_favourites_title().into());
                 self.keys.push(HomeTab::Favourites.strip_elem());
             }
+            // Native PeerTube: a tab for every kept instance (the current one marked), then *Add
+            // instance* — the web app's sidebar tabs, along the bar. Before Search, which the
+            // strip always draws last, as its icon.
+            if !instances.is_empty() {
+                for (i, (label, current)) in instances.iter().enumerate() {
+                    self.labels.push(if *current { format!("\u{2022} {label}") } else { label.clone() });
+                    self.keys.push(HomeTab::Instance(i as u8).strip_elem());
+                }
+                if instances.len() < crate::jf::store::MAX_USERS {
+                    self.labels.push("+".into());
+                    self.keys.push(HomeTab::AddInstance.strip_elem());
+                }
+            }
+            self.tabs_instances = instances;
             self.labels.push(String::new());
             self.keys.push(HomeTab::Search.strip_elem());
             self.widths = widgets::tab_widths(&self.labels, measure);
@@ -363,6 +430,49 @@ mod tests {
         for forbidden in ["crate::browse::", "crate::catalog::session::", "crate::screens::"] {
             assert!(!live.contains(forbidden),
                 "shared widgets must consume captured app projections, found {forbidden}");
+        }
+    }
+
+    fn kept(server: &str, name: &str, user: &str) -> crate::jf::store::Stored {
+        crate::jf::store::Stored { server: server.into(), server_name: name.into(), user_id: format!("{server}/{user}"),
+            user_name: user.into(), ..Default::default() }
+    }
+
+    /// One tab per kept sign-in, named for its instance, the current one marked; an instance with
+    /// no name yet shows its address.
+    #[test]
+    fn instance_tabs_name_each_instance_and_mark_the_current_one() {
+        let users = [kept("https://tube.example", "Tube", "ana"), kept("https://other.example/", "", "")];
+        assert_eq!(instance_labels(&users, Some(1)),
+            [("Tube".to_owned(), false), ("other.example".to_owned(), true)]);
+        assert!(instance_labels(&[], None).is_empty());
+    }
+
+    /// Two accounts on one instance tell apart by the account; two instances with one name (every
+    /// fresh install calls itself "PeerTube") by their addresses; a long name is cut short.
+    #[test]
+    fn instance_tabs_tell_namesakes_apart_and_stay_short() {
+        let users = [kept("https://a.example", "Tube", "ana"), kept("https://a.example", "Tube", "bo"),
+            kept("https://b.example", "PeerTube", ""), kept("https://c.example", "PeerTube", ""),
+            kept("https://d.example", "A very long instance name indeed", "")];
+        let labels: Vec<String> = instance_labels(&users, Some(0)).into_iter().map(|(l, _)| l).collect();
+        assert_eq!(labels[..4], ["Tube \u{b7} ana", "Tube \u{b7} bo", "b.example", "c.example"]);
+        assert_eq!(labels[4], "A very long insta\u{2026}");
+        assert!(labels.iter().all(|l| l.chars().count() <= INSTANCE_TAB_CHARS));
+    }
+
+    /// Every instance tab and *Add instance* map back to themselves from the strip, clear of the
+    /// fixed destinations' keys.
+    #[test]
+    fn instance_tab_keys_round_trip_through_the_strip() {
+        let tabs = (0..crate::jf::store::MAX_USERS as u8).map(HomeTab::Instance).chain([HomeTab::AddInstance]);
+        let mut seen = std::collections::BTreeSet::new();
+        for tab in tabs {
+            let elem = tab.strip_elem();
+            assert_eq!(HomeTab::from_strip_elem(elem), Some(tab), "{tab:?}");
+            assert!(seen.insert(elem), "{tab:?} shares a key");
+            assert_ne!(elem, HomeTab::Search.strip_elem());
+            assert_ne!(elem, HomeTab::Home.strip_elem());
         }
     }
 }

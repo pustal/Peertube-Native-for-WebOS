@@ -175,10 +175,10 @@ pub(crate) fn details(client: &Client, number: u64) -> Result<Value, ApiError> {
 }
 
 /// The videos Sepia Search finds for `q`, best match first, as items. Sensitive videos are left
-/// out (`nsfw=false`): the app has no setting for them, and a search across every instance is
-/// where the instance in use's own policy cannot apply. **Blocking.**
+/// out unless Settings shows them (`api::nsfw`), as on the instance in use: across every instance,
+/// that instance's own policy cannot apply. **Blocking.**
 pub(crate) fn search(client: &Client, q: &str, count: i64, server_id: &str) -> Result<Vec<Value>, ApiError> {
-    let query = super::api::query(&[("search", q.to_string()), ("count", count.to_string()), ("sort", "-match".into()), ("nsfw", "false".into())]);
+    let query = super::api::query(&[("search", q.to_string()), ("count", count.to_string()), ("sort", "-match".into()), ("nsfw", super::api::nsfw().into())]);
     let page = get_json(client, &format!("{}/search/videos{query}", sepia()))?;
     Ok(page["data"].as_array().into_iter().flatten()
         .filter(|v| v["isLive"].as_bool() != Some(true))

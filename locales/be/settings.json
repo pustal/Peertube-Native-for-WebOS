@@ -321,5 +321,22 @@
   "settings.links.support_title": "Падтрымаць на Ko-fi",
   "settings.links.support_detail": "Падабаецца Native PeerTube? Пачастуйце pustal кавай.",
   "settings.links.support_subtitle": "Native PeerTube бясплатны. Дзякуй за падтрымку!",
-  "settings.links.support_caption": "Адсканіруйце тэлефонам, каб адкрыць Ko-fi."
+  "settings.links.support_caption": "Адсканіруйце тэлефонам, каб адкрыць Ko-fi.",
+  "settings.image_cache.title": "Кэш выяў",
+  "settings.image_cache.detail": "Выявы, захаваныя на гэтым тэлевізары.",
+  "settings.image_cache.limit": "Ліміт сховішча",
+  "settings.image_cache.off": "Не захоўваць (толькі памяць)",
+  "settings.image_cache.mb": "{mb} MB",
+  "settings.image_cache.recommended": "{mb} MB (рэкамендуецца)",
+  "settings.image_cache.value_off": "Не захоўваецца",
+  "settings.image_cache.clear": "Ачысціць кэш выяў",
+  "settings.image_cache.clear_detail": "Выдаляе захаваныя выявы; яны загрузяцца зноў.",
+  "settings.image_cache.reading": "Чытаю, што захавана…",
+  "settings.image_cache.usage": "Выкарыстана {used} з {limit}, выяў: {pictures}.",
+  "settings.image_cache.usage_off": "На гэтым тэлевізары нічога не захоўваецца; выявы загружаюцца кожны раз, калі паказваюцца.",
+  "settings.image_cache.copy": "Выявы захоўваюцца, каб адразу з'яўляцца; калі дасягнуты ліміт, першымі выдаляюцца тыя, што паказваліся найдаўжэй таму.",
+  "settings.image_cache.cleared": "Кэш выяў ачышчаны.",
+  "settings.image_cache.not_saved": "Ліміт ужо дзейнічае, але яго не ўдалося захаваць на наступны раз.",
+  "settings.sensitive.title": "Паказваць адчувальныя відэа",
+  "settings.sensitive.detail": "Відэа з пазнакай пра гвалт, аголенасць і г. д."
 }

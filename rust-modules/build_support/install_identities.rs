@@ -9,11 +9,19 @@
 
 use std::path::{Path, PathBuf};
 
-/// DB8 `_id`s upstream PlxNative (`com.beb.plxnative*`) writes into its own private kinds. DB8
-/// IDs are global across every kind on the TV, so an install that reuses one cannot read or write
-/// its state while PlxNative is also installed (issue #39: `get` refused with -3963). They may only
-/// appear here as a `legacy_object_id`, the id an older Native PeerTube build migrates away from.
-const UPSTREAM_OBJECT_IDS: [&str; 3] = ["plxstate.stable", "plxstate.debug", "plxstate.night"];
+/// DB8 `_id`s other apps write into their own private kinds: upstream PlxNative's
+/// (`com.beb.plxnative*`), Native Jelly's and Native Stash's, which Native PeerTube is forked from.
+/// DB8 IDs are global across every kind on the TV, so an install that reuses one cannot read or
+/// write its state while that app is also installed (issue #39: `get` refused with -3963; and Native
+/// PeerTube through 0.16.1, whose `njstate.*` ids were Native Jelly's, so beside Native Jelly its
+/// sign-in and settings never saved). They may only appear here as a `legacy_object_id`, the id an
+/// older Native PeerTube build migrates away from — the migration finds it only inside Native
+/// PeerTube's own kind.
+const UPSTREAM_OBJECT_IDS: [&str; 9] = [
+    "plxstate.stable", "plxstate.debug", "plxstate.night",
+    "njstate.stable", "njstate.debug", "njstate.night",
+    "nsstate.stable", "nsstate.debug", "nsstate.night",
+];
 
 /// Packaging owns the identities; generating the schema here makes adding an install update
 /// the client and helper together, without a Python interpreter in the Rust build or on the TV.
@@ -46,7 +54,7 @@ pub fn emit(path: &Path) {
         );
         assert!(
             !UPSTREAM_OBJECT_IDS.contains(&object),
-            "DB8 object_id {object:?} for flavor {name} is upstream PlxNative's; pick an unshared id"
+            "DB8 object_id {object:?} for flavor {name} belongs to another app; pick an unshared id"
         );
         // The id an earlier release stored this flavor's record under; the helper moves it once.
         let legacy = identity["legacy_object_id"].as_str();

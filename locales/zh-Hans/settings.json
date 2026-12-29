@@ -309,5 +309,22 @@
   "settings.links.support_title": "在 Ko-fi 上支持",
   "settings.links.support_detail": "喜欢 Native PeerTube 的话，请 pustal 喝杯咖啡。",
   "settings.links.support_subtitle": "Native PeerTube 免费。感谢你的支持！",
-  "settings.links.support_caption": "用手机扫描以打开 Ko-fi。"
+  "settings.links.support_caption": "用手机扫描以打开 Ko-fi。",
+  "settings.image_cache.title": "图片缓存",
+  "settings.image_cache.detail": "保存在这台电视上的图片。",
+  "settings.image_cache.limit": "存储上限",
+  "settings.image_cache.off": "不保存（仅内存）",
+  "settings.image_cache.mb": "{mb} MB",
+  "settings.image_cache.recommended": "{mb} MB（推荐）",
+  "settings.image_cache.value_off": "不保存",
+  "settings.image_cache.clear": "清除图片缓存",
+  "settings.image_cache.clear_detail": "删除已保存的图片，之后会重新下载。",
+  "settings.image_cache.reading": "正在读取已保存的内容…",
+  "settings.image_cache.usage": "已用 {used}，上限 {limit}，共 {pictures} 张图片。",
+  "settings.image_cache.usage_off": "这台电视上不保存任何图片；每次显示时都会重新下载。",
+  "settings.image_cache.copy": "图片会被保存以便立即显示；达到上限时，最久未显示的图片会先被删除。",
+  "settings.image_cache.cleared": "图片缓存已清除。",
+  "settings.image_cache.not_saved": "上限已生效，但无法保存到下次。",
+  "settings.sensitive.title": "显示敏感视频",
+  "settings.sensitive.detail": "标记为暴力、裸露或其他敏感内容的视频。"
 }

@@ -317,5 +317,22 @@
   "settings.links.support_title": "Apoyar en Ko-fi",
   "settings.links.support_detail": "Si te gusta Native PeerTube, invita a pustal a un café.",
   "settings.links.support_subtitle": "Native PeerTube es gratis. ¡Gracias por tu apoyo!",
-  "settings.links.support_caption": "Escanea con el móvil para abrir Ko-fi."
+  "settings.links.support_caption": "Escanea con el móvil para abrir Ko-fi.",
+  "settings.image_cache.title": "Caché de imágenes",
+  "settings.image_cache.detail": "Imágenes guardadas en este televisor.",
+  "settings.image_cache.limit": "Límite de almacenamiento",
+  "settings.image_cache.off": "No guardar (solo memoria)",
+  "settings.image_cache.mb": "{mb} MB",
+  "settings.image_cache.recommended": "{mb} MB (recomendado)",
+  "settings.image_cache.value_off": "Sin guardar",
+  "settings.image_cache.clear": "Vaciar caché de imágenes",
+  "settings.image_cache.clear_detail": "Borra las imágenes guardadas; se descargan de nuevo.",
+  "settings.image_cache.reading": "Leyendo lo guardado…",
+  "settings.image_cache.usage": "{used} de {limit} usados, {pictures} imágenes.",
+  "settings.image_cache.usage_off": "No se guarda nada en este televisor; las imágenes se descargan cada vez que se muestran.",
+  "settings.image_cache.copy": "Las imágenes se guardan para mostrarse al instante; al llegar al límite, se borran primero las vistas hace más tiempo.",
+  "settings.image_cache.cleared": "Se vació la caché de imágenes.",
+  "settings.image_cache.not_saved": "El límite se aplica ya, pero no se pudo guardar para la próxima vez.",
+  "settings.sensitive.title": "Mostrar vídeos sensibles",
+  "settings.sensitive.detail": "Violencia, desnudos y otros vídeos sensibles."
 }

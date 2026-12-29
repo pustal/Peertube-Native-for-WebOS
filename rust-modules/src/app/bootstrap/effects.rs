@@ -27,7 +27,9 @@ fn home_command(command: &crate::screens::registry::HomeCmd) -> Value {
         HomeCmd::FocusGrid { row,col } => json!({"focus_grid":[row,col]}),
         HomeCmd::Hero => json!("hero"),
         HomeCmd::FocusStrip(tab) => json!({"focus_strip":match tab {
-            HomeTab::Home => "home", HomeTab::Movies => "movies", HomeTab::Shows => "shows", HomeTab::Search => "search", HomeTab::Playlists => "playlists", HomeTab::Others => "others", HomeTab::LiveTv => "livetv", HomeTab::Favourites => "favourites" }}),
+            HomeTab::Home => json!("home"), HomeTab::Movies => json!("movies"), HomeTab::Shows => json!("shows"), HomeTab::Search => json!("search"), HomeTab::Playlists => json!("playlists"), HomeTab::Others => json!("others"), HomeTab::LiveTv => json!("livetv"), HomeTab::Favourites => json!("favourites"),
+            // Native PeerTube's instance tabs, by position in the kept sign-ins.
+            HomeTab::Instance(i) => json!({"instance": i}), HomeTab::AddInstance => json!("add_instance") }}),
         HomeCmd::Flip(delta) => json!({"flip":delta}),
         HomeCmd::SelectHero(index) => json!({"select_hero":index}),
         HomeCmd::PinHero(index) => json!({"pin_hero":index}),

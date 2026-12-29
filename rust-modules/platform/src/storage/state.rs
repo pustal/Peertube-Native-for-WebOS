@@ -18,8 +18,12 @@ pub const LEDGER_CAPACITY: usize = 16;
 // Compatibility: DB8 `_id`s are global across every kind on the TV. Through v0.10.0 the installs
 // used plxstate.{stable,debug,night}, the same ids upstream PlxNative writes into its own private
 // kinds, so whichever app was installed second could not read its state (-3963, issue #39). They
-// now use njstate.{stable,debug,night}; each flavor's `legacy_object_id` is its old id, which the
-// helper moves once (`Backend::migrate_legacy`) and then deletes so upstream can use it again.
+// then used njstate.{stable,debug,night} — which are Native Jelly's, the app Native PeerTube (through
+// Native Stash) is forked from, so through Native PeerTube 0.16.1 a TV with Native Jelly installed
+// refused every read and write the same way (Native Stash had the same fault through 0.17.2, and now
+// uses nsstate.*). Native PeerTube now uses ptstate.{stable,debug,night}; each flavor's
+// `legacy_object_id` is its njstate id, which the helper moves once (`Backend::migrate_legacy`,
+// found only inside Native PeerTube's own kind) and then deletes.
 // On webOS 4.10.2 a 16-byte ID failed get with -995 (generated base64 ID), and an 18-byte ID
 // failed put with -3968 ("Invalid _id length"); custom IDs stay within 1..=15 bytes.
 // Flavor is serialized as snake_case. An old binary rejects the unknown "nightly" variant
@@ -1022,12 +1026,13 @@ mod tests {
 
     #[test]
     fn exact_ids_and_key_names() {
-        assert_eq!(Flavor::Stable.object_id().as_bytes(), b"njstate.stable");
-        assert_eq!(Flavor::Debug.object_id().as_bytes(), b"njstate.debug");
-        assert_eq!(Flavor::Nightly.object_id().as_bytes(), b"njstate.night");
-        assert_eq!(Flavor::Stable.legacy_object_id(), Some("plxstate.stable"));
-        assert_eq!(Flavor::Debug.legacy_object_id(), Some("plxstate.debug"));
-        assert_eq!(Flavor::Nightly.legacy_object_id(), Some("plxstate.night"));
+        // Native PeerTube's own ids; the njstate ones it used through 0.16.1 are Native Jelly's.
+        assert_eq!(Flavor::Stable.object_id().as_bytes(), b"ptstate.stable");
+        assert_eq!(Flavor::Debug.object_id().as_bytes(), b"ptstate.debug");
+        assert_eq!(Flavor::Nightly.object_id().as_bytes(), b"ptstate.night");
+        assert_eq!(Flavor::Stable.legacy_object_id(), Some("njstate.stable"));
+        assert_eq!(Flavor::Debug.legacy_object_id(), Some("njstate.debug"));
+        assert_eq!(Flavor::Nightly.legacy_object_id(), Some("njstate.night"));
         assert_eq!(Flavor::Stable.object_id().len(), 14);
         assert_eq!(Flavor::Debug.object_id().len(), 13);
         assert_eq!(Flavor::Nightly.object_id().len(), 13);

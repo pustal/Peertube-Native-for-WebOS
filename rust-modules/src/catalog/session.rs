@@ -604,11 +604,21 @@ pub struct Session {
     /// **The clock at the top right** (`appkit::wall_clock`). Install-wide, off unless asked for.
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     pub(crate) show_clock: bool,
+    /// **The image cache's storage limit**, in MB (Settings → Image cache; one of
+    /// `imgcache::LIMIT_CHOICES_MB`, 0 = keep nothing on storage). Install-wide. `None` until it is
+    /// chosen, so `imgcache::DEFAULT_LIMIT_MB` decides ([`Session::image_cache_mb`]).
+    #[serde(default, deserialize_with = "de_soft_opt_u32", skip_serializing_if = "Option::is_none")]
+    pub(crate) image_cache_mb: Option<u32>,
     /// **Native PeerTube: search all of PeerTube** — Search also asks Sepia Search
     /// (`peertube::remote`), a third party, which sees the words searched. Install-wide, off
     /// unless asked for.
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     pub(crate) sepia_search: bool,
+    /// **Native PeerTube: show sensitive videos** — the ones their uploaders marked as sensitive
+    /// (violence, nudity…). Off, every list asks the instance to leave them out (`nsfw=false`,
+    /// `peertube::api`), as the web app does by default. Install-wide, off unless asked for.
+    #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) show_sensitive: bool,
     /// Ask the server for gzip on the Jellyfin API. `None` until the switch is used, so
     /// [`COMPRESS_LIBRARY_DATA_DEFAULT`] decides ([`Session::compress_library_data`]).
     #[serde(default, deserialize_with = "de_soft_opt_bool", skip_serializing_if = "Option::is_none")]
@@ -791,8 +801,12 @@ struct CanonicalSessionPreferences {
     cinema_mode: bool,
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     show_clock: bool,
+    #[serde(default, deserialize_with = "de_soft_opt_u32", skip_serializing_if = "Option::is_none")]
+    image_cache_mb: Option<u32>,
     #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
     sepia_search: bool,
+    #[serde(default, deserialize_with = "de_soft_bool", skip_serializing_if = "std::ops::Not::not")]
+    show_sensitive: bool,
     #[serde(default, deserialize_with = "de_soft_opt_bool", skip_serializing_if = "Option::is_none")]
     compress_library_data: Option<bool>,
     #[serde(default, deserialize_with = "de_soft_subtitle_tone")]
@@ -862,6 +876,8 @@ impl Default for CanonicalSessionPreferences {
             cinema_mode: false,
             show_clock: false,
             sepia_search: false,
+            show_sensitive: false,
+            image_cache_mb: None,
             compress_library_data: None,
             subtitle_tone: SubtitleTone::White,
             subtitle_size: SubtitleSize::Medium,
@@ -938,6 +954,8 @@ fn split_public(session: &Session) -> Result<nj_platform::storage::state::Public
         cinema_mode: session.cinema_mode,
         show_clock: session.show_clock,
         sepia_search: session.sepia_search,
+        show_sensitive: session.show_sensitive,
+        image_cache_mb: session.image_cache_mb,
         compress_library_data: session.compress_library_data,
         subtitle_tone: session.subtitle_tone,
         subtitle_size: session.subtitle_size,
@@ -1026,6 +1044,8 @@ pub(crate) fn join_canonical(
         cinema_mode: preferences.cinema_mode,
         show_clock: preferences.show_clock,
         sepia_search: preferences.sepia_search,
+        show_sensitive: preferences.show_sensitive,
+        image_cache_mb: preferences.image_cache_mb,
         compress_library_data: preferences.compress_library_data,
         subtitle_tone: preferences.subtitle_tone,
         subtitle_size: preferences.subtitle_size,
@@ -1073,6 +1093,8 @@ fn public_session(public: &nj_platform::storage::state::PublicPayload) -> Sessio
         cinema_mode: preferences.cinema_mode,
         show_clock: preferences.show_clock,
         sepia_search: preferences.sepia_search,
+        show_sensitive: preferences.show_sensitive,
+        image_cache_mb: preferences.image_cache_mb,
         compress_library_data: preferences.compress_library_data,
         subtitle_tone: preferences.subtitle_tone,
         subtitle_size: preferences.subtitle_size,
@@ -2697,6 +2719,15 @@ where
     Ok(serde_json::Value::deserialize(d).ok().and_then(|v| v.as_bool()))
 }
 
+/// An optional small number: anything but a non-negative integer that fits degrades to unset
+/// rather than failing the enclosing [`Session`].
+fn de_soft_opt_u32<'de, D>(d: D) -> Result<Option<u32>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(serde_json::Value::deserialize(d).ok().and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok()))
+}
+
 /// A preference switch: garbage degrades to off rather than failing the enclosing [`Session`].
 fn de_soft_bool<'de, D>(d: D) -> Result<bool, D::Error>
 where
@@ -2979,6 +3010,10 @@ impl Session {
     pub(crate) fn back_hides_controls(&self) -> BackHidesControls { self.back_hides_controls }
     pub(crate) fn compress_library_data(&self) -> bool {
         self.compress_library_data.unwrap_or(COMPRESS_LIBRARY_DATA_DEFAULT)
+    }
+    /// The image cache's storage limit in MB: the one chosen, else the default.
+    pub(crate) fn image_cache_mb(&self) -> u32 {
+        self.image_cache_mb.unwrap_or(nj_platform::imgcache::DEFAULT_LIMIT_MB)
     }
     pub(crate) fn with_back_hides_controls(&self, value: BackHidesControls) -> Self {
         let mut next = self.clone(); next.back_hides_controls = value; next
@@ -6636,6 +6671,20 @@ mod playback_navigation_preferences_tests {
     /// Sepia Search sends the words searched to a third party, so it is off unless the switch
     /// is used, and a stored *on* survives every way the session is written and read back.
     #[test]
+    fn show_sensitive_is_opt_in_and_survives_the_split_and_join() {
+        for json in ["{}", r#"{"show_sensitive":"yes"}"#, r#"{"show_sensitive":null}"#] {
+            let session: Session = serde_json::from_str(json).unwrap();
+            assert!(!session.show_sensitive, "{json}");
+            assert!(!serde_json::to_string(&session).unwrap().contains("show_sensitive"));
+        }
+        let session = Session { show_sensitive: true, ..Default::default() };
+        let (public, protected) = split_canonical(&session).unwrap();
+        for restored in [join_canonical(&public, &protected).unwrap(), public_session(&public)] {
+            assert!(restored.show_sensitive);
+        }
+    }
+
+    #[test]
     fn sepia_search_is_opt_in_and_survives_the_split_and_join() {
         for json in ["{}", r#"{"sepia_search":"unknown"}"#, r#"{"sepia_search":null}"#] {
             let session: Session = serde_json::from_str(json).unwrap();
@@ -6647,6 +6696,23 @@ mod playback_navigation_preferences_tests {
         for restored in [join_canonical(&public, &protected).unwrap(), public_session(&public),
             serde_json::from_str(&serde_json::to_string(&session).unwrap()).unwrap()] {
             assert!(restored.sepia_search);
+        }
+    }
+
+    #[test]
+    fn image_cache_limit_is_unset_until_chosen_and_survives_the_split_and_join() {
+        for json in ["{}", r#"{"image_cache_mb":"lots"}"#, r#"{"image_cache_mb":-5}"#, r#"{"image_cache_mb":null}"#] {
+            let session: Session = serde_json::from_str(json).unwrap();
+            assert_eq!(session.image_cache_mb, None, "{json}");
+            assert_eq!(session.image_cache_mb(), nj_platform::imgcache::DEFAULT_LIMIT_MB);
+            assert!(!serde_json::to_string(&session).unwrap().contains("image_cache_mb"));
+        }
+        for mb in [0, 25, 200] {
+            let session = Session { image_cache_mb: Some(mb), ..Default::default() };
+            let (public, protected) = split_canonical(&session).unwrap();
+            for restored in [join_canonical(&public, &protected).unwrap(), public_session(&public)] {
+                assert_eq!(restored.image_cache_mb(), mb, "0 (keep nothing) is a choice, not unset");
+            }
         }
     }
 

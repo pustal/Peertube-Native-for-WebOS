@@ -86,7 +86,8 @@ in to, the sign-in tokens each issued when you signed in to an account there, an
 identifier, in one file created with mode 0600. It never stores a password. It also keeps downloaded artwork (thumbnails and channel pictures, cached as
 bounded files for reuse across restarts); your Home library choices, recent searches, last library,
 sort choices and subtitle timing adjustments; your playback quality, Direct Play and app language
-preferences, and whether Search all of PeerTube is on; the channels it has shown you (each one's
+preferences, whether Search all of PeerTube and Show sensitive videos are on, and the image cache's
+size limit; the channels it has shown you (each one's
 number, name on its instance and picture paths, so a channel pinned to Home opens after a restart);
 and local technical logs: a small rotating event log and a bounded storage status
 snapshot. Where you stopped watching a video is kept in memory only, until the app closes; nothing

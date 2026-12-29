@@ -608,6 +608,10 @@ impl Bridge {
     pub(crate) fn hand_off_jf(&mut self, creds: crate::auth::ReadyCreds) {
         self.jf_ready = Some(creds);
     }
+    /// Whether a Jellyfin sign-in or switch is waiting for `follow_auth_landing`.
+    pub(crate) fn has_jf_handoff(&self) -> bool {
+        self.jf_ready.is_some()
+    }
     #[cfg(test)]
     pub(crate) fn take_jf_ready_for_test(&mut self) -> Option<crate::auth::ReadyCreds> { self.jf_ready.take() }
 
@@ -2805,6 +2809,21 @@ pub(crate) fn nav_tab(
         HomeTab::Favourites => {
             let Some(sid) = rig.chrome.playlist_server() else { return };
             AppArg::Favourites { sid }
+        }
+        // Native PeerTube's instance tabs: another instance is switched to as *Who's watching?*
+        // does (`jf_login::pick_user`, which carries on when it is the current one, so the
+        // current tab goes Home); *Add instance* opens the sign-in at its address.
+        HomeTab::Instance(index) => {
+            let current = crate::jf::store::roster().active == Some(usize::from(index));
+            if !current {
+                super::jf_login::pick_user(d, rig, usize::from(index));
+                return;
+            }
+            AppArg::Home
+        }
+        HomeTab::AddInstance => {
+            open_add_user(d, rig);
+            return;
         }
     };
     nav_peer(d, arg, ret);

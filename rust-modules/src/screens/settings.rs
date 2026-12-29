@@ -467,6 +467,7 @@ fn mount_page(
         SettingsPage::Favourites => Box::new(super::onboard::OnboardScreen::settings(entry, cx.views)),
         SettingsPage::Picker(kind) => Box::new(super::preferences::PickerPage::new(entry, kind)),
         SettingsPage::RootBack => Box::new(super::root_back::RootBackPage::new(entry)),
+        SettingsPage::ImageCache => Box::new(super::image_cache::ImageCachePage::new(entry)),
     }
 }
 
@@ -968,6 +969,10 @@ enum RootId {
     ShowClock,
     /// Native PeerTube: search all of PeerTube with Sepia Search.
     SepiaSearch,
+    /// Native PeerTube: list sensitive videos.
+    ShowSensitive,
+    /// The image cache (`screens::image_cache`).
+    ImageCache,
     CompressLibrary,
     RootBack,
     HoldAcceleration,
@@ -999,6 +1004,8 @@ impl FormId for RootId {
             RootId::ShowClock => 13,
             RootId::CompressLibrary => 14,
             RootId::SepiaSearch => 25,
+            RootId::ImageCache => 26,
+            RootId::ShowSensitive => 27,
             RootId::Privacy => 7,
             RootId::Legal => 8,
             RootId::About => 9,
@@ -1024,6 +1031,8 @@ enum Action {
     CinemaMode,
     ShowClock,
     SepiaSearch,
+    /// Native PeerTube: the sensitive-videos switch.
+    ShowSensitive,
     HoldAcceleration,
     CompressLibrary,
     /// A server's "connect without encryption" switch.
@@ -1044,6 +1053,7 @@ pub(crate) struct RootPage {
     pending_hold: Option<(bool, nj_base::storage_worker::TypedTicket<bool>)>,
     pending_compress: Option<(bool, nj_base::storage_worker::TypedTicket<bool>)>,
     pending_sepia: Option<(bool, nj_base::storage_worker::TypedTicket<bool>)>,
+    pending_sensitive: Option<(bool, nj_base::storage_worker::TypedTicket<bool>)>,
     /// The Jellyfin plaintext answers, by row — the `(row id, allowed)` each switch shows
     /// ([`jellyfin_row`]).
     plaintext_rows: Vec<(String, bool)>,
@@ -1062,6 +1072,7 @@ struct RootState {
     cinema_mode: bool,
     show_clock: bool,
     sepia_search: bool,
+    show_sensitive: bool,
     hold_acceleration: bool,
     compress_library: bool,
     language: nj_platform::i18n::Preference,
@@ -1076,6 +1087,8 @@ impl LogicalState for RootState {
         if self.cinema_mode { w.bool(true); }
         if self.show_clock { w.str("clock"); }
         if self.sepia_search { w.str("sepia_search"); }
+        // Named and written only when on, so every other root's digest is unchanged.
+        if self.show_sensitive { w.str("show_sensitive"); }
         // Written only when off, its non-default, and named so it cannot hash like the unnamed
         // switch above.
         if !self.compress_library { w.str("compress_library_data=off"); }
@@ -1146,6 +1159,10 @@ struct RootInputs {
     /// The server is a PeerTube instance (`peertube::active`): the *Search all of PeerTube*
     /// switch is shown.
     peertube: bool,
+    /// The image cache's storage limit in MB (`Session::image_cache_mb`), the Image cache row's value.
+    image_cache_mb: u32,
+    /// Native PeerTube: sensitive videos are listed (`Session::show_sensitive`).
+    show_sensitive: bool,
 }
 
 /// The Settings root as a [`Form`], built from plain arguments rather than `&self` — see
@@ -1269,6 +1286,28 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             Row::new(nj_platform::i18n::msg::settings_sepia_search_title())
                 .detail(nj_platform::i18n::msg::settings_sepia_search_detail())
                 .toggle(inputs.sepia_search),
+        )
+        // Native PeerTube: videos marked sensitive, left out of every list unless asked for.
+        .item_if(
+            signed_in && inputs.peertube,
+            RootId::ShowSensitive,
+            RowKind::Toggle,
+            Action::ShowSensitive,
+            Row::new(nj_platform::i18n::msg::settings_sensitive_title())
+                .detail(nj_platform::i18n::msg::settings_sensitive_detail())
+                .toggle(inputs.show_sensitive),
+        )
+        // How much of the pictures shown is kept on the TV's storage, which is small. Signed in
+        // only, like the clock: before that there are no pictures to keep.
+        .item_if(
+            signed_in,
+            RootId::ImageCache,
+            RowKind::Nav(SettingsPage::ImageCache),
+            Action::Door,
+            Row::new(nj_platform::i18n::msg::settings_image_cache_title())
+                .detail(nj_platform::i18n::msg::settings_image_cache_detail())
+                .value(super::registry::image_cache_limit_value(inputs.image_cache_mb))
+                .chevron(true),
         );
     let has_plaintext = signed_in && !inputs.plaintext.is_empty();
     let mut plaintext = FormSection::new(nj_platform::i18n::msg::settings_plaintext_section()).visible(has_plaintext);
@@ -1348,14 +1387,14 @@ impl RootPage {
             form: FormTable::new(super::registry::BAND),
             session_watch: Default::default(),
             session_snapshot: Default::default(),
-            pending_auto: None, pending_trailer: None, pending_cinema: None, pending_clock: None, pending_hold: None, pending_compress: None, pending_sepia: None,
+            pending_auto: None, pending_trailer: None, pending_cinema: None, pending_clock: None, pending_hold: None, pending_compress: None, pending_sepia: None, pending_sensitive: None,
             plaintext_rows: Vec::new(),
             pending_plaintext: None,
             grant_seen: crate::catalog::grant::revision(),
             state: RootState {
                 sel: RowKey(0),
                 auto_sign_in: false,
-                trailer_autoplay: true, cinema_mode: false, show_clock: false, sepia_search: false,
+                trailer_autoplay: true, cinema_mode: false, show_clock: false, sepia_search: false, show_sensitive: false,
                 hold_acceleration: true,
                 compress_library: crate::catalog::session::COMPRESS_LIBRARY_DATA_DEFAULT,
                 language: nj_platform::i18n::Preference::System,
@@ -1379,16 +1418,19 @@ impl RootPage {
         let cinema_mode = self.pending_cinema.as_ref().map_or_else(|| sess.cinema_mode, |(value, _)| *value);
         let show_clock = self.pending_clock.as_ref().map_or_else(|| sess.show_clock, |(value, _)| *value);
         let sepia_search = self.pending_sepia.as_ref().map_or_else(|| sess.sepia_search, |(value, _)| *value);
+        let show_sensitive = self.pending_sensitive.as_ref().map_or_else(|| sess.show_sensitive, |(value, _)| *value);
         let hold_acceleration = self.pending_hold.as_ref().map_or_else(|| sess.hold_acceleration(), |(value, _)| *value);
         let compress_library = self.pending_compress.as_ref().map_or_else(|| sess.compress_library_data(), |(value, _)| *value);
         // Several Plex Home profiles, or several Jellyfin users kept on this television: either
         // way there is a who's-watching screen for Automatically Sign In to skip.
         let multi_user = sess.home_users.len() > 1 || crate::jf::store::roster().users.len() > 1;
+        let image_cache_mb = sess.image_cache_mb();
         self.state.auto_sign_in = auto_sign_in;
         self.state.trailer_autoplay = trailer_autoplay;
         self.state.cinema_mode = cinema_mode;
         self.state.show_clock = show_clock;
         self.state.sepia_search = sepia_search;
+        self.state.show_sensitive = show_sensitive;
         self.state.hold_acceleration = hold_acceleration;
         self.state.compress_library = compress_library;
         self.state.language = nj_platform::i18n::saved_preference();
@@ -1397,6 +1439,8 @@ impl RootPage {
             signed_in, multi_user, library_count: directory.pinned_count() as i64,
             auto_sign_in, trailer_autoplay, cinema_mode, show_clock, sepia_search, hold_acceleration, compress_library, language: self.state.language, plaintext,
             peertube: crate::peertube::active(),
+            image_cache_mb,
+            show_sensitive,
         });
         let keep = self.form.selected_id().cloned();
         self.form.table.compact = false;
@@ -1511,6 +1555,14 @@ impl RootPage {
                 }
                 self.rebuild(directory);
             }
+            Action::ShowSensitive => {
+                let on = !self.state.show_sensitive;
+                if let Ok(ticket) = crate::catalog::session::queue_update_ticket(move |current|
+                    (current.show_sensitive != on).then(|| { let mut next = current.clone(); next.show_sensitive = on; next })) {
+                    self.pending_sensitive = Some((on, ticket));
+                }
+                self.rebuild(directory);
+            }
             Action::HoldAcceleration => {
                 let on = !self.state.hold_acceleration;
                 if let Ok(ticket) = crate::catalog::session::queue_update_ticket(move |current|
@@ -1572,7 +1624,7 @@ impl Machine<InnerHost> for RootPage {
             }
             ScreenEvent::Tick(t) => {
                 let mut landed = self.session_watch.changed();
-                for pending in [&mut self.pending_auto, &mut self.pending_trailer, &mut self.pending_cinema, &mut self.pending_clock, &mut self.pending_hold, &mut self.pending_compress, &mut self.pending_sepia] {
+                for pending in [&mut self.pending_auto, &mut self.pending_trailer, &mut self.pending_cinema, &mut self.pending_clock, &mut self.pending_hold, &mut self.pending_compress, &mut self.pending_sepia, &mut self.pending_sensitive] {
                     if pending.as_ref().is_some_and(|(_, ticket)| !matches!(ticket.try_recv(),
                         Err(std::sync::mpsc::TryRecvError::Empty))) {
                         // Read AFTER the receipt: the worker may have installed Locked/Blocked

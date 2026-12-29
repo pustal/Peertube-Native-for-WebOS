@@ -28,6 +28,7 @@ pub(crate) mod playlists;
 pub(crate) mod person_bio;
 pub(crate) mod comments_panel;
 pub(crate) mod home;
+pub(crate) mod image_cache;
 pub(crate) mod item_menu;
 pub(crate) mod library;
 pub(crate) mod search;

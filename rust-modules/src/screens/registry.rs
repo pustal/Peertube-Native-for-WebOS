@@ -440,7 +440,16 @@ pub(crate) enum HomeTab {
     LiveTv,
     /// The signed-in Jellyfin user's favourites ([`crate::screens::favourites`]).
     Favourites,
+    /// Native PeerTube: a kept instance's tab, by its position in the kept sign-ins
+    /// (`jf::store::Roster::users`). Choosing another switches to it, as *Who's watching?* does;
+    /// choosing the current one goes Home.
+    Instance(u8),
+    /// Native PeerTube: the tab after the instances, *Add instance* (the sign-in at its address).
+    AddInstance,
 }
+
+/// The first strip key of [`HomeTab::Instance`]: past every other tab's.
+const INSTANCE_STRIP_BASE: u32 = 20;
 
 impl HomeTab {
     pub(crate) fn library(kind: crate::browse::SecKind) -> Self {
@@ -458,13 +467,18 @@ impl HomeTab {
             Self::Others => 6,
             Self::LiveTv => 7,
             Self::Favourites => 8,
+            Self::AddInstance => 19,
+            Self::Instance(i) => INSTANCE_STRIP_BASE + i as u32,
         }
     }
 
     pub(crate) fn from_strip_elem(elem: u32) -> Option<Self> {
-        [Self::Home, Self::Movies, Self::Shows, Self::Search, Self::Playlists, Self::Others, Self::LiveTv,
-            Self::Favourites]
-            .into_iter().find(|tab| tab.strip_elem() == elem)
+        let instance = elem.checked_sub(crate::ui::dispatch::STRIP_BASE + INSTANCE_STRIP_BASE)
+            .filter(|&i| (i as usize) < crate::jf::store::MAX_USERS)
+            .map(|i| Self::Instance(i as u8));
+        instance.or_else(|| [Self::Home, Self::Movies, Self::Shows, Self::Search, Self::Playlists, Self::Others,
+            Self::LiveTv, Self::Favourites, Self::AddInstance]
+            .into_iter().find(|tab| tab.strip_elem() == elem))
     }
 }
 
@@ -729,6 +743,9 @@ impl nj_machine::machine::LogicalState for LibraryViewport {
 // screen global. The type lives in `crate::stores` (the data layer's `search` hit names it as its
 // route); this is the screens' spelling of it.
 pub(crate) use crate::stores::ContentArg;
+
+/// How the Settings row shows the image cache's limit (`screens::image_cache`).
+pub(crate) use crate::screens::image_cache::limit_value as image_cache_limit_value;
 
 /// Application payload on the container's return state. Focus itself remains engine-owned.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

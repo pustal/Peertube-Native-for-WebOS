@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.16.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.17.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Native PeerTube is **early**. Version 0.16.1 browses PeerTube instances with or 
 | — | Titles shown as text where a video has no title art, Native Stash's words (*scene*, *collection*, *studio*) replaced with PeerTube's, and screenshots in this README | **0.15.1** |
 | 15 | Suggested instances on the first sign-in step, as the web app has them, with PeerTube.org and TROM Videos always listed | **0.16.0** |
 | — | *Continue as a visitor* on the sign-in step; a sign-in whose account cannot be read is refused with the instance's status; a refused sign-in no longer stalls Home; *Switch server or account* always in the account menu | **0.16.1** |
+| 16 | A tab per instance in the top bar, as the web app's sidebar has them; **Show sensitive videos** and an **Image cache** page in Settings; sign-ins and settings kept under the app's own storage ids | **0.17.0** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 
@@ -52,7 +53,9 @@ Since PeerTube 7.1 an instance can also **split audio**: each resolution's file 
 - **Sorting and filters**: name, date, views and length; the genre filter lists the instance's categories.
 - **Video page**: thumbnail, description, date, length, category, tags, and the channel (which opens it); More like this shows other videos of the channel.
 - **Channels**: each opens with **Play** (carries on with a video stopped part-way, else the first one not yet watched), **Shuffle**, and its videos newest first, in parts of 100. Its videos play one after another, with **Previous** and **Next** in the player.
-- **Several instances**: *Add server or account* (account menu, or the tile on *Who's watching?*) signs in to another instance, or to another account (or as a visitor) on one already kept. Each keeps its own sign-in; *Switch server or account* (account menu) opens *Who's watching?*, which switches between them and names the instance under each person.
+- **Several instances**: the top bar has a tab for every instance you keep, as the web app's sidebar has them: the current one is marked with a dot, OK on another switches to it from any page, and **+** adds another instance (or another account, or a visitor, on one already kept). Each keeps its own sign-in. Two accounts on one instance are told apart by the account, two instances with the same name by their addresses. *Switch server or account* (account menu) also opens *Who's watching?*, which names the instance under each person.
+- **Sensitive videos**: videos their uploaders marked as sensitive (violence, nudity and the like) are left out of every list, as PeerTube does by default. **Show sensitive videos** (Settings) lists them, on every instance and in Sepia Search.
+- **Image cache** (Settings): how much of the artwork the app shows is kept on the TV — none (memory only), 25, 50 (recommended, the default), 100 or 200 MB — with what is stored now, and a button to clear it. Lowering the limit frees the space at once.
 - **Search** across the instance's videos and channels. With **Search all of PeerTube** on (Settings, off unless you turn it on), an **Across PeerTube** row adds the videos [Sepia Search](https://sepiasearch.org) finds on every instance it indexes; one the instance does not know opens and plays from its own instance, as a visitor (no like, channel link or account history for it). Sepia Search is run by Framasoft and sees what you search for; see [PRIVACY.md](PRIVACY.md).
 - **Player** (Native Jelly's): hardware decoding of the instance's videos, web videos and HLS alike, federated ones included (their files are played from their own instance), at the largest resolution the quality limit in Settings allows.
 - **Comments**: on a video's page, the footer's fourth column is **Comments**: how many there are and the newest one. OK on it opens a sheet of the newest 30, each with its author, date and how many replies it has, paged with UP/DOWN. The replies of the newest ten comments that have any (up to twenty each) are shown under them, indented. They are read-only.

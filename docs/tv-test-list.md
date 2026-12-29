@@ -19,6 +19,23 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.17.0 — instance tabs, sensitive videos, image cache
+
+TV: · webOS:
+
+- [ ] ★ **With Native Jelly installed too**: sign in to an instance with an account, restart the app:
+      still signed in? Change a setting, restart: kept? (0.16.x shared Native Jelly's storage.)
+- [ ] ★ Updating from 0.16.1 keeps your instances and sign-ins.
+- [ ] The top bar shows a tab per kept instance after Favourites, the current one with a dot, then **+**.
+- [ ] ★ OK on another instance's tab switches to it and its Home loads (no lasting *Loading your
+      library…*); the dot moves; back again works.
+- [ ] **+** opens *Add server or account*; adding one adds its tab.
+- [ ] Two instances named the same show their addresses; two accounts on one show the account.
+- [ ] Settings → **Show sensitive videos**, off: no video marked sensitive in Recent, Trending,
+      search or a channel. On: they appear (try an instance that has some), Sepia Search too.
+- [ ] Settings → **Image cache**: shows the limit (50 MB) and what is stored; Clear empties it;
+      *Don't store* keeps none after a restart; the choice survives a restart.
+
 ## 0.16.1 — an account is optional; refused sign-ins
 
 TV: · webOS:
