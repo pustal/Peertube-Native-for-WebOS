@@ -67,14 +67,15 @@ fn insert_date(obj: &mut Map<String, Value>, when: &str) {
 /// The library views. *Recent*, *Trending* and *Local* are movie libraries (each video is a
 /// title); *Channels* is a series library, because each channel is a series of videos
 /// ([`super::series`]). Signed in (`account`), *Subscriptions* (a movie library, first) and
-/// *Playlists* (a series library) join them.
-pub(crate) fn views(server_id: &str, account: bool) -> Vec<Value> {
+/// *Playlists* (a series library) join them; a visitor who follows channels on this TV
+/// (`following`) has *Subscriptions* too.
+pub(crate) fn views(server_id: &str, account: bool, following: bool) -> Vec<Value> {
     let view = |n: u64, name: &str, kind: &str| json!({
         "Id": ids::guid(Kind::View, n), "Name": name, "ServerId": server_id,
         "Type": "CollectionFolder", "CollectionType": kind, "IsFolder": true,
     });
     let mut list = Vec::new();
-    if account {
+    if account || following {
         list.push(view(ids::SUBSCRIPTIONS_VIEW, "Subscriptions", "movies"));
     }
     list.extend([

@@ -443,5 +443,8 @@
   "browse.library.match_all": "全部符合",
   "browse.library.genre_tag": "{genre} · {tag}",
   "browse.library.tag": "標籤",
-  "browse.kind.gallery": "圖庫"
+  "browse.kind.gallery": "圖庫",
+  "browse.detail.subscribe": "訂閱",
+  "browse.detail.unsubscribe": "取消訂閱",
+  "browse.detail.go_channel": "前往頻道"
 }

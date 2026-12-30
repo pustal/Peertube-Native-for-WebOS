@@ -2468,8 +2468,10 @@ struct SplitRead {
     layout: std::sync::Arc<crate::peertube::hls::Layout>,
     /// Where the demuxer is in the virtual file.
     voff: u64,
-    /// The audio fragment last fetched, by index: the demuxer reads one in several calls.
-    audio: Option<(usize, Vec<u8>)>,
+    /// The audio fragment being read, by index: the demuxer reads one in several calls.
+    audio: Option<(usize, std::sync::Arc<[u8]>)>,
+    /// The rendition's audio, read ahead in runs (`peertube::hls::AudioAhead`).
+    ahead: crate::peertube::hls::AudioAhead,
 }
 
 /// **Bytes appended to a progressive body in memory**: the file the demuxer sees is the real body
@@ -2885,7 +2887,7 @@ extern "C" fn split_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
             Source::Audio(index) => {
                 let fetched = s.split.as_ref().and_then(|v| v.audio.as_ref()).is_some_and(|(i, _)| i == index);
                 if !fetched {
-                    let Some(bytes) = crate::peertube::hls::audio_piece(&layout, *index) else {
+                    let Some(bytes) = s.split.as_ref().and_then(|v| v.ahead.get(*index)) else {
                         crate::player::log(&format!("ff: split audio fragment {index} could not be read"));
                         s.io_failed = true;
                         return AVERROR_IO;
@@ -5416,6 +5418,10 @@ fn hls_body_complete(declared_size: i64, delivered: i64) -> bool {
     declared_size < 0 || delivered >= declared_size
 }
 
+/// Fetch and demux one segment, and its sound segment when the sound comes apart
+/// ([`crate::hls::Segment::audio`], PeerTube's lives): the sound's access units join the
+/// picture's, timed on the same segment clock. A sound segment that fails leaves this segment
+/// without sound rather than stopping the playback.
 unsafe fn hls_demux_segment(
     segment: &crate::hls::Segment,
     auth: &crate::hls::InheritedAuth,
@@ -5424,6 +5430,40 @@ unsafe fn hls_demux_segment(
     net: &mut HlsNet,
     acodec: &str,
     acquisition: SegmentAcquisition,
+) -> Result<HlsSegmentOutput, HlsExit> {
+    let mut output = hls_demux_pass(segment, auth, clock, aq, net, acodec, acquisition, false)?;
+    let Some(sound) = segment.audio.as_deref() else { return Ok(output) };
+    // Non-adaptive: a live with its sound apart has no ladder (`SegmentAcquisition::for_cursor`).
+    match hls_demux_pass(sound, auth, clock, aq, net, acodec, SegmentAcquisition::for_cursor(None), true) {
+        Ok(sound) => {
+            output.aus.extend(sound.aus);
+            output.audio_tail_ns = sound.audio_tail_ns.or(output.audio_tail_ns);
+            output.transfer.bytes = output.transfer.bytes.saturating_add(sound.transfer.bytes);
+            output.transfer.active_us = output.transfer.active_us.saturating_add(sound.transfer.active_us);
+            output.transfer.total_us = output.transfer.total_us.saturating_add(sound.transfer.total_us);
+            output.transfer.audio_expected |= sound.transfer.audio_expected;
+            Ok(output)
+        }
+        Err(HlsExit::Aborted) => Err(HlsExit::Aborted),
+        Err(e) => {
+            crate::player::log(&format!("hls: sound segment={} failed ({e:?}); playing it without sound", sound.sequence));
+            Ok(output)
+        }
+    }
+}
+
+/// One fetch and demux: a segment's picture (and its sound, when muxed in), or with `sound_only`
+/// a sound segment alone, whose missing picture is then expected.
+#[allow(clippy::too_many_arguments)]
+unsafe fn hls_demux_pass(
+    segment: &crate::hls::Segment,
+    auth: &crate::hls::InheritedAuth,
+    clock: &mut crate::hls::SegmentClock,
+    aq: *mut AuQueue,
+    net: &mut HlsNet,
+    acodec: &str,
+    acquisition: SegmentAcquisition,
+    sound_only: bool,
 ) -> Result<HlsSegmentOutput, HlsExit> {
     // The ONE runtime for this fetch: the open and the `NotReady` wait below consult it as their
     // checkpoint, then it moves into the AVIO for the probe and body reads — never re-armed.
@@ -5554,14 +5594,19 @@ unsafe fn hls_demux_segment(
     let mut input = hls_input(src, size, aq, reserve_deadline, transport_watchdog, runtime)?;
     let probe_done = std::time::Instant::now();
     let streams = (*input.fmt).streams;
-    let vi = av_find_best_stream(
-        input.fmt,
-        AVMEDIA_TYPE_VIDEO,
-        -1,
-        -1,
-        std::ptr::null_mut(),
-        0,
-    );
+    // A sound segment's picture is in another segment: none is looked for.
+    let vi = if sound_only {
+        -1
+    } else {
+        av_find_best_stream(
+            input.fmt,
+            AVMEDIA_TYPE_VIDEO,
+            -1,
+            -1,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
     let ai = audio_stream_matching(input.fmt, acodec).unwrap_or_else(|| {
         av_find_best_stream(
             input.fmt,
@@ -5572,12 +5617,15 @@ unsafe fn hls_demux_segment(
             0,
         )
     });
-    if vi < 0 {
+    if vi < 0 && !sound_only {
         return Err(HlsExit::Failed("HLS segment has no video stream"));
     }
-    let vst = *streams.add(vi as usize);
-    let vcp = stream_codecpar(vst);
-    if (*vcp).codec_id != AV_CODEC_ID_H264 {
+    if sound_only && ai < 0 {
+        return Err(HlsExit::Failed("HLS sound segment has no audio stream"));
+    }
+    let vst = if vi >= 0 { *streams.add(vi as usize) } else { std::ptr::null_mut() };
+    let vcp = if vi >= 0 { stream_codecpar(vst) } else { std::ptr::null_mut() };
+    if vi >= 0 && (*vcp).codec_id != AV_CODEC_ID_H264 {
         return Err(HlsExit::Failed("HLS segment video is not H.264"));
     }
     let aac_adts = if ai >= 0 {
@@ -5590,9 +5638,8 @@ unsafe fn hls_demux_segment(
         None
     };
 
-    let video_width = (*vcp).width;
-    let video_height = (*vcp).height;
-    if video_width <= 0 || video_height <= 0 {
+    let (video_width, video_height) = if vi >= 0 { ((*vcp).width, (*vcp).height) } else { (0, 0) };
+    if !sound_only && (video_width <= 0 || video_height <= 0) {
         return Err(HlsExit::Failed("HLS segment has invalid video dimensions"));
     }
     let mut params = H264ParamSets::default();
@@ -5720,7 +5767,7 @@ unsafe fn hls_demux_segment(
         return Err(HlsExit::Failed("segment body ended before Content-Length"));
     }
 
-    if video_packets == 0 {
+    if video_packets == 0 && !sound_only {
         return Err(HlsExit::Failed(
             "HLS segment produced no video access units",
         ));
@@ -5891,6 +5938,9 @@ struct HlsCursor {
     declared_bps: u64,
     auth: crate::hls::InheritedAuth,
     media: crate::hls::Resource,
+    /// The sound's own media playlist when the master names it apart (PeerTube's lives): read at
+    /// each refresh after the variant's, its segments paired with the variant's by sequence.
+    audio: Option<crate::hls::Resource>,
     tracker: crate::hls::MediaTracker,
     pending: std::collections::VecDeque<crate::hls::Segment>,
     ended: bool,
@@ -5913,8 +5963,12 @@ fn hls_cursor_open(
 ) -> Result<HlsCursor, HlsExit> {
     let master_resource = crate::hls::Resource::new(origin.clone(), path)
         .map_err(|_| HlsExit::Failed("invalid HLS master URL"))?;
-    let auth = crate::hls::InheritedAuth::capture(&master_resource)
-        .map_err(|_| HlsExit::Failed("HLS master has no unique credential"))?;
+    let auth = match crate::hls::InheritedAuth::capture(&master_resource) {
+        Ok(auth) => auth,
+        // Native PeerTube's lives: a public master on the instance or its storage.
+        Err(crate::hls::Error::MissingCredential) if crate::peertube::active() => crate::hls::InheritedAuth::public(),
+        Err(_) => return Err(HlsExit::Failed("HLS master has no unique credential")),
+    };
     // Parsed against where the fetch LANDED: a redirected master's children are relative to it.
     let (master_text, master_ms, master_landed) =
         hls_fetch_text(&master_resource, &auth, aq, net, reserve)?;
@@ -5923,14 +5977,16 @@ fn hls_cursor_open(
         HlsExit::Failed("HLS master rejected")
     })?;
     crate::player::log(&format!(
-        "hls: master one-variant bandwidth={} fetch_ms={master_ms}",
-        master.variant.bandwidth
+        "hls: master one-variant bandwidth={} audio_apart={} fetch_ms={master_ms}",
+        master.variant.bandwidth,
+        master.audio.is_some()
     ));
     Ok(HlsCursor {
         publishes_duration,
         declared_bps: master.variant.bandwidth,
         auth,
         media: master.variant.resource,
+        audio: master.audio,
         tracker: crate::hls::MediaTracker::default(),
         pending: std::collections::VecDeque::new(),
         ended: false,
@@ -5989,6 +6045,71 @@ fn hls_start_index(cursor: &HlsCursor, media: &crate::hls::MediaPlaylist) -> Res
         return Err(HlsExit::Failed("HLS candidate does not start on the handoff boundary"));
     }
     Ok(index)
+}
+
+/// How many times the sound's playlist is read again for segments it does not list yet, and how
+/// long apart: PeerTube's live encoder writes the sound's playlist a moment after the picture's,
+/// so its newest segment is often not listed on the first read.
+const SOUND_CATCH_UP_TRIES: u32 = 4;
+const SOUND_CATCH_UP_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Give each of `segments` the sound segment of the same sequence number from the sound's own
+/// media playlist `audio` (read now, as the variant's just was, and again a few times while it
+/// lags behind the picture's). A sound playlist that cannot be read, or still lacks a sequence,
+/// leaves those segments without sound: the picture still plays. Only an abort stops here.
+fn hls_pair_audio(
+    audio: &crate::hls::Resource,
+    auth: &crate::hls::InheritedAuth,
+    segments: &mut [crate::hls::Segment],
+    aq: *mut AuQueue,
+    net: &mut HlsNet,
+    mut reserve: Option<&mut ReserveDeadlineState>,
+) -> Result<(), HlsExit> {
+    for attempt in 1..=SOUND_CATCH_UP_TRIES {
+        let unpaired = segments.iter().filter(|s| s.audio.is_none()).count();
+        if unpaired == 0 {
+            return Ok(());
+        }
+        if attempt > 1 {
+            // In short slices, so a teardown is not kept waiting.
+            let until = std::time::Instant::now() + SOUND_CATCH_UP_WAIT;
+            while std::time::Instant::now() < until {
+                // SAFETY: `aq` is the live queue this cursor's caller owns for the whole call.
+                if unsafe { crate::aq::aq_is_aborted(aq) } {
+                    return Err(HlsExit::Aborted);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        let listed = match hls_fetch_text(audio, auth, aq, net, reserve.as_deref_mut()) {
+            Ok((text, _, landed)) => crate::hls::parse_media(&landed, &text).map_err(|e| e.to_string()),
+            Err(HlsExit::Aborted) => return Err(HlsExit::Aborted),
+            Err(_) => Err("not read".to_owned()),
+        };
+        let listed = match listed {
+            Ok(media) => media.segments,
+            Err(why) => {
+                crate::player::log(&format!("hls: sound playlist {why}; {unpaired} segment(s) without sound"));
+                return Ok(());
+            }
+        };
+        let newest = listed.iter().map(|a| a.sequence).max().unwrap_or(0);
+        for segment in segments.iter_mut().filter(|s| s.audio.is_none()) {
+            if let Some(sound) = listed.iter().find(|a| a.sequence == segment.sequence) {
+                segment.audio = Some(Box::new(sound.clone()));
+            }
+        }
+        // Waiting helps only for segments newer than anything the sound lists yet.
+        let behind = segments.iter().any(|s| s.audio.is_none() && s.sequence > newest);
+        if !behind {
+            break;
+        }
+    }
+    let missing = segments.iter().filter(|s| s.audio.is_none()).count();
+    if missing > 0 {
+        crate::player::log(&format!("hls: sound playlist lacks {missing} segment(s); those play without sound"));
+    }
+    Ok(())
 }
 
 fn hls_cursor_next(
@@ -6052,6 +6173,9 @@ fn hls_cursor_next(
             total_ns / 1_000_000,
             refresh.end_list
         ));
+        if let Some(audio) = cursor.audio.clone() {
+            hls_pair_audio(&audio, &cursor.auth, &mut refresh.new_segments, aq, net, reserve.as_deref_mut())?;
+        }
         cursor.pending.extend(refresh.new_segments);
         cursor.ended = refresh.end_list;
         if cursor.pending.is_empty() && !cursor.ended {
@@ -9689,7 +9813,7 @@ pub(crate) fn demux(
                     heal: HealBudget::default(),
                     // A PeerTube split-audio rendition's virtual file, or a PeerTube HLS file's
                     // fragment index, when the adapter built one for it.
-                    split: split.map(|layout| SplitRead { layout, voff: 0, audio: None }),
+                    split: split.map(|layout| SplitRead { ahead: crate::peertube::hls::AudioAhead::new(layout.clone()), layout, voff: 0, audio: None }),
                     tail: if split_layout { None } else { crate::peertube::hls::tail_for(&url).map(|bytes| VirtualTail { bytes, away: false }) },
                 });
                 let buf = av_malloc(65536) as *mut u8;

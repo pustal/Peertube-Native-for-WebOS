@@ -661,6 +661,9 @@ impl Client {
         let path_with_token = if crate::peertube::active() {
             // PeerTube: the picture the item id names, as a path on the instance (no credential).
             peertube_path = crate::peertube::media::rewrite(self, path_with_token);
+            if crate::peertube::media::is_unmapped_artwork(path_with_token, &peertube_path) {
+                return ArtFetch::Status(404);
+            }
             peertube_path.as_str()
         } else {
             path_with_token
@@ -758,7 +761,11 @@ impl Client {
         if !self.may_send() { return ArtFetch::NoResponse; }
         let (path, headers): (String, Vec<&str>) = if crate::peertube::active() {
             // PeerTube: the picture's own path on the instance; a visitor sends no credential.
-            (crate::peertube::media::rewrite(self, path), Vec::new())
+            let rewritten = crate::peertube::media::rewrite(self, path);
+            if crate::peertube::media::is_unmapped_artwork(path, &rewritten) {
+                return ArtFetch::Status(404);
+            }
+            (rewritten, Vec::new())
         } else {
             (path.to_string(), headers.to_vec())
         };

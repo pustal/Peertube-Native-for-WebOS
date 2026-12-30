@@ -151,7 +151,7 @@ fn route(ctx: &Ctx<'_>, req: &Request) -> Answer {
         (Get, ["QuickConnect", "Enabled"]) => Ok(ok(json!(false))),
         (_, ["QuickConnect", ..]) => Ok(status(401)),
         (Get, ["UserViews"]) => {
-            let views = convert::views(&ctx.server_id, account::signed_in(ctx));
+            let views = convert::views(&ctx.server_id, account::signed_in(ctx), super::follows::any(ctx.server));
             let n = views.len() as i64;
             Ok(ok(convert::query_result(views, n, 0)))
         }
@@ -498,6 +498,10 @@ fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
             let list: Value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
             return Ok(ok(list["Items"].clone()));
         }
+        ids::SUBSCRIPTIONS_VIEW if !account::signed_in(ctx) => {
+            let feed = visitor_feed(ctx);
+            return Ok(ok(json!(feed.iter().take(limit as usize).filter_map(|v| ctx.video(v, view)).collect::<Vec<_>>())));
+        }
         ids::SUBSCRIPTIONS_VIEW => {
             let page = account::subscription_videos(ctx, 0, limit, "-publishedAt")?;
             return Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)));
@@ -569,10 +573,18 @@ fn resume(ctx: &Ctx<'_>, req: &Request) -> Answer {
 /// already a favourite movie, and is not listed twice. A visitor has neither. A request for both
 /// kinds gets the channels.
 fn favourites(ctx: &Ctx<'_>, req: &Request, series: bool, videos: bool) -> Answer {
-    if !account::signed_in(ctx) {
-        return Ok(ok(empty()));
-    }
     let (start, limit) = paging(req);
+    if !account::signed_in(ctx) {
+        // A visitor's favourite channels are those followed on this TV; likes need an account.
+        if !series {
+            return Ok(ok(empty()));
+        }
+        let followed = super::follows::channels(ctx.server);
+        let total = followed.len() as i64;
+        let rows = followed.iter().skip(start as usize).take(limit as usize)
+            .filter_map(|c| series::channel_series(ctx, c, None, true)).collect();
+        return Ok(ok(convert::query_result(rows, total, start)));
+    }
     if series {
         let page = account::subscriptions(ctx, start, limit)?;
         let (rows, total) = convert_rows(&page, |c| series::channel_series(ctx, c, None, true));
@@ -594,14 +606,30 @@ fn favourites(ctx: &Ctx<'_>, req: &Request, series: bool, videos: bool) -> Answe
 /// The *Subscriptions* library: the newest videos of the channels the account follows (empty for
 /// a visitor, who has none).
 fn subscriptions(ctx: &Ctx<'_>, req: &Request) -> Answer {
-    if !account::signed_in(ctx) {
-        return Ok(ok(empty()));
-    }
     let (start, limit) = paging(req);
+    if !account::signed_in(ctx) {
+        // Built on the TV from the channels followed here, newest first whatever was asked.
+        let feed = visitor_feed(ctx);
+        let total = feed.len() as i64;
+        let rows = feed.iter().skip(start as usize).take(limit as usize)
+            .filter_map(|v| ctx.video(v, ids::SUBSCRIPTIONS_VIEW)).collect();
+        return Ok(ok(convert::query_result(rows, total, start)));
+    }
     let (sort, _) = sort_of(req, ids::SUBSCRIPTIONS_VIEW);
     let page = account::subscription_videos(ctx, start, limit, &sort)?;
     let (rows, total) = convert_rows(&page, |v| ctx.video(v, ids::SUBSCRIPTIONS_VIEW));
     Ok(ok(convert::query_result(rows, total, start)))
+}
+
+/// A visitor's *Subscriptions*: the newest videos of the channels followed on this TV
+/// ([`super::follows::feed`]). **Blocking**: a request per followed channel, unless the feed was
+/// built in the last few minutes.
+fn visitor_feed(ctx: &Ctx<'_>) -> Vec<Value> {
+    let fetch = |handle: &str, count: i64| {
+        let path = format!("/video-channels/{}/videos", crate::catalog::urlenc_str(handle));
+        ctx.get(&path, &[("start", "0".to_string()), ("count", count.to_string()), ("sort", "-publishedAt".to_string())]).ok()
+    };
+    super::follows::feed(ctx.server, &fetch)
 }
 
 /// `GET /Items/Filters{,2}`: the filter menus. The first (*Genre*) lists the instance's
@@ -655,7 +683,7 @@ fn item_with(ctx: &Ctx<'_>, guid: &str, with_comments: bool) -> Answer {
             }
             Ok(row.map(ok).unwrap_or_else(|| status(404)))
         }
-        Kind::View => Ok(convert::views(&ctx.server_id, true).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
+        Kind::View => Ok(convert::views(&ctx.server_id, true, true).into_iter().find(|v| v["Id"].as_str() == Some(guid)).map(ok).unwrap_or_else(|| status(404))),
         Kind::Category | Kind::Playlist | Kind::User | Kind::Server => Ok(status(404)),
     }
 }
@@ -897,16 +925,17 @@ fn played(ctx: &Ctx<'_>, guid: &str, watched: bool) -> Answer {
 }
 
 /// `/UserFavoriteItems/{id}`: like a video (or stop liking it), or subscribe to a channel (or
-/// unsubscribe). A visitor has neither, so this answers `401`, the app's "sign in to do that".
+/// unsubscribe). A visitor subscribes on this TV ([`super::follows`]); a like needs an account,
+/// so a visitor's answers `401`, the app's "sign in to do that".
 fn favourite(ctx: &Ctx<'_>, guid: &str, on: bool) -> Answer {
-    if !account::signed_in(ctx) {
-        return Ok(status(401));
-    }
     if ids::number_of(guid, Kind::Remote).is_some() {
         // The account is on this instance, not on the one the video lives on.
         return Ok(status(404));
     }
     if let Some(video) = ids::video_of(guid) {
+        if !account::signed_in(ctx) {
+            return Ok(status(401));
+        }
         account::rate(ctx, video, on)?;
         return Ok(ok(json!({ "IsFavorite": on })));
     }

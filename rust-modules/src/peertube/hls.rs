@@ -20,8 +20,8 @@
 //! ([`merge_init`]: the video's, and the audio's renumbered as track 2), then has every fragment of
 //! both files in start-time order, and ends with an `mfra` indexing both tracks. The video's
 //! fragments are read from the network in order, at their own offsets; the audio's are read by
-//! range as the demuxer reaches them, renumbered ([`audio_piece`]). Both files are fragmented
-//! MP4 whose fragments count their data from their own `moof` (`default-base-is-moof`, which
+//! range, a run of fragments per request, ahead of the demuxer ([`AudioAhead`]), and renumbered.
+//! Both files are fragmented MP4 whose fragments count their data from their own `moof` (`default-base-is-moof`, which
 //! ffmpeg's HLS muxer writes), so a fragment plays wherever it is put.
 use super::media;
 use crate::http::Method;
@@ -52,6 +52,19 @@ pub(crate) struct MediaPlaylist {
     pub(crate) fragments: Vec<Fragment>,
 }
 
+/// Whether a variant's attributes (`RESOLUTION=WxH`) are PeerTube's resolution `height`: its
+/// height, or for a portrait picture its width, which is what PeerTube names its resolution by
+/// (a 768×1152 rendition is "768p").
+fn is_resolution(attrs: &str, height: i64) -> bool {
+    let Some((w, h)) = attrs.split(',').find_map(|a| a.strip_prefix("RESOLUTION="))
+        .and_then(|r| r.split_once('x'))
+        .and_then(|(w, h)| Some((w.parse::<i64>().ok()?, h.parse::<i64>().ok()?)))
+    else {
+        return false;
+    };
+    h == height || (w < h && w == height)
+}
+
 /// The variant of a master playlist for a resolution `height`, as the URI written in it. A
 /// rendition with an `AUDIO` group (its audio elsewhere) is not one file and is skipped: see
 /// [`split_variant_for`].
@@ -60,10 +73,8 @@ pub(crate) fn variant_for(master: &str, height: i64) -> Option<String> {
     while let Some(line) = lines.next() {
         let Some(attrs) = line.strip_prefix("#EXT-X-STREAM-INF:") else { continue };
         let uri = lines.by_ref().find(|l| !l.is_empty() && !l.starts_with('#'))?;
-        let res_height = attrs.split(',').find_map(|a| a.strip_prefix("RESOLUTION="))
-            .and_then(|r| r.split_once('x')).and_then(|(_, h)| h.parse::<i64>().ok());
         let split_audio = attrs.contains("AUDIO=");
-        if res_height == Some(height) && !split_audio {
+        if is_resolution(attrs, height) && !split_audio {
             return Some(uri.to_string());
         }
     }
@@ -79,9 +90,7 @@ pub(crate) fn split_variant_for(master: &str, height: i64) -> Option<(String, St
     while let Some(line) = lines.next() {
         let Some(attrs) = line.strip_prefix("#EXT-X-STREAM-INF:") else { continue };
         let uri = lines.by_ref().find(|l| !l.is_empty() && !l.starts_with('#'))?;
-        let res_height = attrs.split(',').find_map(|a| a.strip_prefix("RESOLUTION="))
-            .and_then(|r| r.split_once('x')).and_then(|(_, h)| h.parse::<i64>().ok());
-        if res_height == Some(height) {
+        if is_resolution(attrs, height) {
             if let Some(group) = attr(attrs, "AUDIO") {
                 video = Some((uri.to_string(), group));
                 break;
@@ -491,7 +500,7 @@ pub(crate) enum Source {
     Memory(std::sync::Arc<[u8]>),
     /// The video file (the one the player opened), from this offset.
     Video(u64),
-    /// The audio fragment at this index of [`Layout::audio`], renumbered ([`audio_piece`]).
+    /// The audio fragment at this index of [`Layout::audio`], renumbered ([`AudioAhead`]).
     Audio(usize),
 }
 
@@ -566,17 +575,118 @@ pub(crate) fn layout_for(url: &str) -> Option<std::sync::Arc<Layout>> {
     LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(u, _)| *u == k).map(|(_, l)| l.clone())
 }
 
-/// The audio fragment `index` of `layout`, read from its file and renumbered for the combined
-/// file. **Blocking**: one request of a fragment's length (tens of kilobytes). `None` when it
-/// could not be read, or is not the shape the layout was built for.
-pub(crate) fn audio_piece(layout: &Layout, index: usize) -> Option<Vec<u8>> {
-    let &(offset, len) = layout.audio.get(index)?;
-    let bytes = fetch(&layout.audio_url, Some((offset, offset + len - 1)))?;
-    if bytes.len() as u64 != len {
-        nj_base::eventlog::log(&format!("peertube: audio fragment {index} came back {} bytes, not {len}", bytes.len()));
+/// The bytes of the first run of audio fragments read after a start or a seek: small, so the
+/// picture comes back quickly.
+const AUDIO_RUN_FIRST: u64 = 192 * 1024;
+/// The bytes of every later run: about a minute of PeerTube's 128 kb/s audio, one request.
+const AUDIO_RUN: u64 = 1024 * 1024;
+/// How many fragments before the end of what is kept the next run is fetched, in the background.
+const AUDIO_AHEAD_FRAGMENTS: usize = 6;
+/// How many fragments behind the one being read are kept (the demuxer can step back a little).
+const AUDIO_KEPT_BEHIND: usize = 2;
+
+/// **A split rendition's audio, read ahead in runs.** Reading each audio fragment as the demuxer
+/// reaches it cost a request every few seconds of playback, made by the demuxer itself, so the
+/// picture stalled on each one (most of a second on object storage) and a seek paid it fragment
+/// by fragment. An audio file's fragments sit one after another, so one range request reads a run
+/// of them: a small one after a start or a seek, then about a minute's worth, the next run fetched
+/// on another thread before the reader gets there. What is kept stays a couple of runs long.
+pub(crate) struct AudioAhead {
+    layout: std::sync::Arc<Layout>,
+    shared: std::sync::Arc<Mutex<Ahead>>,
+}
+
+/// What [`AudioAhead`] holds: the fragments read (renumbered), and whether a run is on its way.
+#[derive(Default)]
+struct Ahead {
+    kept: std::collections::BTreeMap<usize, std::sync::Arc<[u8]>>,
+    fetching: bool,
+}
+
+impl AudioAhead {
+    pub(crate) fn new(layout: std::sync::Arc<Layout>) -> AudioAhead {
+        AudioAhead { layout, shared: std::sync::Arc::new(Mutex::new(Ahead::default())) }
+    }
+
+    /// Audio fragment `index`, renumbered. **Blocking** only when it is not already read: then
+    /// one request for a short run starting there. `None` when it could not be read.
+    pub(crate) fn get(&self, index: usize) -> Option<std::sync::Arc<[u8]>> {
+        let found = self.lock().kept.get(&index).cloned();
+        let piece = match found {
+            Some(piece) => piece,
+            None => {
+                let run = read_run(&self.layout, index, AUDIO_RUN_FIRST)?;
+                let mut ahead = self.lock();
+                ahead.kept.extend(run);
+                ahead.kept.get(&index).cloned()?
+            }
+        };
+        self.keep_from(index);
+        Some(piece)
+    }
+
+    /// Drop what is well behind `index`, and start the next run when the end of what is kept is
+    /// near.
+    fn keep_from(&self, index: usize) {
+        let next = {
+            let mut ahead = self.lock();
+            ahead.kept.retain(|&i, _| i + AUDIO_KEPT_BEHIND >= index);
+            // The first fragment missing after `index`, counting only the run `index` is in.
+            let mut next = index;
+            while ahead.kept.contains_key(&next) {
+                next += 1;
+            }
+            if ahead.fetching || next >= self.layout.audio.len() || next > index + AUDIO_AHEAD_FRAGMENTS {
+                return;
+            }
+            ahead.fetching = true;
+            next
+        };
+        let (layout, shared) = (self.layout.clone(), self.shared.clone());
+        let spawned = nj_base::task::spawn_small("audio-ahead", move || {
+            let run = read_run(&layout, next, AUDIO_RUN);
+            let mut ahead = shared.lock().unwrap_or_else(|e| e.into_inner());
+            ahead.fetching = false;
+            // Kept only when the reader is still about there: a seek elsewhere meanwhile makes it
+            // stale, and it would only take memory.
+            let reading = ahead.kept.keys().next().copied();
+            if let Some(run) = run.filter(|_| reading.is_some_and(|r| r + AUDIO_KEPT_BEHIND + AUDIO_AHEAD_FRAGMENTS + 1 >= next)) {
+                ahead.kept.extend(run);
+            }
+        });
+        if !spawned {
+            // No thread: the run is read when the reader reaches it instead.
+            self.lock().fetching = false;
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Ahead> {
+        self.shared.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The audio fragments of `layout` from `first` on that sit one after another in the file, up to
+/// about `budget` bytes (always at least one), read in one request and renumbered. **Blocking.**
+fn read_run(layout: &Layout, first: usize, budget: u64) -> Option<Vec<(usize, std::sync::Arc<[u8]>)>> {
+    let &(start, len) = layout.audio.get(first)?;
+    let (mut end, mut last) = (start + len, first);
+    while let Some(&(offset, len)) = layout.audio.get(last + 1) {
+        if offset != end || end - start + len > budget {
+            break;
+        }
+        end += len;
+        last += 1;
+    }
+    let bytes = fetch(&layout.audio_url, Some((start, end - 1)))?;
+    if bytes.len() as u64 != end - start {
+        nj_base::eventlog::log(&format!("peertube: audio fragments {first}–{last} came back {} bytes, not {}", bytes.len(), end - start));
         return None;
     }
-    renumber_audio(bytes)
+    (first..=last).map(|i| {
+        let (offset, len) = layout.audio[i];
+        let at = (offset - start) as usize;
+        renumber_audio(bytes[at..at + len as usize].to_vec()).map(|piece| (i, piece.into()))
+    }).collect()
 }
 
 /// Read a media playlist (the URL of the master it was named in, and the URI as written).
@@ -596,8 +706,14 @@ fn prepare_split(file_url: &str, master: &str, master_url: &str, height: i64) ->
         false
     };
     let Some((video_uri, audio_uri)) = split_variant_for(master, height) else { return fail("the master names no audio for it") };
-    let Some((video_list, video)) = read_playlist(master_url, &video_uri) else { return fail("its playlist is not one file's byte ranges") };
-    let Some((audio_list, audio)) = read_playlist(master_url, &audio_uri) else { return fail("the audio playlist is not one file's byte ranges") };
+    // The two playlists at once, and below the two files' heads: each is a round trip, and this
+    // runs while the viewer waits for the picture.
+    let (video_read, audio_read) = std::thread::scope(|scope| {
+        let audio = scope.spawn(|| read_playlist(master_url, &audio_uri));
+        (read_playlist(master_url, &video_uri), audio.join().ok().flatten())
+    });
+    let Some((video_list, video)) = video_read else { return fail("its playlist is not one file's byte ranges") };
+    let Some((audio_list, audio)) = audio_read else { return fail("the audio playlist is not one file's byte ranges") };
     if key(&resolve(&video_list, &video.file)) != key(file_url) {
         return fail("its playlist ranges over another file");
     }
@@ -615,7 +731,11 @@ fn prepare_split(file_url: &str, master: &str, master_url: &str, height: i64) ->
         fetch(url, Some((0, end - 1))).filter(|b| b.len() as u64 == end)
             .map(|b| (b[..m.init_len as usize].to_vec(), b[first.offset as usize..].to_vec()))
     };
-    let (Some((vinit, vfirst)), Some((ainit, afirst))) = (head(file_url, &video), head(&audio_url, &audio)) else {
+    let heads = std::thread::scope(|scope| {
+        let audio_head = scope.spawn(|| head(&audio_url, &audio));
+        (head(file_url, &video), audio_head.join().ok().flatten())
+    });
+    let (Some((vinit, vfirst)), Some((ainit, afirst))) = heads else {
         return fail("its initialisation segments could not be read");
     };
     if !relocatable(&vfirst) || !relocatable(&afirst) {
@@ -862,6 +982,12 @@ mod tests {
         assert_eq!(variant_for(SPLIT_MASTER, 720), None, "not one file");
         let no_audio = SPLIT_MASTER.replace("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\"", "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"other\"");
         assert_eq!(split_variant_for(&no_audio, 720), None, "its group names no audio");
+        // A portrait rendition is named by its width (PeerTube's "768p" is 768×1152).
+        let portrait = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Audio\",DEFAULT=YES,URI=\"p-0.m3u8\"\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=925266,RESOLUTION=768x1152,CODECS=\"avc1.64001f,mp4a.40.2\",AUDIO=\"audio\"\np-768.m3u8\n";
+        assert_eq!(split_variant_for(portrait, 768), Some(("p-768.m3u8".into(), "p-0.m3u8".into())));
+        assert_eq!(split_variant_for(portrait, 1152), Some(("p-768.m3u8".into(), "p-0.m3u8".into())), "or by its height");
+        assert!(!is_resolution("RESOLUTION=1280x720", 1280), "a landscape picture is never named by its width");
     }
 
     /// The combined initialisation segment has both tracks, the audio's as track 2, each with its
@@ -1059,10 +1185,20 @@ mod tests {
         let audio_pieces = layout.pieces.iter().filter(|p| matches!(p.source, Source::Audio(_))).count();
         let video_pieces = layout.pieces.iter().filter(|p| matches!(p.source, Source::Video(_))).count();
         assert_eq!((video_pieces, audio_pieces), (3, 3));
-        // The audio the player fetches is renumbered, its length unchanged.
-        let piece = audio_piece(&layout, 1).expect("fetched");
-        assert_eq!(piece.len() as u64, layout.audio[1].1);
-        assert!(relocatable(&piece));
+        // The audio the player reads is renumbered, its length unchanged, and read as a run: the
+        // first fragment asked for brings the ones after it in the same request.
+        let before = seen.lock().unwrap().len();
+        let ahead = AudioAhead::new(layout.clone());
+        for index in 0..3 {
+            let piece = ahead.get(index).expect("fetched");
+            assert_eq!(piece.len() as u64, layout.audio[index].1);
+            assert!(relocatable(&piece));
+        }
+        let audio_reads: Vec<String> = seen.lock().unwrap()[before..].to_vec();
+        let (from, to) = (layout.audio[0].0, layout.audio[2].0 + layout.audio[2].1 - 1);
+        assert_eq!(audio_reads, [format!("/hls/a1-0-fragmented.mp4 {from}-{to}")], "one request for the run");
+        // A fragment asked for again after a seek back is read again (only two are kept behind).
+        assert!(ahead.get(0).is_some());
         // A rendition whose master names no audio is not prepared.
         forget_all();
         assert!(!prepare(&format!("{base}/a1-720-fragmented.mp4"), &format!("{base}/master.m3u8"), 1080, true));

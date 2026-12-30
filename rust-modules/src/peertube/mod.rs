@@ -71,6 +71,7 @@ pub(crate) mod cache;
 pub(crate) mod comments;
 pub(crate) mod convert;
 pub(crate) mod directory;
+pub(crate) mod follows;
 pub(crate) mod gateway;
 pub(crate) mod hls;
 pub(crate) mod ids;

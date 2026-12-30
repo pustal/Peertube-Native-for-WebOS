@@ -475,5 +475,8 @@
   "browse.collection.order.release": "Por fecha de estreno",
   "browse.collection.order.title": "Por orden alfabético",
   "browse.collection.order.custom": "Orden personalizado",
-  "browse.kind.gallery": "Galería"
+  "browse.kind.gallery": "Galería",
+  "browse.detail.subscribe": "Suscribirse",
+  "browse.detail.unsubscribe": "Cancelar suscripción",
+  "browse.detail.go_channel": "Ir al canal"
 }

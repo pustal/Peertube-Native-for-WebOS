@@ -25,7 +25,9 @@ pub(crate) struct Resource {
 /// playlist values and their `Debug` output can never become a credential store.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct InheritedAuth {
-    token_pair: String,
+    /// The credential pair every request repeats; `None` for a public master (Native PeerTube's
+    /// lives, [`InheritedAuth::public`]), whose requests carry none.
+    token_pair: Option<String>,
 }
 
 /// Plex names the credential `X-Plex-Token`, Jellyfin `ApiKey`; a URL carries one or the other.
@@ -57,17 +59,30 @@ impl InheritedAuth {
             return Err(Error::MultipleCredentials);
         }
         Ok(Self {
-            token_pair: token_pair.to_owned(),
+            token_pair: Some(token_pair.to_owned()),
         })
+    }
+
+    /// No credential: a public master, whose playlists and segments are fetched as they are
+    /// named. Native PeerTube's lives only (`ff::hls_cursor_open`): their playlists are public
+    /// files, on the instance or its object storage, and no credential of the app's may go
+    /// there. A playlist that names a credential is then refused ([`Self::request_path`]).
+    pub(crate) fn public() -> Self {
+        Self { token_pair: None }
     }
 
     /// A request path for the same-origin transport. A playlist may repeat the route credential,
     /// but it may not replace it with another value.
     pub(crate) fn request_path(&self, resource: &Resource) -> Result<String, Error> {
+        let Some(token_pair) = self.token_pair.as_deref() else {
+            let names_one = resource.path.split_once('?')
+                .is_some_and(|(_, query)| query.split('&').any(is_token_pair));
+            return if names_one { Err(Error::CredentialChanged) } else { Ok(resource.path.clone()) };
+        };
         if let Some((_, query)) = resource.path.split_once('?') {
             let mut found = query.split('&').filter(|pair| is_token_pair(pair));
             if let Some(pair) = found.next() {
-                if pair != self.token_pair {
+                if pair != token_pair {
                     return Err(Error::CredentialChanged);
                 }
                 if found.next().is_some() {
@@ -81,7 +96,7 @@ impl InheritedAuth {
         } else {
             '?'
         };
-        Ok(format!("{}{separator}{}", resource.path, self.token_pair))
+        Ok(format!("{}{separator}{token_pair}", resource.path))
     }
 }
 
@@ -244,6 +259,11 @@ pub(crate) struct MasterPlaylist {
     pub(crate) source: Resource,
     pub(crate) version: Option<u32>,
     pub(crate) variant: Variant,
+    /// The media playlist of the variant's sound when the master names it apart
+    /// (`#EXT-X-MEDIA:TYPE=AUDIO`, the default one first): PeerTube's lives, whose variants carry
+    /// pictures only. Its segments are paired with the variant's by sequence number
+    /// ([`Segment::audio`]).
+    pub(crate) audio: Option<Resource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -368,6 +388,9 @@ pub(crate) struct Segment {
     pub(crate) sequence: u64,
     pub(crate) duration: Duration,
     pub(crate) resource: Resource,
+    /// The sound segment of the same sequence number, when the master names the sound apart
+    /// ([`MasterPlaylist::audio`]); demuxed after this one, into the same segment.
+    pub(crate) audio: Option<Box<Segment>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -524,6 +547,8 @@ pub(crate) fn parse_master(source: &Resource, text: &str) -> Result<MasterPlayli
     let mut independent_segments = false;
     let mut pending_bandwidth = None;
     let mut variant = None;
+    let mut audio = None;
+    let mut audio_is_default = false;
 
     for (line_no, line) in lines.into_iter().skip(1) {
         if line.is_empty() {
@@ -545,6 +570,17 @@ pub(crate) fn parse_master(source: &Resource, text: &str) -> Result<MasterPlayli
             }
             if let Some(value) = line.strip_prefix("#EXT-X-STREAM-INF:") {
                 pending_bandwidth = Some(parse_variant_bandwidth(value, line_no)?);
+            } else if let Some(value) = line.strip_prefix("#EXT-X-MEDIA:") {
+                let (uri, default) = parse_audio_rendition(value, line_no)?;
+                let resource = source.resolve(&uri)?;
+                if !path_without_query(&resource.path).ends_with(".m3u8") {
+                    return Err(Error::ChildIsNotPlaylist);
+                }
+                // The first default rendition wins; with none marked default, the first named.
+                if audio.is_none() || (default && !audio_is_default) {
+                    audio = Some(resource);
+                    audio_is_default = default;
+                }
             } else if let Some(value) = line.strip_prefix("#EXT-X-VERSION:") {
                 set_once(
                     &mut version,
@@ -596,6 +632,7 @@ pub(crate) fn parse_master(source: &Resource, text: &str) -> Result<MasterPlayli
         source: source.clone(),
         version,
         variant: variant.ok_or(Error::MissingVariant)?,
+        audio,
     })
 }
 
@@ -628,7 +665,9 @@ pub(crate) fn parse_media(source: &Resource, text: &str) -> Result<MediaPlaylist
         }
 
         if line.starts_with('#') {
-            if pending_duration.is_some() {
+            // Between a segment's EXTINF and its URI only its program date-time may come
+            // (PeerTube's live encoder writes it there; others write it before the EXTINF).
+            if pending_duration.is_some() && !line.starts_with("#EXT-X-PROGRAM-DATE-TIME:") {
                 return malformed(line_no, "segment URI must immediately follow EXTINF");
             }
             if let Some(value) = line.strip_prefix("#EXT-X-VERSION:") {
@@ -736,6 +775,7 @@ pub(crate) fn parse_media(source: &Resource, text: &str) -> Result<MediaPlaylist
             sequence,
             duration,
             resource,
+            audio: None,
         });
         pending_program_time = false;
     }
@@ -790,6 +830,24 @@ fn playlist_lines(text: &str) -> Result<Vec<(usize, &str)>, Error> {
 }
 
 fn parse_variant_bandwidth(value: &str, line: usize) -> Result<u64, Error> {
+    let mut bandwidth = None;
+    for (key, raw_value) in parse_attributes(value, line)? {
+        if key == "BANDWIDTH" {
+            if raw_value.starts_with('"') {
+                return malformed(line, "bandwidth must be an integer");
+            }
+            bandwidth = Some(parse_positive_u64(raw_value, line, "invalid bandwidth")?);
+        }
+    }
+    bandwidth.ok_or(Error::Malformed {
+        line,
+        reason: "variant has no bandwidth",
+    })
+}
+
+/// An attribute list (`KEY=value,KEY="quoted, value"`), checked as strictly as a variant's:
+/// upper-case keys, each once, no empty values, quotes only around a whole value.
+fn parse_attributes(value: &str, line: usize) -> Result<Vec<(&str, &str)>, Error> {
     if value.is_empty() {
         return malformed(line, "empty variant attribute list");
     }
@@ -811,8 +869,7 @@ fn parse_variant_bandwidth(value: &str, line: usize) -> Result<u64, Error> {
     }
     items.push(&value[start..]);
 
-    let mut keys = Vec::new();
-    let mut bandwidth = None;
+    let mut pairs: Vec<(&str, &str)> = Vec::new();
     for item in items {
         let (key, raw_value) = item.split_once('=').ok_or(Error::Malformed {
             line,
@@ -823,12 +880,11 @@ fn parse_variant_bandwidth(value: &str, line: usize) -> Result<u64, Error> {
                 .bytes()
                 .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-')
             || raw_value.is_empty()
-            || keys.contains(&key)
+            || pairs.iter().any(|(k, _)| *k == key)
         {
             return malformed(line, "invalid or duplicate variant attribute");
         }
-        let quoted_value = raw_value.starts_with('"');
-        if quoted_value {
+        if raw_value.starts_with('"') {
             if raw_value.len() < 2
                 || !raw_value.ends_with('"')
                 || raw_value[1..raw_value.len() - 1].contains('"')
@@ -838,18 +894,25 @@ fn parse_variant_bandwidth(value: &str, line: usize) -> Result<u64, Error> {
         } else if raw_value.contains('"') || raw_value.bytes().any(|b| b.is_ascii_whitespace()) {
             return malformed(line, "malformed variant attribute value");
         }
-        keys.push(key);
-        if key == "BANDWIDTH" {
-            if quoted_value {
-                return malformed(line, "bandwidth must be an integer");
-            }
-            bandwidth = Some(parse_positive_u64(raw_value, line, "invalid bandwidth")?);
-        }
+        pairs.push((key, raw_value));
     }
-    bandwidth.ok_or(Error::Malformed {
+    Ok(pairs)
+}
+
+/// An `#EXT-X-MEDIA` line's audio rendition: its URI (unquoted) and whether it is the default.
+/// Only `TYPE=AUDIO` with a `URI` is taken (PeerTube's split-audio lives); any other kind of
+/// rendition is a feature this reader does not play.
+fn parse_audio_rendition(value: &str, line: usize) -> Result<(String, bool), Error> {
+    let pairs = parse_attributes(value, line)?;
+    let get = |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.trim_matches('"'));
+    if get("TYPE") != Some("AUDIO") {
+        return Err(Error::UnsupportedTag("#EXT-X-MEDIA".to_owned()));
+    }
+    let uri = get("URI").filter(|u| !u.is_empty()).ok_or(Error::Malformed {
         line,
-        reason: "variant has no bandwidth",
-    })
+        reason: "audio rendition has no URI",
+    })?;
+    Ok((uri.to_owned(), get("DEFAULT") == Some("YES")))
 }
 
 fn parse_extinf(value: &str, line: usize) -> Result<Duration, Error> {
@@ -1183,6 +1246,65 @@ mod tests {
             master.resolve("//cdn.example/00000.ts"),
             Err(Error::CrossOrigin)
         );
+    }
+
+    /// PeerTube's live encoder writes each segment's program date-time between its EXTINF and its
+    /// URI; that order parses as the usual one does, and nothing else may come between.
+    #[test]
+    fn a_program_date_time_may_sit_between_extinf_and_its_uri() {
+        let base = source("/live/1.m3u8");
+        let parsed = parse_media(&base, "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:207618\n\
+            #EXT-X-INDEPENDENT-SEGMENTS\n#EXTINF:4.000000,\n#EXT-X-PROGRAM-DATE-TIME:2026-12-30T00:48:13.648+0000\n1-207618.ts\n\
+            #EXTINF:4.000000,\n#EXT-X-PROGRAM-DATE-TIME:2026-12-30T00:48:17.648+0000\n1-207619.ts\n").unwrap();
+        assert_eq!(parsed.segments.iter().map(|s| s.sequence).collect::<Vec<_>>(), [207618, 207619]);
+        assert_eq!(parsed.segments[1].resource.path, "/live/1-207619.ts");
+        let other = parse_media(&base, "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:4.0,\n#EXT-X-VERSION:6\n0.ts\n");
+        assert!(matches!(other, Err(Error::Malformed { .. })));
+    }
+
+    /// PeerTube's live master names its sound apart (`#EXT-X-MEDIA:TYPE=AUDIO`), every variant
+    /// pictures only: the first variant plays, with that rendition as its sound.
+    #[test]
+    fn a_master_with_its_sound_apart_names_the_sound_playlist() {
+        let master = source("/live/master.m3u8");
+        let parsed = parse_master(
+            &master,
+            "#EXTM3U\n#EXT-X-VERSION:6\n\
+             #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"group_Audio\",NAME=\"audio_0\",DEFAULT=YES,CHANNELS=\"2\",URI=\"0.m3u8\"\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=1094579,RESOLUTION=640x360,CODECS=\"avc1.64001e,mp4a.40.2\",AUDIO=\"group_Audio\"\n1.m3u8\n\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=2931579,RESOLUTION=1280x720,CODECS=\"avc1.64001f,mp4a.40.2\",AUDIO=\"group_Audio\"\n2.m3u8\n",
+        )
+        .unwrap();
+        assert_eq!(parsed.variant.resource.path, "/live/1.m3u8");
+        assert_eq!(parsed.audio.map(|a| a.path).as_deref(), Some("/live/0.m3u8"));
+        // A master without one has none.
+        let plain = parse_master(&master, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n").unwrap();
+        assert_eq!(plain.audio, None);
+    }
+
+    /// The default sound rendition wins over one named before it; any other kind of rendition is
+    /// still refused, and so is a sound playlist on another origin.
+    #[test]
+    fn sound_renditions_are_picked_by_default_and_held_to_the_same_rules() {
+        let master = source("/live/master.m3u8");
+        let two = parse_master(
+            &master,
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"x\",URI=\"x.m3u8\"\n\
+             #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"y\",DEFAULT=YES,URI=\"y.m3u8\"\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+        )
+        .unwrap();
+        assert_eq!(two.audio.map(|a| a.path).as_deref(), Some("/live/y.m3u8"));
+        let subtitles = parse_master(
+            &master,
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"en\",URI=\"s.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+        );
+        assert_eq!(subtitles, Err(Error::UnsupportedTag("#EXT-X-MEDIA".to_owned())));
+        let elsewhere = parse_master(
+            &master,
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"x\",URI=\"https://cdn.example/a.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+        );
+        assert_eq!(elsewhere, Err(Error::CrossOrigin));
     }
 
     #[test]

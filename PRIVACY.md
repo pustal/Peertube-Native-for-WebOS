@@ -96,7 +96,9 @@ the instance.
 
 Signing out removes the sign-in from this television, and asks the instance to revoke its tokens. When you sign out, Native PeerTube keeps the
 address and name of the server, so the sign-in screen can offer it under
-Recent; signing in to another server replaces it. Delete all local data signs out and removes
+Recent; signing in to another server replaces it. As a visitor, the channels you subscribe to are
+kept on this television too (each one's number, name, instance, display name, description and picture
+paths, per instance), in a file of their own. Delete all local data signs out and removes
 everything listed here. **webOS gives an application no way to run code as it is removed**, so the
 sign-in can survive an uninstall: use Delete all local data before uninstalling if you want nothing
 of Native PeerTube left on the television.

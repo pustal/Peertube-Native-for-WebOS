@@ -350,6 +350,7 @@ fn the_lookahead_wiring_aborts_through_the_shared_reducer_when_the_guard_is_arme
         declared_bps: 0,
         auth,
         media: master,
+        audio: None,
         tracker: Default::default(),
         pending: std::collections::VecDeque::new(),
         ended: false,
@@ -361,6 +362,7 @@ fn the_lookahead_wiring_aborts_through_the_shared_reducer_when_the_guard_is_arme
         sequence: 11,
         duration: std::time::Duration::from_secs(6),
         resource: cursor.media.clone(),
+        audio: None,
     };
 
     let mut observed_armed = None;
@@ -681,6 +683,7 @@ fn segment_on(port: u16) -> (crate::hls::Segment, crate::hls::InheritedAuth) {
             origin,
             path: "/video/:/transcode/universal/session/t/base/00007.ts".to_string(),
         },
+        audio: None,
     };
     (segment, auth)
 }
@@ -1216,6 +1219,7 @@ fn a_zero_byte_abort_reaches_the_controller_as_an_abandoned_sample() {
         declared_bps: 0,
         auth: crate::hls::InheritedAuth::capture(&master).expect("fixture token pair"),
         media: master.clone(),
+        audio: None,
         tracker: Default::default(),
         pending,
         ended: false,
@@ -1227,6 +1231,7 @@ fn a_zero_byte_abort_reaches_the_controller_as_an_abandoned_sample() {
         sequence: 11,
         duration: std::time::Duration::from_secs(6),
         resource: master.clone(),
+        audio: None,
     };
     let clock = || {
         crate::hls::SegmentTimeline::default()

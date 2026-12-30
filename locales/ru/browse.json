@@ -491,5 +491,8 @@
   "browse.collection.order.release": "По дате выхода",
   "browse.collection.order.title": "По алфавиту",
   "browse.collection.order.custom": "Произвольный порядок",
-  "browse.kind.gallery": "Галерея"
+  "browse.kind.gallery": "Галерея",
+  "browse.detail.subscribe": "Подписаться",
+  "browse.detail.unsubscribe": "Отписаться",
+  "browse.detail.go_channel": "Перейти на канал"
 }

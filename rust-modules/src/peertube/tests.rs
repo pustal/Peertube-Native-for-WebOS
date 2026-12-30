@@ -175,13 +175,15 @@ fn a_list_video_without_files_or_description_still_converts() {
 
 #[test]
 fn the_libraries_are_three_movie_libraries_and_the_channels() {
-    let all = convert::views("s", false);
+    let all = convert::views("s", false, false);
     let views: QueryResult<BaseItemDto> = serde_json::from_value(convert::query_result(all, 4, 0)).unwrap();
     let kinds: Vec<_> = views.items.iter().map(|v| (v.name.as_str(), v.collection_type.as_deref().unwrap_or(""))).collect();
     assert_eq!(kinds, [("Recent", "movies"), ("Trending", "movies"), ("Local", "movies"), ("Live", "movies"), ("Channels", "tvshows")]);
     assert!(views.items.iter().all(|v| crate::jf::convert::section(v).is_some()), "the app accepts every view as a library");
-    let signed_in: Vec<String> = convert::views("s", true).iter().filter_map(|v| v["Name"].as_str().map(str::to_string)).collect();
+    let signed_in: Vec<String> = convert::views("s", true, false).iter().filter_map(|v| v["Name"].as_str().map(str::to_string)).collect();
     assert_eq!(signed_in, ["Subscriptions", "Recent", "Trending", "Local", "Live", "Channels", "Playlists"], "an account adds its own two");
+    let following: Vec<String> = convert::views("s", false, true).iter().filter_map(|v| v["Name"].as_str().map(str::to_string)).collect();
+    assert_eq!(following, ["Subscriptions", "Recent", "Trending", "Local", "Live", "Channels"], "a visitor who follows channels has Subscriptions");
 }
 
 #[test]
@@ -256,7 +258,7 @@ fn a_signed_in_answer_resumes_where_the_account_stopped() {
 fn playlist_and_subscription_ids_are_series_and_views_the_app_reads() {
     let playlist = ids::series_guid(ids::Source::Playlist(12)).unwrap();
     assert_eq!(ids::series_of(&playlist), Some(ids::Source::Playlist(12)));
-    let views: Vec<BaseItemDto> = convert::views("s", true).into_iter().map(|v| serde_json::from_value(v).unwrap()).collect();
+    let views: Vec<BaseItemDto> = convert::views("s", true, false).into_iter().map(|v| serde_json::from_value(v).unwrap()).collect();
     assert!(views.iter().all(|v| crate::jf::convert::section(v).is_some()), "the account's libraries are libraries too");
 }
 

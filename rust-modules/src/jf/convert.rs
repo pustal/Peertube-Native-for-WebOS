@@ -506,6 +506,13 @@ pub fn item(it: &BaseItemDto, section_id: i64) -> Metadata {
             series_thumb.clone(),
             series_thumb.clone(),
         ),
+        // Native PeerTube: a video's channel (its studio, `peertube::convert`) is the series it
+        // belongs to, so the video page offers the way to it (*Go to channel*).
+        "movie" if crate::peertube::active() => match it.studios.first().filter(|s| !s.id.is_empty()) {
+            Some(channel) => (String::new(), String::new(), ids::rating_key(&channel.id), channel.name.clone(),
+                String::new(), String::new()),
+            None => Default::default(),
+        },
         _ => Default::default(),
     };
 

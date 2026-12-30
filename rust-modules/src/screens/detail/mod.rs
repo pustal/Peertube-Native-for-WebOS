@@ -2795,7 +2795,7 @@ impl DetailScreen {
                         .palette(palette)
                         .ground(ground)
                         .scale(scale);
-                    if let Some((slot, label)) = hero::disc_verb(ctl, self.named_show(meta)) {
+                    if let Some((slot, label)) = hero::disc_verb(ctl, self.named_show(meta), self.hero_set(meta).subscribe) {
                         button = button.label(label.as_ptr(), self.disc_unfurl[slot].pos);
                     }
                     button.draw(&Env::inert(), p);
@@ -3431,7 +3431,7 @@ impl DetailScreen {
         self.season_pop
             .step(matches!(focused, Some(Located::Season(_))).then_some(0), dt);
         let disc = match focused {
-            Some(Located::Hero(c)) => hero::disc_verb(c, self.named_show(meta)).map(|(i, _)| i),
+            Some(Located::Hero(c)) => hero::disc_verb(c, self.named_show(meta), self.hero_set(meta).subscribe).map(|(i, _)| i),
             _ => None,
         };
         for (i, spring) in self.disc_unfurl.iter_mut().enumerate() {
@@ -3906,6 +3906,9 @@ impl DetailScreen {
             favourite: self.favourite_room
                 && self.favourite.known().is_some()
                 && self.detail(meta).is_some_and(|d| matches!(d.kind.as_str(), "movie" | "show" | "episode")),
+            // A Native PeerTube channel (a show here): its Favourite disc is its subscription.
+            subscribe: self.favourite.known()
+                .filter(|_| crate::peertube::active() && self.detail(meta).is_some_and(|d| d.kind == "show")),
         }
     }
 

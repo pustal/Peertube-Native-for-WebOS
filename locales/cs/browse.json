@@ -491,5 +491,8 @@
   "browse.collection.order.release": "Podle data vydání",
   "browse.collection.order.title": "Podle abecedy",
   "browse.collection.order.custom": "Vlastní pořadí",
-  "browse.kind.gallery": "Galerie"
+  "browse.kind.gallery": "Galerie",
+  "browse.detail.subscribe": "Odebírat",
+  "browse.detail.unsubscribe": "Zrušit odběr",
+  "browse.detail.go_channel": "Přejít na kanál"
 }

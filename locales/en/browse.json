@@ -2037,5 +2037,17 @@
   "browse.kind.gallery": {
     "value": "Gallery",
     "description": "A PeerTube gallery's kind, under its cover on its page"
+  },
+  "browse.detail.subscribe": {
+    "value": "Subscribe",
+    "description": "Native PeerTube: a channel page's star disc, unfurled while focused: subscribe to the channel"
+  },
+  "browse.detail.unsubscribe": {
+    "value": "Unsubscribe",
+    "description": "Native PeerTube: a channel page's star disc, unfurled while focused, once subscribed"
+  },
+  "browse.detail.go_channel": {
+    "value": "Go to channel",
+    "description": "Native PeerTube: the video page's pill that opens the video's channel"
   }
 }

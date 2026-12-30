@@ -19,6 +19,23 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.18.0 — lives, split-audio videos, visitor subscriptions
+
+TV: · webOS:
+
+- [ ] ★ A **live on PeerTube.org** (Videos → Live) plays, with sound, near real time, for a few
+      minutes without dropping the sound.
+- [ ] ★ A recent **PeerTube.org video** (most have their sound apart) plays without stuttering; a
+      jump to the middle resumes within a couple of seconds; the sound stays in step after seeks.
+- [ ] A **portrait** video plays.
+- [ ] Starting a video: how long the screen freezes before the player appears (note it).
+- [ ] ★ As a visitor, a channel's page: the star reads *Subscribe* when focused; OK fills it and it
+      reads *Unsubscribe*; *Subscriptions* appears in Videos with the channel's newest videos;
+      Favourites lists the channel. After a restart, still there. Unsubscribing undoes it.
+- [ ] Signed in, Subscribe is the account's subscription (check on the web).
+- [ ] A video's page has **Go to channel**; it opens the channel.
+- [ ] Delete all local data forgets the followed channels.
+
 ## 0.17.1 — pictures on PeerTube.org; the search field
 
 TV: · webOS:

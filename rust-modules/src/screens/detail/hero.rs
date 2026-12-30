@@ -51,7 +51,7 @@ pub(crate) const ELEM_SHOW: u32 = 11;
 pub(crate) const MAX_CONTROLS: usize = 11;
 /// The discs that unfurl to a verb, in [`disc_verb`]'s slot order: Restart, Trailer, the watched
 /// toggle, Shuffle.
-pub(crate) const DISC_SLOTS: usize = 4;
+pub(crate) const DISC_SLOTS: usize = 5;
 
 /// The hero's one focus group. Local to this screen — nothing outside `screens::detail` ever names
 /// it — so, like `screens::profiles`'s `ROSTER_GROUP`/`FOOTER_GROUP`, any small integer would do;
@@ -89,7 +89,13 @@ const HERO_ICON_GAP: f32 = 12.0;
 
 pub(crate) fn alt_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_also_available_c() }
 pub(crate) fn version_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_version_c() }
-pub(crate) fn show_label() -> &'static CStr { nj_platform::i18n::msg::browse_menu_go_show_c() }
+pub(crate) fn show_label() -> &'static CStr {
+    if crate::peertube::active() {
+        nj_platform::i18n::msg::browse_detail_go_channel_c()
+    } else {
+        nj_platform::i18n::msg::browse_menu_go_show_c()
+    }
+}
 pub(crate) fn tracks_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_tracks_c() }
 
 fn mark_watched_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_mark_watched_c() }
@@ -99,6 +105,8 @@ fn mark_show_unwatched_label() -> &'static CStr { nj_platform::i18n::msg::browse
 fn play_from_start_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_play_start_c() }
 fn trailer_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_trailer_c() }
 fn shuffle_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_shuffle_c() }
+fn subscribe_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_subscribe_c() }
+fn unsubscribe_label() -> &'static CStr { nj_platform::i18n::msg::browse_detail_unsubscribe_c() }
 
 /// A control in the hero action row, named rather than numbered — ported verbatim from
 /// `ui/detail.rs::HeroCtl`.
@@ -193,6 +201,10 @@ pub(crate) struct HeroSet {
     pub(crate) mark: PosterMark,
     /// the Favourite disc, after the watched toggle: a Jellyfin item whose mark has been read
     pub(crate) favourite: bool,
+    /// On a Native PeerTube channel's page, the Favourite disc is its subscription: `Some(on)`,
+    /// whether it is subscribed, and the disc unfurls to *Subscribe* or *Unsubscribe*. `None`
+    /// elsewhere, where it stays a plain disc.
+    pub(crate) subscribe: Option<bool>,
 }
 
 /// The row's controls, in drawn order, for a given set. A fixed array plus a live count avoids per-frame allocation.
@@ -345,7 +357,8 @@ pub(crate) fn offers_shuffle(d: &Detail) -> bool {
 /// Does the page offer *Go to Show*? An episode's own page, once its show is known: the page shows
 /// one episode, so without it there was no way up to the series and its other episodes (#106).
 pub(crate) fn offers_show(d: &Detail) -> bool {
-    d.kind == "episode" && !d.show_rk.is_empty()
+    // A Native PeerTube video's channel is its show (`jf::convert`): *Go to channel*.
+    (d.kind == "episode" || (d.kind == "movie" && crate::peertube::active())) && !d.show_rk.is_empty()
 }
 
 /// Is there a resume point for the restart disc to ignore?
@@ -383,8 +396,12 @@ pub(crate) fn watch_names_show(d: &Detail) -> bool {
     hero_episode(d).is_some()
 }
 
-/// A disc's slot (`[restart, trailer, watch, shuffle]`) and the verb it unfurls to, or `None` for the PILLS.
-pub(crate) fn disc_verb(ctl: HeroCtl, name_show: bool) -> Option<(usize, &'static CStr)> {
+/// A disc's slot (`[restart, trailer, watch, shuffle, subscribe]`) and the verb it unfurls to, or
+/// `None` for the PILLS and a plain Favourite disc. `subscribe` is [`HeroSet::subscribe`].
+pub(crate) fn disc_verb(ctl: HeroCtl, name_show: bool, subscribe: Option<bool>) -> Option<(usize, &'static CStr)> {
+    if ctl == HeroCtl::Favourite {
+        return subscribe.map(|on| (4, if on { unsubscribe_label() } else { subscribe_label() }));
+    }
     match (ctl, name_show) {
         (HeroCtl::Restart, _) => Some((0, play_from_start_label())),
         (HeroCtl::Trailer, _) => Some((1, trailer_label())),
@@ -485,7 +502,7 @@ pub(crate) fn hero_btn_rect_at(set: HeroSet, i: usize, y: f32, cw: HeroWidths) -
             HeroCtl::Restart => cw.disc[0],
             HeroCtl::Trailer => cw.disc[1],
             HeroCtl::MarkWatched | HeroCtl::MarkUnwatched => cw.disc[2],
-            HeroCtl::Favourite => CD,
+            HeroCtl::Favourite => cw.disc[4],
             HeroCtl::Shuffle => cw.disc[3],
         };
         if k >= i {
@@ -580,7 +597,7 @@ pub(crate) fn hero_widths(
     }
     let mut labels = [0.0; DISC_SLOTS];
     for &ctl in &controls[..n] {
-        if let Some((slot, label)) = disc_verb(ctl, named_show) {
+        if let Some((slot, label)) = disc_verb(ctl, named_show, set.subscribe) {
             labels[slot] = measure.width(label, theme::size::BODY, true);
         }
     }
@@ -953,7 +970,7 @@ mod tests {
             playlist: false, show: false,
             alt,
             mark,
-            favourite,
+            favourite, subscribe: None,
         }
     }
 
@@ -1026,40 +1043,44 @@ mod tests {
     #[test]
     fn each_watch_disc_writes_its_own_verb() {
         assert_eq!(
-            disc_verb(HeroCtl::Restart, false),
+            disc_verb(HeroCtl::Restart, false, None),
             Some((0, play_from_start_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::Restart, true),
+            disc_verb(HeroCtl::Restart, true, None),
             Some((0, play_from_start_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkWatched, false),
+            disc_verb(HeroCtl::MarkWatched, false, None),
             Some((2, mark_watched_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkWatched, true),
+            disc_verb(HeroCtl::MarkWatched, true, None),
             Some((2, mark_show_watched_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkUnwatched, false),
+            disc_verb(HeroCtl::MarkUnwatched, false, None),
             Some((2, mark_unwatched_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkUnwatched, true),
+            disc_verb(HeroCtl::MarkUnwatched, true, None),
             Some((2, mark_show_unwatched_label()))
         );
         assert_eq!(
-            disc_verb(HeroCtl::Trailer, false),
+            disc_verb(HeroCtl::Trailer, false, None),
             Some((1, trailer_label()))
         );
-        assert_eq!(disc_verb(HeroCtl::Trailer, true), Some((1, trailer_label())));
+        assert_eq!(disc_verb(HeroCtl::Trailer, true, None), Some((1, trailer_label())));
+        // The Favourite disc is plain, except on a Native PeerTube channel: its subscription.
+        assert_eq!(disc_verb(HeroCtl::Favourite, false, None), None);
+        assert_eq!(disc_verb(HeroCtl::Favourite, false, Some(false)), Some((4, subscribe_label())));
+        assert_eq!(disc_verb(HeroCtl::Favourite, false, Some(true)), Some((4, unsubscribe_label())));
         assert_eq!(
-            disc_verb(HeroCtl::Play, false),
+            disc_verb(HeroCtl::Play, false, None),
             None,
             "a pill has nothing to unfurl"
         );
-        assert_eq!(disc_verb(HeroCtl::Alt, false), None);
+        assert_eq!(disc_verb(HeroCtl::Alt, false, None), None);
     }
 
     /// The watched toggle is carried by its JOB, not by either face — `watch_index` must answer
@@ -1309,7 +1330,7 @@ mod tests {
             playlist: false, show: false,
             alt: false,
             mark: PosterMark::Watched,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         let (controls, n) = hero_ctls(set);
         assert_eq!(
@@ -1328,7 +1349,7 @@ mod tests {
             playlist: false, show: false,
             alt: false,
             mark: PosterMark::None,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         let with = HeroSet {
             alt: true,
@@ -1354,7 +1375,7 @@ mod tests {
                         playlist: false, show: false,
                         alt,
                         mark: PosterMark::InProgress,
-                        favourite: false,
+                        favourite: false, subscribe: None,
                     };
                     let (controls, n) = hero_ctls(set);
                     assert!(controls[..n].iter().all(|ctl| matches!(
@@ -1481,7 +1502,7 @@ mod tests {
             playlist: false, show: false,
             alt: false,
             mark: PosterMark::None,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         let wide = HeroSet { restart: true,
             shuffle: false,
@@ -1491,7 +1512,7 @@ mod tests {
             playlist: false, show: false,
             alt: true,
             mark: PosterMark::None,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         assert_eq!(ctl_at(compact, 1), Some(HeroCtl::MarkWatched));
         assert_eq!(ctl_at(wide, 1), Some(HeroCtl::Restart));
@@ -1508,7 +1529,7 @@ mod tests {
             playlist: false, show: false,
             alt: true,
             mark: PosterMark::None,
-            favourite: true,
+            favourite: true, subscribe: None,
         };
         let widths = HeroWidths {
             pill: 210.0,
@@ -1516,7 +1537,7 @@ mod tests {
             tracks: 0.0,
             playlist: CD, show: CD,
             alt: 300.0,
-            disc: [90.0, 120.0, 120.0, 120.0],
+            disc: [90.0, 120.0, 120.0, 120.0, 0.0],
         };
         let (controls, n) = hero_ctls(set);
         for i in 1..n {
@@ -1546,19 +1567,19 @@ mod tests {
                             let set = HeroSet { shuffle, ..set_fav(restart, alt, mark, trailer, favourite) };
                             let (_, n) = hero_ctls(set);
                             for labels in [
-                                [10.0, 12.0, 12.0, 14.0],
-                                [201.0, 80.0, 316.0, 120.0],
-                                [400.0, 400.0, 400.0, 400.0],
-                                [900.0, 40.0, 40.0, 40.0],
+                                [10.0, 12.0, 12.0, 14.0, 0.0],
+                                [201.0, 80.0, 316.0, 120.0, 0.0],
+                                [400.0, 400.0, 400.0, 400.0, 0.0],
+                                [900.0, 40.0, 40.0, 40.0, 0.0],
                             ] {
                                 for e in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
                                     for unfurl in [
-                                        [e, 0.0, 1.0 - e, 0.0],
-                                        [1.0 - e, 0.0, e, 0.0],
-                                        [e, e, 0.0, 0.0],
-                                        [0.0, e, e, 0.0],
-                                        [0.0, 0.0, e, 1.0 - e],
-                                        [1.0 - e, 0.0, 0.0, e],
+                                        [e, 0.0, 1.0 - e, 0.0, 0.0],
+                                        [1.0 - e, 0.0, e, 0.0, 0.0],
+                                        [e, e, 0.0, 0.0, 0.0],
+                                        [0.0, e, e, 0.0, 0.0],
+                                        [0.0, 0.0, e, 1.0 - e, 0.0],
+                                        [1.0 - e, 0.0, 0.0, e, 0.0],
                                     ] {
                                         let disc = disc_caps_at(set, PW + 62.0, 340.0, 0.0, unfurl, labels);
                                         let last = hero_btn_rect_at(
@@ -1600,7 +1621,7 @@ mod tests {
             playlist: false, show: false,
             alt: true,
             mark: PosterMark::Watched,
-            favourite: true,
+            favourite: true, subscribe: None,
         };
         let caps = hero_widths(&measure, wide, wide.restart, [1.0; DISC_SLOTS], true).disc;
         let (_, n) = hero_ctls(wide);
@@ -1630,7 +1651,7 @@ mod tests {
             playlist: false, show: false,
             alt: false,
             mark: PosterMark::Watched,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         let caps = hero_widths(&measure, roomy, roomy.restart, [1.0; DISC_SLOTS], false).disc;
         assert!(caps[1] > CD, "Trailer unfurls when the row has room");
@@ -1671,7 +1692,7 @@ mod tests {
             playlist: false, show: false,
             alt: true,
             mark: PosterMark::Watched,
-            favourite: false,
+            favourite: false, subscribe: None,
         };
         assert_eq!(hero_widths(&HugeMeasure, set, set.restart, [1.0; DISC_SLOTS], true).disc, [CD; DISC_SLOTS]);
     }
@@ -1679,7 +1700,7 @@ mod tests {
     #[test]
     fn the_unfurled_verbs_are_the_menus_own() {
         assert_eq!(
-            disc_verb(HeroCtl::Restart, false)
+            disc_verb(HeroCtl::Restart, false, None)
                 .unwrap()
                 .1
                 .to_str()
@@ -1687,7 +1708,7 @@ mod tests {
             "Play from Start"
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkWatched, false)
+            disc_verb(HeroCtl::MarkWatched, false, None)
                 .unwrap()
                 .1
                 .to_str()
@@ -1695,7 +1716,7 @@ mod tests {
             "Mark as Watched"
         );
         assert_eq!(
-            disc_verb(HeroCtl::MarkUnwatched, true)
+            disc_verb(HeroCtl::MarkUnwatched, true, None)
                 .unwrap()
                 .1
                 .to_str()
@@ -1714,7 +1735,7 @@ mod tests {
             playlist: false, show: false,
             alt: true,
             mark: PosterMark::InProgress,
-            favourite: true,
+            favourite: true, subscribe: None,
         };
         let (_, n) = hero_ctls(set);
         let last = hero_btn_rect_at(
@@ -1746,7 +1767,7 @@ mod tests {
             for mark in [PosterMark::None, PosterMark::InProgress, PosterMark::Watched] {
                 let on = |b: u32| bits & (1 << b) != 0;
                 let base = HeroSet { restart: on(0), trailer: on(1), version: on(2), tracks: on(3), playlist: on(4), show: false,
-                    alt: on(5), shuffle: on(6), mark, favourite: false };
+                    alt: on(5), shuffle: on(6), mark, favourite: false , subscribe: None};
                 for named_show in [false, true] {
                     let end = |set: HeroSet, unfurl: [f32; DISC_SLOTS]| {
                         let widths = hero_widths(&measure, set, set.restart, unfurl, named_show);
@@ -1777,11 +1798,11 @@ mod tests {
         assert_eq!(&controls[..n], &[HeroCtl::Play, HeroCtl::Restart, HeroCtl::MarkUnwatched, HeroCtl::Favourite]);
         assert_eq!(HeroCtl::of_elem(ELEM_FAVOURITE), Some(HeroCtl::Favourite));
         assert_eq!(HeroCtl::Favourite.elem(), ELEM_FAVOURITE);
-        assert_eq!(disc_verb(HeroCtl::Favourite, false), None, "no verb to unfurl");
+        assert_eq!(disc_verb(HeroCtl::Favourite, false, None), None, "no verb to unfurl");
         assert_eq!(watch_index(set), Some(2));
         assert_eq!(index_of(set_fav(true, false, PosterMark::Watched, false, false), HeroCtl::Favourite), None);
         let full = HeroSet { restart: true, shuffle: true, trailer: true, version: true, tracks: true, playlist: true, show: true, alt: true,
-            mark: PosterMark::None, favourite: true };
+            mark: PosterMark::None, favourite: true , subscribe: None};
         assert_eq!(hero_ctls(full).1, MAX_CONTROLS, "the fullest row fills the array");
     }
 
@@ -1803,7 +1824,7 @@ mod tests {
         assert_eq!(&controls[..n], &[HeroCtl::Play, HeroCtl::GoToShow, HeroCtl::MarkWatched], "after Play, before the watched toggle");
         assert_eq!(HeroCtl::of_elem(ELEM_SHOW), Some(HeroCtl::GoToShow));
         assert_eq!(HeroCtl::GoToShow.elem(), ELEM_SHOW);
-        assert_eq!(disc_verb(HeroCtl::GoToShow, false), None, "a pill, not a disc");
+        assert_eq!(disc_verb(HeroCtl::GoToShow, false, None), None, "a pill, not a disc");
     }
 
     /// The pill is labelled while the row has room and compacts to a disc when it has not, so it

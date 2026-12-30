@@ -692,6 +692,26 @@ pub fn jellyfin_candidates() -> Vec<PathBuf> {
     v
 }
 
+/// Where Native PeerTube keeps the channels a visitor follows (`peertube::follows`: per
+/// instance, each channel as the instance described it), best first, with the same tiers and
+/// naming as the sign-in file.
+pub fn peertube_following_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-following.json"));
+    }
+    let id = app_id();
+    v.extend([
+        PathBuf::from(format!("/media/developer/{id}-peertube-following.json")),
+        PathBuf::from(format!("/media/internal/.{id}-peertube-following.json")),
+        in_app_dir("peertube-following.json"),
+    ]);
+    if !ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-following.json"));
+    }
+    v
+}
+
 /// Where Native PeerTube keeps the channels it has learned (`peertube::cache`: each channel's
 /// number, handle and pictures, per instance), best first, with the same tiers and naming as the
 /// sign-in file. A channel is addressed by its handle, which its number does not say, so a channel

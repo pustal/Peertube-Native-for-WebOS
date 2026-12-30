@@ -68,10 +68,11 @@ fn handle_of(c: &Value) -> Option<String> {
 }
 
 /// The channels among `list` (channel objects) the account is subscribed to, by number: one call
-/// for the whole list. Empty for a visitor.
+/// for the whole list. A visitor's are those followed on this TV ([`super::follows`]).
 pub(super) fn subscribed_set(ctx: &Ctx<'_>, list: &Value) -> Result<HashSet<u64>, ApiError> {
     if !signed_in(ctx) {
-        return Ok(HashSet::new());
+        return Ok(list.as_array().into_iter().flatten().filter_map(id_of)
+            .filter(|&n| super::follows::is_followed(ctx.server, n)).collect());
     }
     let channels: Vec<(u64, String)> = list.as_array().into_iter().flatten()
         .filter_map(|c| Some((id_of(c)?, handle_of(c)?))).collect();
@@ -90,8 +91,22 @@ pub(super) fn subscribed(ctx: &Ctx<'_>, c: &Value) -> Result<bool, ApiError> {
 }
 
 /// Subscribe to (or unsubscribe from) channel `n`, whose handle must be known (`cache::channel`).
+/// A visitor follows it on this TV instead ([`super::follows`]), the channel read once to keep
+/// how it is listed. `false` when the channel is not known, or a visitor's limit is reached.
 pub(super) fn subscribe(ctx: &Ctx<'_>, n: u64, on: bool) -> Result<bool, ApiError> {
     let Some(handle) = cache::channel(ctx.server, n).map(|c| c.handle) else { return Ok(false) };
+    if !signed_in(ctx) {
+        if on && !super::follows::is_followed(ctx.server, n) {
+            let channel = ctx.get(&format!("/video-channels/{}", crate::catalog::urlenc_str(&handle)), &[])?;
+            if !super::follows::set(ctx.server, n, Some(&channel)) {
+                return Ok(false);
+            }
+        } else if !on {
+            super::follows::set(ctx.server, n, None);
+        }
+        super::series::forget();
+        return Ok(true);
+    }
     if on {
         super::api::post(ctx.client, "/users/me/subscriptions", &json!({ "uri": handle }))?;
     } else {
@@ -227,5 +242,81 @@ mod tests {
         let ratings: Vec<String> = asked.lock().unwrap().iter().filter(|p| p.contains("/ratings")).cloned().collect();
         assert_eq!(ratings.len(), 1, "only the signed-in movies ask: {ratings:?}");
         assert!(ratings[0].contains("rating=like") && ratings[0].contains("sort=-createdAt"), "{ratings:?}");
+    }
+
+    /// A visitor subscribes to a channel on this TV: the channel is read once and kept, shows as
+    /// a favourite channel, adds *Subscriptions*, whose videos are its newest; unsubscribing
+    /// undoes all of it. A like still needs an account.
+    #[test]
+    fn a_visitor_subscribes_on_this_tv() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut c) = conn else { return };
+                let mut req = Vec::new();
+                let mut b = [0u8; 2048];
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut b) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => req.extend_from_slice(&b[..n]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&req).to_string();
+                let path = head.split(' ').nth(1).unwrap_or("").to_string();
+                seen.lock().unwrap().push(path.clone());
+                let answer = if path.starts_with("/api/v1/video-channels/films/videos") {
+                    json!({ "total": 1, "data": [{ "id": 31, "uuid": "u31", "name": "Newest film", "duration": 60,
+                        "publishedAt": "2026-12-20T10:00:00.000Z" }] })
+                } else if path.starts_with("/api/v1/video-channels/films") {
+                    json!({ "id": 12, "name": "films", "displayName": "Films", "followersCount": 4 })
+                } else {
+                    json!({ "total": 0, "data": [] })
+                };
+                let text = answer.to_string();
+                let _ = c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).as_bytes());
+            }
+        });
+        let _serial = nj_base::testlock::serial();
+        super::super::set_active_for_test(true);
+        super::super::follows::reset_for_test();
+        let origin = crate::catalog::Origin::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let visitor = crate::catalog::Client::for_test(origin, "");
+        let server = super::super::media::server_of(&visitor);
+        cache::put_channel(server, 12, cache::ChannelInfo { handle: "films".into(), avatar: None, banner: None });
+        let channel = super::super::ids::series_guid(super::super::ids::Source::Channel(12)).unwrap();
+        let send = |method: crate::http::Method, path: &str| {
+            let reply = super::super::gateway::answer(&visitor, path, method, None).expect("answered");
+            (reply.status, serde_json::from_slice::<Value>(&reply.body).unwrap_or(Value::Null))
+        };
+        let names = |v: &Value| -> Vec<String> { v["Items"].as_array().into_iter().flatten()
+            .filter_map(|i| i["Name"].as_str().map(str::to_string)).collect() };
+        let subscriptions = super::super::ids::guid(super::super::ids::Kind::View, super::super::ids::SUBSCRIPTIONS_VIEW);
+
+        let (status, _) = send(crate::http::Method::Post, &format!("/UserFavoriteItems/{channel}"));
+        assert_eq!(status, 200);
+        let (_, favourites) = send(crate::http::Method::Get, "/Items?Filters=IsFavorite&IncludeItemTypes=Series&Recursive=true");
+        assert_eq!(names(&favourites), ["Films"]);
+        let (_, views) = send(crate::http::Method::Get, "/UserViews?userId=u");
+        assert!(names(&views).contains(&"Subscriptions".to_string()), "{views}");
+        let (_, feed) = send(crate::http::Method::Get, &format!("/Items?ParentId={subscriptions}&Recursive=true&Limit=20"));
+        assert_eq!(names(&feed), ["Newest film"]);
+        let video = super::super::ids::guid(super::super::ids::Kind::Video, 31);
+        let (status, _) = send(crate::http::Method::Post, &format!("/UserFavoriteItems/{video}"));
+        assert_eq!(status, 401, "a like needs an account");
+
+        let (status, _) = send(crate::http::Method::Delete, &format!("/UserFavoriteItems/{channel}"));
+        assert_eq!(status, 200);
+        let (_, favourites) = send(crate::http::Method::Get, "/Items?Filters=IsFavorite&IncludeItemTypes=Series&Recursive=true");
+        assert!(names(&favourites).is_empty());
+        let (_, views) = send(crate::http::Method::Get, "/UserViews?userId=u");
+        assert!(!names(&views).contains(&"Subscriptions".to_string()));
+        super::super::follows::reset_for_test();
+        super::super::set_active_for_test(false);
+        let reads = asked.lock().unwrap().iter().filter(|p| p.starts_with("/api/v1/video-channels/films?") || *p == "/api/v1/video-channels/films").count();
+        assert_eq!(reads, 1, "the channel is read once, to keep it: {:?}", asked.lock().unwrap());
     }
 }

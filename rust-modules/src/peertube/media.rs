@@ -5,7 +5,7 @@
 //! | ----------------------------------------- | ----------------------------------------------- |
 //! | `/Items/{video}/Images/Primary`           | the video's card picture (`convert::picture`)   |
 //! | `/Items/{video}/Images/Backdrop` / `Thumb`| the video's backdrop picture (`convert::picture`)|
-//! | `/Items/{any}/Images/Logo` (or any other) | nothing: PeerTube has no title logo, disc art…  |
+//! | `/Items/{any}/Images/Logo` (or any other) | nothing, answered here: no title logo, disc art… |
 //! | `/Items/{episode}/Images/…`               | the same, for the episode's video               |
 //! | `/Items/{series, season or channel}/…`    | the channel's avatar (`Primary`) or banner, or  |
 //! |                                           | a playlist's thumbnail                          |
@@ -46,8 +46,9 @@ enum Picture {
 /// Only `Primary` is the card picture. A `Logo` (the title art the home hero, the video page and
 /// the player ask for first) and the rest of Jellyfin's kinds (`Art`, `Disc`, `Box`, `Menu`…) are
 /// nothing here: answering them with the thumbnail, as this once did, drew a thumbnail where
-/// the title belongs. Unmatched, the path goes to the instance unchanged and comes back 404, which
-/// is how the app learns there is none and draws the title as text.
+/// the title belongs. Unmatched, the fetch is answered "not found" without a request
+/// ([`is_unmapped_artwork`]), which is how the app learns there is none and draws the title as
+/// text. (Sent on to the instance, PeerTube.org answered each with its web app's page.)
 fn artwork_request(jf_path: &str) -> Option<(&str, Picture)> {
     let path = jf_path.split('?').next()?;
     let rest = path.strip_prefix("/Items/")?;
@@ -130,6 +131,17 @@ pub(crate) fn stream_url(client_server: u64, jf_path: &str) -> Option<String> {
     cache::stream(server, video)
 }
 
+/// Whether `jf_path` is a Jellyfin artwork request (`/Items/{id}/Images/…`) and `rewritten`
+/// ([`rewrite`]'s answer for it) found no picture for it: a fetch of it is answered "not found"
+/// without a request.
+pub(crate) fn is_unmapped_artwork(jf_path: &str, rewritten: &str) -> bool {
+    let path = jf_path.split('?').next().unwrap_or(jf_path);
+    let is_artwork = path.strip_prefix("/Items/")
+        .and_then(|rest| rest.split('/').nth(1))
+        .is_some_and(|part| part == "Images");
+    is_artwork && rewritten == jf_path
+}
+
 /// Any path the app may hand a media fetcher, rewritten for PeerTube: artwork and direct streams
 /// to what serves them, everything else unchanged. The query of a Jellyfin path is dropped with it:
 /// its parameters (`maxWidth`, `tag`, `MediaSourceId`) mean nothing to PeerTube.
@@ -177,6 +189,19 @@ pub(crate) fn stream_target(url: &str) -> Option<crate::catalog::StreamUrl> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An artwork request nothing answers is not sent on; any other path, and artwork that found
+    /// its picture, is.
+    #[test]
+    fn unmapped_artwork_is_answered_here() {
+        let video = ids::guid(Kind::Video, 4);
+        let logo = format!("/Items/{video}/Images/Logo?maxWidth=600&format=Png");
+        assert!(is_unmapped_artwork(&logo, &logo));
+        let primary = format!("/Items/{video}/Images/Primary");
+        assert!(!is_unmapped_artwork(&primary, "/lazy-static/thumbnails/a.jpg"));
+        let stream = format!("/Videos/{video}/stream.mp4");
+        assert!(!is_unmapped_artwork(&stream, &stream));
+    }
 
     #[test]
     fn artwork_requests_name_their_item_and_picture() {

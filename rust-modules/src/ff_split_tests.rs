@@ -148,7 +148,7 @@ fn a_split_rendition_reads_as_one_file_and_jumps_within_it() {
         bounce_pos: 0,
         heal: HealBudget::default(),
         tail: None,
-        split: Some(SplitRead { layout: layout.clone(), voff: 0, audio: None }),
+        split: Some(SplitRead { ahead: crate::peertube::hls::AudioAhead::new(layout.clone()), layout: layout.clone(), voff: 0, audio: None }),
     };
     let op = &mut state as *mut AvioState as *mut c_void;
     assert_eq!(seek_cb(op, 0, SEEK_SET), 0, "the body's first open");
@@ -161,6 +161,10 @@ fn a_split_rendition_reads_as_one_file_and_jumps_within_it() {
     assert!(got == want, "the virtual file reads as laid out");
     let opened: Vec<String> = seen.lock().unwrap().iter().filter(|l| l.starts_with("/v.mp4")).cloned().collect();
     assert_eq!(opened, ["/v.mp4 0-19999"], "played through, the body is read straight on: {opened:?}");
+    // …and the audio in one request for its run of fragments, not one per fragment.
+    let audio: Vec<String> = seen.lock().unwrap().iter().filter(|l| l.starts_with("/a.mp4")).cloned().collect();
+    let (first, last) = (layout.audio[0], *layout.audio.last().unwrap());
+    assert_eq!(audio, [format!("/a.mp4 {}-{}", first.0, last.0 + last.1 - 1)], "{audio:?}");
 
     // The demuxer's first look, at the index at the very end: no network.
     let before = seen.lock().unwrap().len();
@@ -176,14 +180,14 @@ fn a_split_rendition_reads_as_one_file_and_jumps_within_it() {
     assert!(rest == want[(third + 10) as usize..], "from the jump to the end");
     assert!(seen.lock().unwrap().iter().any(|l| l == "/v.mp4 10010-19999"), "{:?}", seen.lock().unwrap());
 
-    // A jump into an audio fragment fetches just that fragment.
+    // A jump back into an audio fragment still kept reads it from memory.
+    let before = seen.lock().unwrap().len();
     let second_audio = layout.pieces.iter().find(|p| p.source == Source::Audio(1)).unwrap().clone();
     split_seek_cb(op, second_audio.start as i64, SEEK_SET);
     let mut buf = vec![0u8; second_audio.len as usize];
     assert_eq!(split_read_cb(op, buf.as_mut_ptr(), buf.len() as c_int), second_audio.len as c_int, "one read stays in its piece");
     assert!(buf == want[second_audio.start as usize..(second_audio.start + second_audio.len) as usize]);
-    let fragment = crate::peertube::hls::AUDIO_FRAGMENT_FOR_TEST.len();
-    assert!(seen.lock().unwrap().iter().any(|l| *l == format!("/a.mp4 {}-{}", 100 + fragment, 100 + 2 * fragment - 1)));
+    assert_eq!(seen.lock().unwrap().len(), before, "kept, so no request");
 
     nj_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
