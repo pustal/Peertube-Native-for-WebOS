@@ -39,6 +39,7 @@ import json
 import pathlib
 import subprocess
 import threading
+import time
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -292,6 +293,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
+        time.sleep(self.server.latency)
         length = int(self.headers.get("Content-Length", "0") or 0)
         body = self.rfile.read(length).decode("utf-8", "replace")
         path = self.path.split("?")[0]
@@ -358,6 +360,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send({"error": "not in the demo instance"}, 404)
 
     def do_GET(self):
+        time.sleep(self.server.latency)
         url = urllib.parse.urlsplit(self.path)
         q = urllib.parse.parse_qs(url.query)
         p = url.path
@@ -466,17 +469,19 @@ def used_assets():
     return {v["asset"] for v in VIDEOS} | {c["asset"] for c in CHANNELS}
 
 
-def serve(port, verbose=False, fail_me=0, refuse_token=False):
+def serve(port, verbose=False, fail_me=0, refuse_token=False, latency=0.0):
     """Start the instance on loopback `port` (0: any free one) in a daemon thread; returns the
     server, whose `unknown` lists every request it could not answer. `fail_me`: a status
     `/users/me` answers instead of the account (0: the account). `refuse_token`: the token
-    endpoint grants tokens that every signed-in request then refuses (401), refreshes too."""
+    endpoint grants tokens that every signed-in request then refuses (401), refreshes too.
+    `latency`: seconds every request waits before it is answered, as a distant instance would."""
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.unknown = []
     server.verbose = verbose
     server.fail_me = fail_me
     server.refuse_token = refuse_token
+    server.latency = latency
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -491,6 +496,8 @@ def main():
                     help="answer /users/me with this status instead of the account")
     ap.add_argument("--refuse-token", action="store_true",
                     help="grant tokens at sign-in, then refuse them on every signed-in request")
+    ap.add_argument("--latency", type=int, default=0, metavar="MS",
+                    help="wait this long before answering each request, as a distant instance would")
     args = ap.parse_args()
     if args.prepare:
         # Only this instance's pictures: fetched if missing, every one checked against its pin.
@@ -504,7 +511,8 @@ def main():
         clip(VIDEOS[0]["asset"], VIDEOS[0]["minutes"] * 60)
         print(f"mock_peertube: {len(VIDEOS)} videos prepared in {CACHE}")
         return
-    server = serve(args.port, verbose=True, fail_me=args.fail_me, refuse_token=args.refuse_token)
+    server = serve(args.port, verbose=True, fail_me=args.fail_me, refuse_token=args.refuse_token,
+                   latency=args.latency / 1000)
     print(f"mock_peertube: serving {len(VIDEOS)} videos on 127.0.0.1:{server.server_address[1]}", flush=True)
     threading.Event().wait()
 

@@ -184,6 +184,12 @@ pub(super) fn draw<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '
     }
 }
 
+/// How far the field's box reaches past its text, sideways and up and down: inside the screen
+/// margin, and clear of the top bar above and the scope line below.
+const FIELD_BOX_PAD_X: f32 = 24.0;
+const FIELD_BOX_PAD_Y: f32 = 4.0;
+const FIELD_BOX_RAD: f32 = 16.0;
+
 fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: Painter) {
     let data = &screen.render;
     let rect = Rect::new(
@@ -211,6 +217,16 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
         nj_gfx::text::text_height(theme::size::HERO, 1),
         cap_top,
         cap_base,
+    );
+    // The field's box: without it the placeholder reads as the page's title, and nothing says
+    // there is somewhere to type. Faint at rest, brighter while focused (`hot`), drawn a little
+    // outside the text so the run keeps its place.
+    p.rrect(
+        Rect::new(rect.x - FIELD_BOX_PAD_X, rect.y - FIELD_BOX_PAD_Y,
+            rect.w + 2.0 * FIELD_BOX_PAD_X, rect.h + 2.0 * FIELD_BOX_PAD_Y),
+        FIELD_BOX_RAD,
+        FIELD_BOX_RAD,
+        theme::cross(theme::SEARCH_FIELD_REST, theme::SEARCH_FIELD_HOT, hot),
     );
     {
         let _clip = f.clip(p, Rect::new(rect.x, rect.y, rect.w, rect.h + pad));

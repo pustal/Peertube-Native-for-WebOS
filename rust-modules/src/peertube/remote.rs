@@ -113,6 +113,14 @@ pub(crate) fn rebased(v: &Value, base: &str) -> Value {
             out[path] = json!(a);
         }
     }
+    // Sepia's own pictures are fetched through its image proxy, so the video's instance never
+    // sees this TV: its answer's `thumbnails` list (the instance's files) is then left unread,
+    // as `convert::picture` would prefer it for a backdrop.
+    if ["thumbnailUrl", "previewUrl"].iter().any(|u| text(v, u).is_some()) {
+        if let Some(o) = out.as_object_mut() {
+            o.remove("thumbnails");
+        }
+    }
     out
 }
 
@@ -304,6 +312,22 @@ mod tests {
             "account": { "id": 2, "name": "studio", "host": "videos.example.net" },
             "isLive": false,
         })
+    }
+
+
+    /// A Sepia result keeps Sepia's proxied pictures: the instance's own `thumbnails` list is
+    /// dropped, so no picture is fetched from the video's instance directly.
+    #[test]
+    fn a_sepia_result_keeps_its_proxied_pictures() {
+        let v = json!({ "thumbnailUrl": "https://sepia.example/proxy/t", "previewUrl": "https://sepia.example/proxy/p",
+            "thumbnails": [{ "width": 1280, "height": 720, "fileUrl": "https://tube.example/big.jpg" }] });
+        let out = rebased(&v, "https://tube.example");
+        assert!(out.get("thumbnails").is_none());
+        assert_eq!(super::super::convert::picture(&out, super::super::convert::Picture::Backdrop).as_deref(),
+            Some("https://sepia.example/proxy/p"));
+        // From the instance itself (no Sepia URLs), the list stays.
+        let own = json!({ "thumbnails": [{ "width": 1280, "height": 720, "fileUrl": "https://tube.example/big.jpg" }] });
+        assert!(rebased(&own, "https://tube.example").get("thumbnails").is_some());
     }
 
     #[test]

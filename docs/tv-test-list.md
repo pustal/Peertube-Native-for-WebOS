@@ -19,6 +19,17 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.17.1 — pictures on PeerTube.org; the search field
+
+TV: · webOS:
+
+- [ ] ★ On **PeerTube.org**, Home's rows fill with pictures within a few seconds, and the banner's
+      backdrops appear; switching to it from another instance's tab is no slower than that.
+- [ ] On an older instance (Framatube, say), cards and backdrops look as in 0.17.0.
+- [ ] The Search tab opens on a field drawn as a box, brighter while focused; OK on it opens the
+      keyboard.
+- [ ] Sepia Search results still show their pictures.
+
 ## 0.17.0 — instance tabs, sensitive videos, image cache
 
 TV: · webOS:

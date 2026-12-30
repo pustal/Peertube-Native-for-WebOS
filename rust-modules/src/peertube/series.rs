@@ -207,7 +207,7 @@ pub(super) fn playlist_series(ctx: &Ctx<'_>, p: &Value, videos: Option<i64>) -> 
     let name = text(p, "displayName")?.to_string();
     let videos = videos.or_else(|| number(p, "videosLength").map(|v| v as i64)).unwrap_or(0);
     let mut item = series_item(ctx, Source::Playlist(n), &name, ids::PLAYLISTS_VIEW, videos)?;
-    let thumb = text(p, "thumbnailPath").map(str::to_string);
+    let thumb = super::convert::picture(p, super::convert::Picture::Card);
     cache::put_playlist_art(ctx.server, n, thumb.clone());
     let obj = item.as_object_mut()?;
     if let Some(d) = text(p, "description") {

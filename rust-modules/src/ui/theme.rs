@@ -1138,6 +1138,10 @@ pub const TAB_PLATE_IDLE: [f32; 4] = with_a(WHITE, 0.08);
 /// stop while its own specimen card and readme both said .07; holding the product at .07 was the
 /// right call, and the design has since added a .07 stop of its own and points here again.
 pub const OVERLAY_FOCUS_SOFT: [f32; 4] = with_a(WHITE, 0.07);
+/// Search's query field box at rest and while focused (`screens::search::render`): enough to
+/// read as a place to type, never as a card.
+pub const SEARCH_FIELD_REST: [f32; 4] = with_a(WHITE, 0.07);
+pub const SEARCH_FIELD_HOT: [f32; 4] = with_a(WHITE, 0.14);
 /// Outlined-badge / meta-badge border.
 pub const OVERLAY_BORDER: [f32; 4] = with_a(WHITE, 0.55);
 /// The keyline PILL's stroke — a secondary action outlined over scrimmed video (the post-play

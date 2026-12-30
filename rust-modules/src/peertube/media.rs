@@ -3,8 +3,8 @@
 //!
 //! | The app asks for                          | The instance serves it at                       |
 //! | ----------------------------------------- | ----------------------------------------------- |
-//! | `/Items/{video}/Images/Primary`           | the video's `thumbnailPath`                     |
-//! | `/Items/{video}/Images/Backdrop` / `Thumb`| the video's `previewPath` (the large picture)   |
+//! | `/Items/{video}/Images/Primary`           | the video's card picture (`convert::picture`)   |
+//! | `/Items/{video}/Images/Backdrop` / `Thumb`| the video's backdrop picture (`convert::picture`)|
 //! | `/Items/{any}/Images/Logo` (or any other) | nothing: PeerTube has no title logo, disc art…  |
 //! | `/Items/{episode}/Images/…`               | the same, for the episode's video               |
 //! | `/Items/{series, season or channel}/…`    | the channel's avatar (`Primary`) or banner, or  |

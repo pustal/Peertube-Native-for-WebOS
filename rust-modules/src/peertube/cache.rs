@@ -23,9 +23,9 @@ const LIMIT: usize = 4000;
 /// A video's pictures, as paths on the instance that listed it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct VideoArt {
-    /// The small card picture (`thumbnailPath`).
+    /// The small card picture (`thumbnailPath`, or the 280-wide one of `thumbnails`).
     pub(crate) thumbnail: Option<String>,
-    /// The large picture (`previewPath`), for backdrops.
+    /// The large picture (the 1280-wide one of `thumbnails`, or `previewPath`), for backdrops.
     pub(crate) preview: Option<String>,
 }
 
@@ -216,7 +216,8 @@ pub(crate) fn duration(server: u64, id: u64) -> Option<f64> {
     DURATIONS.get(server, id)
 }
 
-/// Remember playlist `id`'s picture (its `thumbnailPath`; `None` for a playlist without one).
+/// Remember playlist `id`'s picture (its card picture, `convert::picture`; `None` for a playlist
+/// without one).
 pub(crate) fn put_playlist_art(server: u64, id: u64, thumbnail: Option<String>) {
     PLAYLIST_ART.put(server, id, thumbnail);
 }

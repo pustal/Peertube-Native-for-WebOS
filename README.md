@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.17.0 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.17.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -34,6 +34,7 @@ Native PeerTube is **early**. Version 0.17.0 browses PeerTube instances with or 
 | 15 | Suggested instances on the first sign-in step, as the web app has them, with PeerTube.org and TROM Videos always listed | **0.16.0** |
 | — | *Continue as a visitor* on the sign-in step; a sign-in whose account cannot be read is refused with the instance's status; a refused sign-in no longer stalls Home; *Switch server or account* always in the account menu | **0.16.1** |
 | 16 | A tab per instance in the top bar, as the web app's sidebar has them; **Show sensitive videos** and an **Image cache** page in Settings; sign-ins and settings kept under the app's own storage ids | **0.17.0** |
+| — | Pictures from PeerTube 8's list of sizes (PeerTube.org's cards had none, and its backdrops were the 1920-wide files); the search field drawn as a box | **0.17.1** |
 
 Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
 

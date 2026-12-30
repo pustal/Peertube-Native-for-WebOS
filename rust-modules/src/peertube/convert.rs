@@ -162,6 +162,51 @@ pub(crate) struct VideoKey {
     pub(crate) own: bool,
 }
 
+/// Which of a video's (or playlist's) pictures to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Picture {
+    /// A card's: small.
+    Card,
+    /// A backdrop's: the size of a large part of the screen, dimmed behind text.
+    Backdrop,
+}
+
+/// The width PeerTube's own card picture has (`thumbnailPath`, 280×157).
+const CARD_PICTURE_W: u64 = 280;
+/// The width of the backdrop wanted: plenty for a dimmed picture behind text, and about a third
+/// of the bytes of the 1920-wide one, which a TV takes long to fetch and to decode.
+const BACKDROP_PICTURE_W: u64 = 1280;
+
+/// The path (or, from the `thumbnails` list, the absolute URL) of `v`'s `which` picture.
+///
+/// PeerTube 8 lists every size of a picture in `thumbnails` (`fileUrl`, `width`, `aspectRatio`);
+/// an instance whose files live on object storage (PeerTube.org) may then leave the older
+/// `thumbnailPath` and `previewPath` empty, and its cards had no picture. A card keeps
+/// `thumbnailPath` when it is there (the same 280-wide file); a backdrop takes the listed size
+/// nearest [`BACKDROP_PICTURE_W`] before `previewPath`, which is the 1920-wide one.
+pub(crate) fn picture(v: &Value, which: Picture) -> Option<String> {
+    match which {
+        Picture::Card => text(v, "thumbnailPath").map(str::to_string)
+            .or_else(|| sized_picture(v, CARD_PICTURE_W)),
+        Picture::Backdrop => sized_picture(v, BACKDROP_PICTURE_W)
+            .or_else(|| text(v, "previewPath").map(str::to_string)),
+    }
+}
+
+/// From `v`'s `thumbnails` list, the smallest landscape picture at least `width` wide, else the
+/// widest one there is.
+fn sized_picture(v: &Value, width: u64) -> Option<String> {
+    let listed: Vec<(u64, &str)> = v["thumbnails"].as_array().into_iter().flatten()
+        .filter_map(|t| {
+            let (w, h) = (t["width"].as_u64()?, t["height"].as_u64()?);
+            let url = text(t, "fileUrl").filter(|u| super::media::is_absolute(u))?;
+            (w > h).then_some((w, url))
+        })
+        .collect();
+    let fits = listed.iter().filter(|(w, _)| *w >= width).min_by_key(|(w, _)| *w);
+    fits.or_else(|| listed.iter().max_by_key(|(w, _)| *w)).map(|(_, url)| url.to_string())
+}
+
 /// [`video`] under any [`VideoKey`].
 pub(crate) fn video_as(v: &Value, key: VideoKey, server_id: &str, view: u64) -> Option<Value> {
     let VideoKey { server, video: video_id, id, own } = key;
@@ -172,7 +217,7 @@ pub(crate) fn video_as(v: &Value, key: VideoKey, server_id: &str, view: u64) -> 
     if let Some(at) = v.get("userHistory").and_then(|h| number(h, "currentTime")).filter(|_| own) {
         sessions::seed(server, video_id, at, duration);
     }
-    let art = VideoArt { thumbnail: text(v, "thumbnailPath").map(str::to_string), preview: text(v, "previewPath").map(str::to_string) };
+    let art = VideoArt { thumbnail: picture(v, Picture::Card), preview: picture(v, Picture::Backdrop) };
     cache::put_video_art(server, video_id, art.clone());
     if duration > 0.0 {
         cache::put_duration(server, video_id, duration);
@@ -475,4 +520,46 @@ pub(crate) fn categories(map: &Value) -> Vec<Value> {
         .collect();
     list.sort_by(|a, b| a.1.cmp(b.1));
     list.into_iter().map(|(n, name)| json!({ "Name": name, "Id": ids::guid(Kind::Category, n) })).collect()
+}
+
+#[cfg(test)]
+mod picture_tests {
+    use super::*;
+
+    /// PeerTube.org's shape: every size listed under `thumbnails`, the older paths empty.
+    fn listed() -> Value {
+        let size = |w: u64, h: u64, name: &str| json!({ "width": w, "height": h, "aspectRatio": "16:9",
+            "fileUrl": format!("https://files.example/thumbnails/{name}.jpg") });
+        json!({ "thumbnailPath": null, "previewPath": null, "thumbnails": [
+            size(1920, 1080, "big"), size(1400, 1400, "square"), size(1280, 720, "large"),
+            size(850, 480, "medium"), size(280, 157, "small"),
+        ]})
+    }
+
+    /// With only the `thumbnails` list, a card takes the 280-wide picture and a backdrop the
+    /// 1280-wide one; the square one is never chosen.
+    #[test]
+    fn the_thumbnails_list_gives_a_card_and_a_backdrop_their_sizes() {
+        let v = listed();
+        assert_eq!(picture(&v, Picture::Card).as_deref(), Some("https://files.example/thumbnails/small.jpg"));
+        assert_eq!(picture(&v, Picture::Backdrop).as_deref(), Some("https://files.example/thumbnails/large.jpg"));
+    }
+
+    /// An instance with the older paths keeps its card picture; its backdrop is the smaller listed
+    /// one when there is a list, `previewPath` when there is none.
+    #[test]
+    fn the_older_paths_still_serve_and_lists_without_the_size_fall_back() {
+        let mut v = listed();
+        v["thumbnailPath"] = json!("/lazy-static/thumbnails/t.jpg");
+        v["previewPath"] = json!("/lazy-static/thumbnails/p.jpg");
+        assert_eq!(picture(&v, Picture::Card).as_deref(), Some("/lazy-static/thumbnails/t.jpg"));
+        assert_eq!(picture(&v, Picture::Backdrop).as_deref(), Some("https://files.example/thumbnails/large.jpg"));
+        let old = json!({ "thumbnailPath": "/t.jpg", "previewPath": "/p.jpg" });
+        assert_eq!(picture(&old, Picture::Backdrop).as_deref(), Some("/p.jpg"));
+        // Only smaller pictures than wanted: the widest of them. Nothing listed: nothing.
+        let small = json!({ "thumbnails": [{ "width": 280, "height": 157, "fileUrl": "https://f.example/s.jpg" },
+            { "width": 850, "height": 480, "fileUrl": "https://f.example/m.jpg" }] });
+        assert_eq!(picture(&small, Picture::Backdrop).as_deref(), Some("https://f.example/m.jpg"));
+        assert_eq!(picture(&json!({}), Picture::Card), None);
+    }
 }
