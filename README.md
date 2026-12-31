@@ -38,8 +38,6 @@ Native PeerTube is **early**. Version 0.18.1 browses PeerTube instances with or 
 | 17 | Lives with their sound apart (PeerTube.org's) play; split-audio videos read their sound ahead instead of a request every few seconds; subscribing to channels as a visitor, kept on the TV; *Go to channel* on video pages | **0.18.0** |
 | — | Connections to an instance kept and TLS sessions resumed, instead of a full handshake for every list and picture | **0.18.1** |
 
-Nothing has been tried on a television yet: the [TV test list](docs/tv-test-list.md) keeps track of what still needs one.
-
 ### How HLS videos play
 
 PeerTube serves video in two ways: **web videos** (one MP4 file per resolution) and **HLS** (one fragmented MP4 file per resolution, which its playlist cuts into byte ranges of about four seconds). The player inherited from Native Jelly plays MP4 files directly, and its HLS reader deliberately takes only MPEG-TS segments, so Native PeerTube plays an HLS resolution as the single file it is. That file has no index of its fragments, and finding one's way through it would cost a request per fragment before the first picture; so, before it plays, the app reads the resolution's playlist and the file's few-kilobyte header and builds the index the file lacks (an MP4 `mfra` box), which the player serves after the file's last byte. Opening and seeking then cost a request or two, as with a web video. Web videos are still preferred when an instance keeps both.
