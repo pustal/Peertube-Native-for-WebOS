@@ -149,6 +149,7 @@ fn a_split_rendition_reads_as_one_file_and_jumps_within_it() {
         heal: HealBudget::default(),
         tail: None,
         split: Some(SplitRead { ahead: crate::peertube::hls::AudioAhead::new(layout.clone()), layout: layout.clone(), voff: 0, audio: None }),
+        window: None,
     };
     let op = &mut state as *mut AvioState as *mut c_void;
     assert_eq!(seek_cb(op, 0, SEEK_SET), 0, "the body's first open");

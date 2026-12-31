@@ -177,6 +177,7 @@ fn with_sized_source<R>(port: u16, size: i64, f: impl FnOnce(*mut c_void) -> R) 
         heal: HealBudget::default(),
         tail: None,
         split: None,
+            window: None,
     };
     let op = &mut state as *mut AvioState as *mut c_void;
     assert_eq!(seek_cb(op, 0, SEEK_SET), 0, "the first open");

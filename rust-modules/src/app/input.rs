@@ -1393,13 +1393,15 @@ pub(crate) fn delete_all_local_data(meta: &mut crate::stores::metadata::Metadata
             .chain(nj_base::paths::telemetry_crashmark_candidates())
             .chain(nj_base::paths::jellyfin_candidates())
             .chain(nj_base::paths::peertube_channels_candidates())
-            .chain(nj_base::paths::peertube_following_candidates()),
+            .chain(nj_base::paths::peertube_following_candidates())
+            .chain(nj_base::paths::peertube_shelves_candidates()),
         nj_base::paths::runtime_dir(),
     ));
     // Native PeerTube's channels learned, kept for pins, and those a visitor follows: in memory
     // too, or the next request would write them down again.
     crate::peertube::cache::forget_channels();
     crate::peertube::follows::forget_all();
+    crate::peertube::shelves::forget_all();
     meta.run(crate::stores::metadata::MetadataCmd::Clear);
     // No explicit `ClearRecents` here (phase 7 Search cutover retired the legacy screen's own
     // thin `recents::clear()` wrapper this used to call): recent Search terms

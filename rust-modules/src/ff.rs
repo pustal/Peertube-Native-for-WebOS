@@ -2454,6 +2454,165 @@ struct AvioState {
     /// The virtual file the demuxer reads instead of the body ([`SplitRead`]); `None` for every
     /// source but a PeerTube split-audio rendition.
     split: Option<SplitRead>,
+    /// The bytes read most recently, for the demuxer's short jumps ([`ReadWindow`]); `None` for
+    /// every source but a PeerTube HLS file (the ones with a [`VirtualTail`]).
+    window: Option<ReadWindow>,
+}
+
+/// How many recently read bytes a [`ReadWindow`] keeps, and how far past them it lets grow before
+/// trimming (trimming in steps keeps the copy rare).
+const WINDOW_KEEP: usize = 16 << 20;
+const WINDOW_SLACK: usize = 4 << 20;
+/// How far ahead of what was read a seek is read through rather than reopened.
+const WINDOW_READ_THROUGH: i64 = 8 << 20;
+
+/// **The bytes just read, so the demuxer's short jumps cost no reconnection.**
+///
+/// A PeerTube HLS file is fragmented MP4 whose fragments hold a few seconds of video, then the same
+/// seconds of audio. libavformat's MP4 demuxer, reading a seekable source, takes samples by
+/// timestamp once its tracks drift a second apart: a second of video, a jump forward past the rest
+/// of the video to the audio, a jump back, several times a fragment. Every one of those seeks
+/// closed the connection and opened another at the new byte (`seek_cb`), a few hundred
+/// milliseconds each to an instance on the internet: playback crawled at a fraction of a megabit
+/// whatever the link (a television on an 80 Mb/s line read 0.5 Mb/s). The servers this player was
+/// written for interleave their files finely and sit on the home network, so it had never shown.
+///
+/// The window holds the file's bytes `[start, end)`; the stream (the bounce, then the connection)
+/// always continues at `end`. A read inside it is served from memory; a read at `end` goes to the
+/// stream and is appended. A seek inside it only moves the offset; one a little past `end` reads
+/// through to it on the same connection (the demuxer comes back for those bytes); any other seek
+/// reopens, as before, and the window starts again there. Internal reopens (heals, the tail's
+/// return) call the stream callbacks directly and never see it.
+#[derive(Default)]
+struct ReadWindow {
+    start: i64,
+    buf: Vec<u8>,
+    /// Whether the stream is known to go on at [`Self::end`]: after a reopen or a read through
+    /// this window. Not before the first (the opener placed the stream, not this).
+    placed: bool,
+}
+
+impl ReadWindow {
+    fn end(&self) -> i64 {
+        self.start + self.buf.len() as i64
+    }
+
+    fn holds(&self, at: i64) -> bool {
+        !self.buf.is_empty() && at >= self.start && at < self.end()
+    }
+
+    fn reset(&mut self, at: i64) {
+        self.start = at;
+        self.buf.clear();
+        self.placed = true;
+    }
+
+    /// Copy what the window holds from `at` into `dst`.
+    fn serve(&self, at: i64, dst: &mut [u8]) -> usize {
+        let from = (at - self.start) as usize;
+        let n = (self.buf.len() - from).min(dst.len());
+        dst[..n].copy_from_slice(&self.buf[from..from + n]);
+        n
+    }
+
+    /// `bytes`, read from the stream at `at`: appended when they continue the window, else the
+    /// window starts over with them.
+    fn record(&mut self, at: i64, bytes: &[u8]) {
+        if self.buf.is_empty() || at != self.end() {
+            self.reset(at);
+        }
+        self.buf.extend_from_slice(bytes);
+        if self.buf.len() > WINDOW_KEEP + WINDOW_SLACK {
+            let cut = self.buf.len() - WINDOW_KEEP;
+            self.buf.drain(..cut);
+            self.start += cut as i64;
+        }
+    }
+}
+
+/// The AVIO read callback: [`ReadWindow`] first, then the stream ([`stream_read_cb`]).
+extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
+    unsafe {
+        let s = &mut *(op as *mut AvioState);
+        if s.window.is_none() || n <= 0 || dst.is_null() || crate::aq::aq_is_aborted(s.aq) {
+            return stream_read_cb(op, dst, n);
+        }
+        let body = s.size <= 0 || s.off < s.size;
+        if body {
+            if let Some(w) = s.window.as_ref().filter(|w| w.holds(s.off)) {
+                let served = w.serve(s.off, std::slice::from_raw_parts_mut(dst, n as usize));
+                s.off += served as i64;
+                return served as c_int;
+            }
+        }
+        let at = s.off;
+        let read = stream_read_cb(op, dst, n);
+        let s = &mut *(op as *mut AvioState);
+        if read > 0 && body {
+            if let Some(w) = s.window.as_mut() {
+                w.record(at, std::slice::from_raw_parts(dst, read as usize));
+            }
+        }
+        read
+    }
+}
+
+/// The AVIO seek callback: a seek the [`ReadWindow`] can serve moves no connection; any other is
+/// the stream's ([`stream_seek_cb`]), after which the window starts again where it landed.
+extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
+    unsafe {
+        let s = &mut *(op as *mut AvioState);
+        if s.window.is_none() || whence == AVSEEK_SIZE || crate::aq::aq_is_aborted(s.aq) {
+            return stream_seek_cb(op, offset, whence);
+        }
+        let target = match whence {
+            SEEK_SET => offset,
+            SEEK_CUR => s.off + offset,
+            SEEK_END => s.demuxer_size() + offset,
+            _ => return -1,
+        };
+        let in_body = target >= 0 && (s.size <= 0 || target < s.size);
+        if in_body {
+            let (holds, end, placed, filled) = s.window.as_ref()
+                .map_or((false, 0, false, false), |w| (w.holds(target), w.end(), w.placed, !w.buf.is_empty()));
+            // In the window, or exactly where the stream goes on: nothing to move. (Not while the
+            // source is away in the tail: the stream's next read repositions it.)
+            if holds || (placed && target == end && !s.source_away()) {
+                s.off = target;
+                return target;
+            }
+            // A little ahead of what was read, on a connection still there: read through to it.
+            if filled && !s.source_away() && target > end && target - end <= WINDOW_READ_THROUGH {
+                s.off = end;
+                let mut scratch = vec![0u8; 256 << 10];
+                let mut ok = true;
+                while s.window.as_ref().is_some_and(|w| w.end() < target) {
+                    let want = (target - s.window.as_ref().map_or(target, ReadWindow::end)).min(scratch.len() as i64) as c_int;
+                    if read_cb(op, scratch.as_mut_ptr(), want) <= 0 {
+                        ok = false;
+                        break;
+                    }
+                }
+                let s = &mut *(op as *mut AvioState);
+                if ok && s.window.as_ref().is_some_and(|w| w.holds(target) || w.end() == target) {
+                    s.off = target;
+                    return target;
+                }
+                if crate::aq::aq_is_aborted(s.aq) {
+                    return -1;
+                }
+                // The read failed (its heals included): reopen at the byte, as before.
+            }
+        }
+        let landed = stream_seek_cb(op, offset, whence);
+        let s = &mut *(op as *mut AvioState);
+        if landed >= 0 && (s.size <= 0 || landed < s.size) {
+            if let Some(w) = s.window.as_mut() {
+                w.reset(landed);
+            }
+        }
+        landed
+    }
 }
 
 /// **A virtual file in front of the body** (Native PeerTube's split-audio renditions,
@@ -2856,7 +3015,7 @@ const BODY_SILENCE: std::time::Duration = std::time::Duration::from_millis(400);
 fn heal_at_offset(s: &mut AvioState) -> bool {
     let at = s.off;
     crate::player::log(&format!("ff: body ended early at byte {at} of {}, reopening there", s.size));
-    seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) == at
+    stream_seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) == at
 }
 
 /// [`read_cb`] for a [`SplitRead`] virtual file: one read never crosses a piece, and the video's
@@ -2870,7 +3029,7 @@ extern "C" fn split_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
             return AVERROR_EOF;
         }
         let Some((layout, voff)) = s.split.as_ref().map(|v| (v.layout.clone(), v.voff)) else {
-            return read_cb(op, dst, n);
+            return stream_read_cb(op, dst, n);
         };
         if n <= 0 || dst.is_null() {
             return 0;
@@ -2901,11 +3060,11 @@ extern "C" fn split_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
             }
             Source::Video(real_start) => {
                 let real = (real_start + within) as i64;
-                if s.off != real && seek_cb(op, real, SEEK_SET) != real {
+                if s.off != real && stream_seek_cb(op, real, SEEK_SET) != real {
                     s.io_failed = true;
                     return AVERROR_IO;
                 }
-                let read = read_cb(op, dst, room as c_int);
+                let read = stream_read_cb(op, dst, room as c_int);
                 if read > 0 {
                     if let Some(v) = s.split.as_mut() {
                         v.voff += read as u64;
@@ -2927,7 +3086,7 @@ extern "C" fn split_seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 
     unsafe {
         let s = &mut *(op as *mut AvioState);
         let Some(len) = s.split.as_ref().map(|v| v.layout.len as i64) else {
-            return seek_cb(op, offset, whence);
+            return stream_seek_cb(op, offset, whence);
         };
         if whence == AVSEEK_SIZE {
             return len;
@@ -2954,7 +3113,7 @@ extern "C" fn split_seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 
     }
 }
 
-extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
+extern "C" fn stream_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
     unsafe {
         let s = &mut *(op as *mut AvioState);
         loop {
@@ -2976,7 +3135,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
                 if s.source_away() {
                     s.clear_bounce();
                     let at = s.off;
-                    if seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) != at {
+                    if stream_seek_cb(s as *mut AvioState as *mut c_void, at, SEEK_SET) != at {
                         s.io_failed = true;
                         return AVERROR_IO;
                     }
@@ -3183,7 +3342,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
     }
 }
 
-extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
+extern "C" fn stream_seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
     unsafe {
         let s = &mut *(op as *mut AvioState);
         if whence == AVSEEK_SIZE {
@@ -5249,6 +5408,7 @@ unsafe fn hls_input(
             bounce_pos: 0,
             heal: HealBudget::default(),
             tail: None,
+            window: None,
             split: None,
         }),
         avio: std::ptr::null_mut(),
@@ -5264,7 +5424,7 @@ unsafe fn hls_input(
         64 * 1024,
         0,
         &mut *input.state as *mut AvioState as *mut c_void,
-        Some(read_cb),
+        Some(stream_read_cb),
         None,
         // A segment is a forward-only object. Letting libavformat seek would generate hidden
         // Range requests and could accidentally splice bytes from a different encoder object.
@@ -9815,6 +9975,7 @@ pub(crate) fn demux(
                     // fragment index, when the adapter built one for it.
                     split: split.map(|layout| SplitRead { ahead: crate::peertube::hls::AudioAhead::new(layout.clone()), layout, voff: 0, audio: None }),
                     tail: if split_layout { None } else { crate::peertube::hls::tail_for(&url).map(|bytes| VirtualTail { bytes, away: false }) },
+                    window: None,
                 });
                 let buf = av_malloc(65536) as *mut u8;
                 if buf.is_null() {
@@ -9852,6 +10013,10 @@ pub(crate) fn demux(
                 }
                 // A virtual tail holds an `mfra` fragment index: the mov demuxer reads one only
                 // when asked to, and then seeks by it instead of reading every fragment.
+                // A PeerTube HLS file: its demuxer jumps between tracks within each fragment.
+                if state.tail.is_some() {
+                    state.window = Some(ReadWindow::default());
+                }
                 let has_tail = state.tail.is_some() || state.split.is_some();
                 let mut options: *mut AVDictionary = std::ptr::null_mut();
                 if has_tail {
@@ -11018,3 +11183,7 @@ mod virtual_tail_tests;
 #[cfg(test)]
 #[path = "ff_split_tests.rs"]
 mod ff_split_tests;
+
+#[cfg(test)]
+#[path = "ff_read_window_tests.rs"]
+mod ff_read_window_tests;

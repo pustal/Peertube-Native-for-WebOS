@@ -712,6 +712,27 @@ pub fn peertube_following_candidates() -> Vec<PathBuf> {
     v
 }
 
+/// Where Native PeerTube keeps the last answer of each Home shelf (`peertube::shelves`: per
+/// instance, the newest, trending, local and live lists), so Home draws at once after a restart
+/// while the instance is asked again; best first, with the same tiers and naming as the sign-in
+/// file.
+pub fn peertube_shelves_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-shelves.json"));
+    }
+    let id = app_id();
+    v.extend([
+        PathBuf::from(format!("/media/developer/{id}-peertube-shelves.json")),
+        PathBuf::from(format!("/media/internal/.{id}-peertube-shelves.json")),
+        in_app_dir("peertube-shelves.json"),
+    ]);
+    if !ENV_STEERABLE {
+        v.push(in_runtime_dir("peertube-shelves.json"));
+    }
+    v
+}
+
 /// Where Native PeerTube keeps the channels it has learned (`peertube::cache`: each channel's
 /// number, handle and pictures, per instance), best first, with the same tiers and naming as the
 /// sign-in file. A channel is addressed by its handle, which its number does not say, so a channel

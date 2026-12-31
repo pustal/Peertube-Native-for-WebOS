@@ -89,6 +89,9 @@ sort choices and subtitle timing adjustments; your playback quality, Direct Play
 preferences, whether Search all of PeerTube and Show sensitive videos are on, and the image cache's
 size limit; the channels it has shown you (each one's
 number, name on its instance and picture paths, so a channel pinned to Home opens after a restart);
+the last answer of each instance's Home shelves (the public lists of newest, trending, local and live
+videos, as the instance sent them, so Home draws at once while it is asked again; at most 64 lists,
+none older than a week);
 and local technical logs: a small rotating event log and a bounded storage status
 snapshot. Where you stopped watching a video is kept in memory only, until the app closes; nothing
 of it is written to the television. Signed in, it is also saved in your account's watch history on

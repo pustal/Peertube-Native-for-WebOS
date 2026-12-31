@@ -514,7 +514,9 @@ fn latest(ctx: &Ctx<'_>, req: &Request) -> Answer {
         params.push(("isLocal", "true".into()));
     }
     params.extend(live_filter(view));
-    let page = ctx.get("/videos", &params)?;
+    // Some instances take many seconds over a list (trending most of all): the last answer is
+    // drawn while the instance is asked again (`super::shelves`).
+    let page = super::shelves::get(ctx, "/videos", params)?;
     Ok(ok(json!(convert_rows(&page, |v| ctx.video(v, view)).0)))
 }
 

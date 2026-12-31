@@ -1989,6 +1989,7 @@ fn avio_state_for(
         heal: HealBudget::default(),
         tail: None,
         split: None,
+            window: None,
     }
 }
 

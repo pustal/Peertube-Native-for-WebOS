@@ -18,6 +18,19 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.18.2 — videos at the network's speed
+
+TV: · webOS:
+
+- [ ] ★ The KDE documentary on tube.kockatoo.org (or any HLS video that stuttered) at its
+      highest resolution: plays without stopping; Stats for nerds' Network row near what the TV
+      downloads, Buffer growing past a second.
+- [ ] ★ Seeking to the middle of that video, and back: picture within a few seconds each time.
+- [ ] ★ A web video (MP4) and a live stream: play as in 0.18.1.
+- [ ] ★ makertube.net's Home: first start draws its rows within a few seconds (Trending may join
+      later); after quitting and starting again, every row draws at once.
+- [ ] Settings → Delete all local data, then Home: rows are asked for again.
+
 ## 0.18.1 — connections kept
 
 TV: · webOS:

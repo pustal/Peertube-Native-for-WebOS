@@ -1645,6 +1645,16 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         }
         // A controlled replay's every input is on its tape, and this is not.
         if app.boot_initial.is_none() {
+            // A PeerTube Home shelf drawn from its last answer has a newer one (or one that came
+            // too late for the landing): fetch Home again, which finds it fresh (`peertube::shelves`).
+            // Not during playback: taken afterwards, like every refresh.
+            if !matches!(app.route(), AppArg::Player) && crate::peertube::shelves::take_refreshed() {
+                super::bridge::execute_endpoint_outcomes(
+                    &mut app.pages,
+                    app.bridge.hubs_run(crate::stores::hubs::HubsCmd::RefetchHubs).endpoints,
+                );
+                log("home: a PeerTube shelf has a newer answer — hubs refresh queued");
+            }
             let changed = app.library_poll.tick(fr.now, matches!(app.route(), AppArg::Player));
             for sid in &changed {
                 log(&format!("library: sid={} changed on the server", sid.raw()));

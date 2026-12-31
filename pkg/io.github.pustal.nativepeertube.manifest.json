@@ -1,16 +1,16 @@
 {
   "id": "io.github.pustal.nativepeertube",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "type": "native",
   "title": "Native PeerTube",
   "appDescription": "Unofficial native PeerTube client - not affiliated with PeerTube or Framasoft",
   "iconUri": "https://raw.githubusercontent.com/pustal/Peertube-Native-for-WebOS/main/pkg/icon160.png",
   "sourceUrl": "https://github.com/pustal/Peertube-Native-for-WebOS",
   "rootRequired": false,
-  "ipkUrl": "io.github.pustal.nativepeertube_0.18.1_arm.ipk",
+  "ipkUrl": "io.github.pustal.nativepeertube_0.18.2_arm.ipk",
   "ipkHash": {
-    "sha256": "b7824a151ea3014b35177ad6ab9ea69c17f3dca967ffdb002ffb93129ad16811"
+    "sha256": "13d06d00297218912c0b1446694699ac8320dc0abe398e12b0ed9400004982ad"
   },
-  "ipkSize": 22888328,
-  "installedSize": 44342
+  "ipkSize": 22901700,
+  "installedSize": 44370
 }

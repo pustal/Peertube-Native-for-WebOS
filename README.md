@@ -10,7 +10,7 @@ If you enjoy it, please consider [buying me a Ko-fi](https://ko-fi.com/pustal).
 
 ## Status
 
-Native PeerTube is **early**. Version 0.18.1 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search; nothing has been tried on a television yet.
+Native PeerTube is **early**. Version 0.18.2 browses PeerTube instances with or without an account (several kept side by side), plays their videos (web videos and HLS alike) with their captions and a choice of resolution, and their live streams, shows their comments, brings a signed-in account's subscriptions, playlists (which you can add videos to and edit), likes and watch history, and can search all of PeerTube with Sepia Search.
 
 | Stage | What | State |
 | --- | --- | --- |
@@ -37,6 +37,7 @@ Native PeerTube is **early**. Version 0.18.1 browses PeerTube instances with or 
 | — | Pictures from PeerTube 8's list of sizes (PeerTube.org's cards had none, and its backdrops were the 1920-wide files); the search field drawn as a box | **0.17.1** |
 | 17 | Lives with their sound apart (PeerTube.org's) play; split-audio videos read their sound ahead instead of a request every few seconds; subscribing to channels as a visitor, kept on the TV; *Go to channel* on video pages | **0.18.0** |
 | — | Connections to an instance kept and TLS sessions resumed, instead of a full handshake for every list and picture | **0.18.1** |
+| — | HLS videos stream at the network's speed (the demuxer's jumps inside a fragment answered from memory, not a new connection each); Home shelves drawn from their last answer while a slow instance is asked again | **0.18.2** |
 
 ### How HLS videos play
 

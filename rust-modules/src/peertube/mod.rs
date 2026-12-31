@@ -80,6 +80,7 @@ pub(crate) mod playlists;
 pub(crate) mod remote;
 pub(crate) mod series;
 pub(crate) mod sessions;
+pub(crate) mod shelves;
 
 #[cfg(test)]
 mod tests;
