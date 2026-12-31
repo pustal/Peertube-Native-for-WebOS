@@ -1,7 +1,6 @@
 # TV test list
 
-What to try on a real LG TV, release by release. Nothing here has run on a TV yet,
-nor in the desktop simulator against a real instance: the PeerTube adapter is
+What to try on a real LG TV, release by release. The PeerTube adapter is
 checked by the host test suite (`make check`), which feeds it recorded PeerTube
 answers but never plays a video. This list keeps track of what still needs a TV.
 
