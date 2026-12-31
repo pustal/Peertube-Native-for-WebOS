@@ -177,17 +177,6 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
     the failing message says the same. Run it locally with
     `python3 ci/check-build-budgets.py --graph --src rust-modules/src` plus one `--src` per layer crate,
     as `ci.yml` spells it (add `--binary <path>` to grade a stripped binary); `ci/test_build_budgets.py` covers pass, fail, warn and the json schema.
-  - *Live chart.* https://pustal.github.io/Peertube-Native-for-WebOS/ci/ (`site/ci/index.html`, noindex, not linked from the
-    landing page) plots every CI job's minutes per successful `main` push, with a 7-run median and
-    numbered markers on pushes titled `Build:` / `CI:` / `Check:`. It reads `ci-history.json` from
-    the orphan `ci-metrics` branch (raw.githubusercontent.com), which `.github/workflows/ci-metrics.yml`
-    updates through `tools/ci-history.py` after every CI / Simulator CI run on `main` (it is
-    incremental and idempotent; `tools/test_ci_history.py`, in `check-python`, uses a fake `gh`).
-    The runs listing's `status=success` filter is stale, so the tool filters `conclusion` and `event`
-    itself, and the listing can repeat or skip a run across pages, so an occasional gap is closed
-    with `gh workflow run ci-metrics.yml -f full=true`. That same command backfills a branch that
-    does not exist yet. To look at a local data file, serve `site/` with the file beside it and open
-    `/ci/?data=ci-history.json` (a same-origin relative path only).
 - `make build-bench [ARGS='--runs 5 --json out.json']` / `make build-bench-quick` — the repeatable
   local **build benchmark** (`tools/build-bench.py`), so a build-affecting change pastes a
   before/after table instead of an ad-hoc scratch-script number. It prints a Markdown table (median /
@@ -280,9 +269,10 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   `dev::crash_on_purpose at rust-modules/src/dev.rs:218` — file and line, from a binary the
   television runs, matched by build id alone.
   `make SYMBOLS=1 sentry-symbols` additionally runs Sentry CLI's local DIF check and uploads that
-  exact binary/debug pair with source context; it requires `SENTRY_AUTH_TOKEN`. The release
-  workflow treats a missing token, unusable DIF or failed upload as a release failure, because an
-  accepted native event with no matching DIF is not a working crash report.
+  exact binary/debug pair with source context; it requires `SENTRY_AUTH_TOKEN`. Native PeerTube's
+  release and nightly workflows build with `telemetry: none` (no endpoint compiled in, checked in
+  the binary) and upload nothing; a `production` or `development` build in `build-package.yml`
+  still treats a missing token, unusable DIF or failed upload as a failure.
 - `make ipk` — repackage the installable `pkg/<app id>_<version>_arm.ipk`. The version
   comes from `pkg/appinfo.json` (the single source; `ci/check-package.py` asserts the control
   file agrees), and the archive is **reproducible** — `ci/mkipk.py` normalises tar identity and

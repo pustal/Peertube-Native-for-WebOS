@@ -379,8 +379,12 @@ impl Calibration {
     /// First quarter of each pin is discarded as queue fill-in — the reserve climbs from zero at
     /// the start of a pin, so a median over the whole run measures the ramp as much as the ceiling.
     pub(super) fn census_buf_ms(rung_request_kbps: u32) -> Option<i64> {
+        // Rung 320 here and in `point` re-derived in this repository (overhead 21 → 19 ms, median
+        // 88 293 → 88 335 ms): its history starts in one commit, so every capture shares one
+        // date and `tools/abr-calibrate-plant.py` breaks the tie on a different `p*-logs` run than
+        // Native Jelly's dated history did. `tools/test_abr_calibrate_plant.py` holds the two equal.
         Some(match rung_request_kbps {
-            320 => 88_293,
+            320 => 88_335,
             720 => 67_543,
             2_000 => 37_210,
             4_000 => 18_418,
@@ -393,7 +397,7 @@ impl Calibration {
 
     pub(super) fn point(rung_request_kbps: u32) -> Option<OperatingPoint> {
         let (ts, audio, overhead, declared, width, height) = match rung_request_kbps {
-            320 => (376u32, 98u32, 21i64, 320u32, 426u16, 240u16),
+            320 => (376u32, 98u32, 19i64, 320u32, 426u16, 240u16),
             720 => (806, 131, 24, 720, 854, 480),
             2_000 => (2_221, 159, 51, 2_000, 1_280, 720),
             4_000 => (4_386, 159, 84, 4_000, 1_280, 720),

@@ -1,45 +1,26 @@
 name: Nightly
-
-# One nightly prerelease per UTC day, cut from `main` — a third install beside stable and debug
-# (`ci/flavor.py`'s `nightly` flavour), always dated (`X.Y.Z-nightly-YYYYMMDD`), always immutable
-# (same-day rebuilds are refused by `ci/nightly.py plan`; delete the release+tag first to force
-# one), always a prerelease with `--latest=false` so `releases/latest` — the URL the webosbrew
-# package YAML resolves — never moves off a real, tested release.
+# A dated prerelease cut from `main` when asked for (Actions → Nightly → Run workflow) — a third
+# install beside stable and debug (`ci/flavor.py`'s `nightly` flavour), always dated
+# (`X.Y.Z-nightly-YYYYMMDD`), always immutable (same-day rebuilds are refused by `ci/nightly.py
+# plan`; delete the release+tag first to force one), always a prerelease with `--latest=false` so
+# `releases/latest` — the URL the webosbrew package YAML resolves — never moves off a real, tested
+# release.
 #
 # `plan` decides the day's version and whether there is anything to build; `build` reuses the same
-# ARM build+verify pipeline release.yml also uses (`build-package.yml`); `publish` is the only job
-# that can write to the repo's releases; `pages` refreshes the site's "latest nightly" pointer the
-# same day a nightly ships rather than waiting for an unrelated site/docs push; `prune` deletes
-# nightly releases (and their tags) past their 30-day retention, always keeping the newest one even
-# if the schedule went quiet for longer than that.
+# ARM build+verify pipeline release.yml also uses (`build-package.yml`, with `telemetry: none`);
+# `publish` is the only job that can write to the repo's releases; `pages` refreshes the site's
+# "latest nightly" pointer; `prune` deletes nightly releases (and their tags) past their 30-day
+# retention, always keeping the newest one.
 #
-# This superseded the retired `canary.yml`'s "prove the public-storage pipeline" job in spirit, but
-# did not replace its `dry_run` semantics one for one: `dry_run` here additionally skips `pages` and
-# `prune`, which that job never had.
-#
-# A THIRD way to run dry, alongside `dry_run: true`: a `pull_request` that touches this workflow
-# or the machinery it depends on (see the `paths:` filter below) builds and gates the PR's own head
-# commit, exactly like `dry_run: true`. It exists because `workflow_dispatch` cannot target a
-# workflow file that only exists on a branch: GitHub will not let you dispatch `nightly.yml` from
-# a PR branch until that file is on `main`, so a PR is the only way to prove a change to this file
-# (or to the plumbing it calls into) before it lands.
-# `plan` computes ONE `dry` value (true for `pull_request` OR `inputs.dry_run`) and every
-# downstream job reads that single output, rather than each job re-deriving "is this a real run"
-# from the event name — but not always at the same granularity. `build` and `pages`/`prune` gate
-# whole-job on it (`pages`/`prune` never run dry). `publish` runs its whole job even when dry, so a
-# change to staging, note-rendering or local checksum verification gets exercised by a PR — only
-# the steps that would actually mutate the repo's releases (the immutable-tag guard, tagging and
-# `gh release create`, and the post-publish download/verify) are individually gated on `dry`.
-#
-# FORK PULL REQUESTS ARE SKIPPED ENTIRELY (see `plan`'s own `if:`). `build`, even in dry mode,
-# still runs through build-package.yml's "Upload debug files to Sentry" step, which needs
-# `secrets.SENTRY_AUTH_TOKEN` — and GitHub does not expose repository secrets to a workflow run
-# triggered by a fork's pull request. Running anyway would not "run drier", it would fail on a
-# missing secret and read as this pipeline being broken rather than as the sandboxing that it is.
+# Inherited from Native Jelly, where it ran every day at 03:00 UTC and on pull requests touching
+# its machinery. Native PeerTube runs it by hand only. The `schedule` and `pull_request` branches
+# in the jobs below are left in place, unreachable, so the trigger can be restored without
+# re-deriving them. `dry_run: true` builds and gates everything and skips publish, pages and prune.
 
 on:
-  schedule:
-    - cron: '0 3 * * *'
+  # Manual only (Actions → Nightly → Run workflow): no daily schedule, and no dry run on pull
+  # requests. A one-person project gains little from a prerelease every day; this keeps the
+  # dated-prerelease pipeline for when one is wanted.
   workflow_dispatch:
     inputs:
       dry_run:
@@ -50,18 +31,6 @@ on:
         required: false
         type: boolean
         default: false
-  pull_request:
-    # Only a change that could plausibly break tomorrow's 03:00 UTC run earns a build here — not
-    # every PR. Widen this list if another file the nightly path depends on gains one.
-    paths:
-      - .github/workflows/nightly.yml
-      - .github/workflows/build-package.yml
-      - ci/nightly.py
-      - ci/flavor.py
-      - ci/version_rule.py
-      - ci/check-package.py
-      - Makefile
-      - rust-modules/build.rs
 
 permissions:
   contents: read
@@ -164,12 +133,8 @@ jobs:
       ref: ${{ needs.plan.outputs.sha }}
       flavor: nightly
       nightly-date: ${{ needs.plan.outputs.date }}
-      # The DEVELOPMENT telemetry pair — a nightly is unreleased and untested on a television, so
-      # its crash reports and usage events belong in the `development` environment of the
-      # `Peertube-Native-for-WebOS` Sentry project, not mixed into what a real release reports.
-      # build-package.yml's own build step asserts this pair specifically for
-      # `telemetry: development`.
-      telemetry: development
+      # No reporting, as in a release (PRIVACY.md); build-package.yml proves the binary holds none.
+      telemetry: none
       artifact: nightly-assets
       # The package REDISTRIBUTES FFmpeg, so the LGPL corresponding-source obligation applies here
       # exactly as it does to a stable release — this is the fail-closed default anyway, but named
@@ -184,8 +149,6 @@ jobs:
       # Homebrew Channel manifests are keyed to the STABLE app id (build-package.yml refuses this
       # combination outright for any non-stable flavour) — a nightly is never listed there.
       homebrew-manifest: false
-    secrets:
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
   publish:
     name: publish nightly prerelease

@@ -41,7 +41,12 @@ on:
         type: string
         default: ''
       telemetry:
-        description: 'Which telemetry credential pair to compile in — production or development.'
+        description: >
+          Which telemetry credential pair to compile in: none, production or development. Native
+          PeerTube's own builds pass `none` (its PRIVACY.md promises releases that report nothing):
+          no endpoint is compiled in, the binary is checked to carry none, and no debug files go
+          to Sentry. `production` and `development` are Native Jelly's, kept for a fork that does
+          set the repository variables and the SENTRY_AUTH_TOKEN secret.
         type: string
         required: true
       artifact:
@@ -79,7 +84,8 @@ on:
         default: false
     secrets:
       SENTRY_AUTH_TOKEN:
-        required: true
+        # Only a `production` or `development` build uploads debug files; `none` never reads it.
+        required: false
     outputs:
       ipk:
         description: Path to the built .ipk inside the runner's workspace (pkg/*.ipk).
@@ -106,8 +112,8 @@ jobs:
             *) echo "::error::flavor must be stable, debug, or nightly, got '$FLAVOR'"; exit 1 ;;
           esac
           case "$TELEMETRY" in
-            production|development) ;;
-            *) echo "::error::telemetry must be production or development, got '$TELEMETRY'"; exit 1 ;;
+            none|production|development) ;;
+            *) echo "::error::telemetry must be none, production or development, got '$TELEMETRY'"; exit 1 ;;
           esac
           # The manifest filename and the Homebrew Channel listing are both keyed to the STABLE
           # app id — a manifest generated for a flavoured id would name a package the Channel does
@@ -257,6 +263,17 @@ jobs:
             echo "telemetry fingerprints (sha256, first 16):"
             printf '  sentry  %s\n' "$(printf %s "$NJ_SENTRY_DSN"  | sha256sum | cut -c1-16)"
             printf '  posthog %s\n' "$(printf %s "$NJ_POSTHOG_KEY" | sha256sum | cut -c1-16)"
+          elif [ "$TELEMETRY" = none ]; then
+            # **No reporting, and proven absent rather than assumed.** Both pairs were handed in
+            # empty above, so `option_env!` resolves to `None`. The packaged binary is searched with
+            # the same patterns `ci/gen-release-audit.py` uses, which records "none" in the audit:
+            # the row PRIVACY.md's promise can be checked against. (The stamp's `tel:` field is a
+            # hash present in every build, so it says nothing here.)
+            [ -z "$NJ_SENTRY_DSN$NJ_POSTHOG_KEY$NJ_SENTRY_DSN_DEV$NJ_POSTHOG_KEY_DEV" ] \
+              || { echo "::error::a telemetry: none build was handed reporting credentials"; exit 1; }
+            python3 -c 'import re,sys; b=open("pkg/nativepeertube","rb").read(); sys.exit(1 if re.search(rb"ingest\.[a-z]{2}\.sentry\.io|phc_[A-Za-z0-9]{20,}", b) else 0)' \
+              || { echo "::error::the packaged binary carries a reporting endpoint in a telemetry: none build"; exit 1; }
+            echo "telemetry: none — no endpoint in the binary"
           else
             [ -n "$NJ_SENTRY_DSN_DEV" ] || { echo '::error::NJ_SENTRY_DSN_DEV is required for a development-telemetry build.'; exit 1; }
             [ -n "$NJ_POSTHOG_KEY_DEV" ] || { echo '::error::NJ_POSTHOG_KEY_DEV is required for a development-telemetry build.'; exit 1; }
@@ -281,6 +298,9 @@ jobs:
             || { echo "::error::packaged the wrong flavour — pkg/ holds $(ls pkg/*.ipk 2>&1)"; exit 1; }
 
       - name: Upload debug files to Sentry
+        # A `telemetry: none` build reports nothing, so its crash addresses have no one to be
+        # symbolicated for: the .debug is still built (and its build id checked above) but stays here.
+        if: inputs.telemetry != 'none'
         # **In the same job as the build, deliberately.** `pkg/nativepeertube.debug` is 75 MB and exists
         # only here; carrying it between jobs as an artifact would cost an upload and a download to
         # move a file whose only consumer is this step. It also keeps the pairing local: the binary
