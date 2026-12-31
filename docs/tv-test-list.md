@@ -18,6 +18,15 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 1.0.0 — first stable release
+
+TV: · webOS:
+
+The same build as 0.18.2, renumbered; nothing new to try. Installing from the Homebrew Channel:
+
+- [ ] With https://pustal.github.io/webos-repo/api/apps.json added as a repository, Native
+      PeerTube is listed, installs, and updates an installed 0.18.x in place (same id).
+
 ## 0.18.2 — videos at the network's speed
 
 TV: · webOS:

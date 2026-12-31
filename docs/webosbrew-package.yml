@@ -6,8 +6,8 @@
 # `packages/io.github.pustal.nativepeertube.yml`) and for pustal's own repository
 # (https://github.com/pustal/webos-repo, `packages/io.github.pustal.nativepeertube.yml`).
 #
-# In pustal/webos-repo, add the file only once the first GitHub release with the manifest is
-# published: that repository's build downloads every manifest and fails on a missing one.
+# In pustal/webos-repo, the build leaves an entry whose manifest is not released yet (HTTP 404)
+# out with a warning; it appears after the first GitHub release with the manifest.
 #
 # Schema: content/schemas/packages/PackageInfo.json in webosbrew/apps-repo.
 # Required: title, iconUri, manifestUrl, category, pool, description.
@@ -42,7 +42,7 @@ description: |
 
   Native PeerTube draws its interface directly on the GPU and hands video to the television's own hardware decoder, the same one the built-in apps use. It is built on [Native Jelly](https://github.com/sostk/native-jelly) by sostk, itself built on [PlxNative](https://github.com/GLinnik21/plx-native) by Gleb Linnik, the same way as [Native Stash](https://github.com/pustal/native-stash-webos), and is the native sibling of [PeerTube for webOS](https://github.com/pustal/Peertube-for-WebOS).
 
-  **What it does (0.18.2)**
+  **What it does (1.0.0)**
 
   * Browse any PeerTube instance without an account, or sign in to yours (two-factor authentication included): its recent, trending and local videos, its channels, its categories, and search
   * Signed in: your subscriptions' newest videos, your playlists (add videos to them and edit them from the TV), likes, and your watch history kept on your account
@@ -59,8 +59,7 @@ description: |
 
   **Scope — please read before installing**
 
-  * **Early.** Nothing has run on a television yet.
-  * **Playback on your set is not yet known.** Native Jelly's player is verified on an LG C1 (webOS 6); Native PeerTube is only known to start on every firmware from webOS 4. Please [report what happened](https://github.com/pustal/Peertube-Native-for-WebOS/issues), whether it worked or not.
+  * **Played on one television so far**, an LG C1 (webOS 6.4). On every other firmware from webOS 4 up, Native PeerTube is only known to start. Please [report what happened](https://github.com/pustal/Peertube-Native-for-WebOS/issues) on yours, whether it worked or not.
 
   Native PeerTube sends nothing anywhere but the PeerTube instances you browse, the hosts their videos are stored on, and (only if you turn on Search all of PeerTube) Sepia Search: it has no crash reporting or analytics service.
 
