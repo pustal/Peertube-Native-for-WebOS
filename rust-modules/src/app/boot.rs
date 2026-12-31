@@ -777,6 +777,10 @@ pub(crate) unsafe fn construct(
     // means this device has no libcurl we can bind, so plex.tv sign-in will not work — the app
     // still runs, and `net::global_init` has already said so in the event log.
     let _ = nj_net::net::global_init();
+    // Native PeerTube's instances are on the internet, and a screen asks them for dozens of lists
+    // and pictures: each thread keeps its connection, and TLS sessions are resumed, rather than
+    // a full handshake per request (`net::set_connection_reuse`).
+    nj_net::net::set_connection_reuse(crate::peertube::active());
     // Drain whatever the LAST session left behind, on a worker — and **after `global_init`,
     // which is the whole reason this line is here and not beside `telemetry::boot()` 170 lines
     // up.** It was there first, and the end-to-end run showed why that was wrong: the worker

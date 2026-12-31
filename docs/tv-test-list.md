@@ -19,6 +19,17 @@ Good instances to try: a small one, a large federated one, and one known to serv
 **only HLS** (most recent instances; check a video's files in the web interface's
 download dialog: "HLS" only, no "Web video").
 
+## 0.18.1 — connections kept
+
+TV: · webOS:
+
+- [ ] ★ Home on PeerTube.org (cold start): time until its rows show, and until their pictures
+      show; compare with 0.18.0.
+- [ ] ★ A video that stutters: Stats for nerds (player's … menu) photographed while it does —
+      the Buffer and network rows. Then the same video at 480p (video page → Version): smooth?
+- [ ] Switching instance tab, then back: quicker the second time.
+- [ ] Signing in, and Plex-style key-mode (no clock) paths unchanged: sign in still works.
+
 ## 0.18.0 — lives, split-audio videos, visitor subscriptions
 
 TV: · webOS:

@@ -1079,6 +1079,11 @@ impl CurlSource {
                     return Ok(Attempt::KeyRefused);
                 }
             }
+            // A strict handle resumes the TLS session another connection to this host made
+            // (`net::share_tls_sessions`): a seek's new connection skips most of the handshake.
+            if self.key_pin.is_none() {
+                nj_net::net::share_tls_sessions(easy);
+            }
             // A transfer this source cancelled over HTTP/2 left its bytes queued on the connection
             // libcurl would reuse; a request behind them waits for all of them (upstream #1289).
             // Key mode already dials fresh. A refused option leaves the request reusing, as before.

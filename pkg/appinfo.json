@@ -1,6 +1,6 @@
 {
   "id": "io.github.pustal.nativepeertube",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "vendor": "pustal",
   "type": "native",
   "main": "nativepeertube",

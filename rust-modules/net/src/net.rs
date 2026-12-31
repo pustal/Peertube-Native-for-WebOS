@@ -86,6 +86,7 @@ nj_base::dynlib! {
     fn curl_easy_init() -> *mut CURL;
     fn curl_easy_perform(handle: *mut CURL) -> c_int;
     fn curl_easy_cleanup(handle: *mut CURL);
+    fn curl_easy_reset(handle: *mut CURL);
     fn curl_slist_append(list: *mut curl_slist, s: *const c_char) -> *mut curl_slist;
     fn curl_slist_free_all(list: *mut curl_slist);
     // The four VARIADIC ones, and the `...` marks exactly what `curl.h` marks: the handle and the
@@ -98,7 +99,90 @@ nj_base::dynlib! {
     fn curl_easy_setopt_long = "curl_easy_setopt"(handle: *mut CURL, option: c_int, ..., v: c_long) -> c_int;
     fn curl_easy_getinfo_long = "curl_easy_getinfo"(handle: *mut CURL, info: c_int, ..., out: *mut c_long) -> c_int;
     fn curl_easy_getinfo_ptr = "curl_easy_getinfo"(handle: *mut CURL, info: c_int, ..., out: *mut *const c_void) -> c_int;
+    // The TLS-session and DNS share ([`tls_share`]): libcurl 7.10+, variadic as `curl_easy_setopt`.
+    fn curl_share_init() -> *mut c_void;
+    fn curl_share_setopt_long = "curl_share_setopt"(share: *mut c_void, option: c_int, ..., v: c_long) -> c_int;
+    fn curl_share_setopt_ptr = "curl_share_setopt"(share: *mut c_void, option: c_int, ..., v: *const c_void) -> c_int;
 }}
+
+/// `CURLOPT_SHARE` (OBJECTPOINT + 100).
+const CURLOPT_SHARE: c_int = 10100;
+/// `curl_share_setopt` options and the data kinds shared.
+const CURLSHOPT_SHARE: c_int = 1;
+const CURLSHOPT_LOCKFUNC: c_int = 3;
+const CURLSHOPT_UNLOCKFUNC: c_int = 4;
+const CURL_LOCK_DATA_DNS: c_long = 3;
+const CURL_LOCK_DATA_SSL_SESSION: c_long = 4;
+/// The lock kinds libcurl may ask for (`curl_lock_data`, 0..=7): one lock each.
+const SHARE_LOCKS: usize = 8;
+
+/// One spin lock per `curl_lock_data` kind. The share is locked for a cache lookup or insert, a
+/// few microseconds; a parked thread is never worth a futex.
+static SHARE_LOCK: [AtomicBool; SHARE_LOCKS] = [const { AtomicBool::new(false) }; SHARE_LOCKS];
+
+extern "C" fn share_lock(_h: *mut c_void, data: c_int, _access: c_int, _user: *mut c_void) {
+    let Some(lock) = SHARE_LOCK.get(data as usize) else { return };
+    while lock.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+        std::thread::yield_now();
+    }
+}
+
+extern "C" fn share_unlock(_h: *mut c_void, data: c_int, _user: *mut c_void) {
+    if let Some(lock) = SHARE_LOCK.get(data as usize) {
+        lock.store(false, Ordering::Release);
+    }
+}
+
+/// **The process's TLS-session and DNS share**, for [`set_connection_reuse`]'s requests: a new
+/// connection to a host this app has already met, from any thread, resumes the TLS session (an
+/// abbreviated handshake, no certificate chain to send or verify again) and skips the name lookup.
+/// Connections themselves are never shared across threads (libcurl does not support it); sessions
+/// and names are, under the locks above. A session is resumed only by a handle whose TLS settings
+/// match the one that made it (libcurl's own rule), and only strictly verified requests take the
+/// share at all. Null when libcurl refuses it: requests then do full handshakes, as before.
+fn tls_share() -> *mut c_void {
+    struct Share(*mut c_void);
+    // SAFETY: the share is only handed to libcurl, which serialises it through the locks above.
+    unsafe impl Send for Share {}
+    unsafe impl Sync for Share {}
+    static SHARE: OnceLock<Share> = OnceLock::new();
+    SHARE.get_or_init(|| unsafe {
+        let share = curl_share_init();
+        if share.is_null() {
+            return Share(ptr::null_mut());
+        }
+        let ok = curl_share_setopt_ptr(share, CURLSHOPT_LOCKFUNC, share_lock as *const c_void) == 0
+            && curl_share_setopt_ptr(share, CURLSHOPT_UNLOCKFUNC, share_unlock as *const c_void) == 0
+            && curl_share_setopt_long(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION) == 0
+            && curl_share_setopt_long(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS) == 0;
+        if !ok {
+            log_share_refused();
+            // Not cleaned up: a half-set share is simply never used.
+            return Share(ptr::null_mut());
+        }
+        Share(share)
+    }).0
+}
+
+/// Give `easy`, a strictly verified handle (no pin, no key mode), the process's TLS-session and
+/// DNS share, when [`set_connection_reuse`] is on and libcurl took the share ([`tls_share`]).
+/// The video stream's handles (`curlio`) use it so a seek's new connection resumes the session.
+///
+/// # Safety
+/// `easy` is a live easy handle not yet performing.
+pub unsafe fn share_tls_sessions(easy: *mut CURL) {
+    if !CONNECTION_REUSE.load(Ordering::Relaxed) {
+        return;
+    }
+    let share = tls_share();
+    if !share.is_null() {
+        curl_easy_setopt_ptr(easy, CURLOPT_SHARE, share as *const c_void);
+    }
+}
+
+fn log_share_refused() {
+    nj_base::eventlog::log("net: libcurl refused the TLS-session share; every connection does a full handshake");
+}
 
 // curl.h option ids (CURLOPTTYPE_LONG=0, OBJECTPOINT=10000, FUNCTIONPOINT=20000).
 const CURLOPT_URL: c_int = 10002;
@@ -563,11 +647,75 @@ extern "C" fn header_cb(ptr: *mut c_char, size: usize, nmemb: usize, userdata: *
     n
 }
 
-struct Easy(*mut CURL);
+/// An easy handle for one request attempt: cleaned up when the attempt ends, or, when it came
+/// from this thread's [`REUSABLE`] slot, reset and put back there with its open connections.
+struct Easy(*mut CURL, bool);
 
 impl Drop for Easy {
     fn drop(&mut self) {
+        if self.1 {
+            // `curl_easy_reset` drops every option (no URL, header list, verb, pin or timeout
+            // carries into the next request) and keeps the live connections and TLS sessions,
+            // which is the whole point of keeping the handle.
+            unsafe { curl_easy_reset(self.0) };
+            let kept = REUSABLE.with(|slot| {
+                if slot.get().is_null() {
+                    slot.set(self.0);
+                    true
+                } else {
+                    false
+                }
+            });
+            if kept {
+                return;
+            }
+        }
         unsafe { curl_easy_cleanup(self.0) };
+    }
+}
+
+/// Whether ordinary verified HTTPS requests reuse connections ([`set_connection_reuse`]).
+static CONNECTION_REUSE: AtomicBool = AtomicBool::new(false);
+
+/// **Connection reuse for ordinary requests, per thread.** Off, every request opens its own
+/// connection, as this module always did. On, each thread keeps one easy handle between requests
+/// ([`REUSABLE`]): libcurl keeps that handle's connections open, so the next request to the same
+/// host from the same thread skips the TCP and TLS handshakes. That is most of the cost of a small
+/// request to a distant server on a television's CPU — Native PeerTube's lists and pictures come
+/// from instances on the internet, dozens per screen, where the Plex and Jellyfin servers this was
+/// written for sit on the home network. Only a request verified against the CA store with no pin,
+/// no key mode and no chain to read takes the kept handle; every other kind keeps its own fresh
+/// handle and handshake. No handle, and so no connection, is shared between threads.
+pub fn set_connection_reuse(on: bool) {
+    CONNECTION_REUSE.store(on, Ordering::Relaxed);
+}
+
+thread_local! {
+    /// This thread's kept easy handle, reset, or null. Cleaned up when the thread ends.
+    static REUSABLE: KeptHandle = const { KeptHandle(std::cell::Cell::new(ptr::null_mut())) };
+}
+
+/// The cell [`REUSABLE`] holds, cleaning its handle up at thread exit.
+struct KeptHandle(std::cell::Cell<*mut CURL>);
+
+impl KeptHandle {
+    fn get(&self) -> *mut CURL {
+        self.0.get()
+    }
+    fn set(&self, h: *mut CURL) {
+        self.0.set(h);
+    }
+    fn take(&self) -> *mut CURL {
+        self.0.replace(ptr::null_mut())
+    }
+}
+
+impl Drop for KeptHandle {
+    fn drop(&mut self) {
+        let h = self.0.get();
+        if !h.is_null() {
+            unsafe { curl_easy_cleanup(h) };
+        }
     }
 }
 
@@ -1501,11 +1649,20 @@ fn request_tls_evidence(
                     }
                 }};
             }
-            let h = curl_easy_init();
+            // This thread's kept handle, for an ordinary verified request ([`set_connection_reuse`]).
+            let reusable = CONNECTION_REUSE.load(Ordering::Relaxed)
+                && pin_c.is_none()
+                && !read_peer_pin
+                && matches!(tls_c, TlsCfg::Ca | TlsCfg::CaBundle(_));
+            let kept = if reusable { REUSABLE.with(KeptHandle::take) } else { ptr::null_mut() };
+            let h = if kept.is_null() { curl_easy_init() } else { kept };
             if h.is_null() {
                 return Err(RequestError::Transport.into());
             }
-            let easy = Easy(h);
+            let easy = Easy(h, reusable);
+            if reusable {
+                share_tls_sessions(easy.0);
+            }
             curl_easy_setopt_ptr(easy.0, CURLOPT_URL, url_c.as_ptr() as *const c_void);
             curl_easy_setopt_ptr(easy.0, CURLOPT_WRITEFUNCTION, write_cb as *const c_void);
             let mut sink = BodySink::new(max_body);
@@ -3216,6 +3373,30 @@ mod certificate_tests {
 
     fn leaf(names: &[&str], from_days: i64, to_days: i64) -> std::sync::Arc<TestCert> {
         std::sync::Arc::new(mint_ca_issued_cert(names, ymd_from_now(from_days), ymd_from_now(to_days)))
+    }
+
+    /// With connection reuse on, two requests from one thread to one host share a connection; off,
+    /// each opens its own, as before. A request on another thread never takes this one's.
+    #[test]
+    fn connection_reuse_keeps_one_connection_per_thread() {
+        let _serial = nj_base::testlock::serial();
+        if !curl_ready() { return; }
+        let cert = leaf(&["127.0.0.1"], -30, 30);
+        let _ca = TestCaGuard::install(&cert.pem, "reuse");
+        let count = |reuse: bool| {
+            set_connection_reuse(reuse);
+            let served = spawn_observed_keepalive(std::sync::Arc::clone(&cert), b"{}".to_vec());
+            let url = format!("https://127.0.0.1:{}/", served.port);
+            let get = || request_result_evidence(&url, &[], "GET", None, API, false, None, None, false).expect("served").status;
+            assert_eq!(get(), 200);
+            assert_eq!(get(), 200);
+            let on_this_thread = served.accepted();
+            std::thread::scope(|s| { s.spawn(|| assert_eq!(get(), 200)); });
+            (on_this_thread, served.accepted())
+        };
+        assert_eq!(count(false), (2, 3), "off: a connection per request");
+        assert_eq!(count(true), (1, 2), "on: one per thread");
+        set_connection_reuse(false);
     }
 
     #[test]
